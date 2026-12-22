@@ -1,0 +1,132 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../features/admin/catalogo.dart';
+import '../features/admin/usuarios.dart';
+import '../features/auth/pantalla_ingreso.dart';
+import '../features/cuenta/pantalla_clave.dart';
+import '../features/cuenta/pantalla_perfil.dart';
+import '../features/cuenta/pantalla_politica.dart';
+import '../features/cuenta/pantalla_por_enviar.dart';
+import '../features/flota/formulario_vehiculo.dart';
+import '../features/flota/pantalla_flota.dart';
+import '../features/piezas/formulario_pieza.dart';
+import '../features/piezas/piezas.dart';
+import '../features/registros/pantalla_cambio.dart';
+import '../features/registros/pantalla_fotos.dart';
+import '../features/registros/pantalla_inspeccion.dart';
+import '../features/registros/pantalla_novedad.dart';
+import '../features/registros/pantalla_tarea.dart';
+import '../features/vehiculo/pantalla_reporte.dart';
+import '../features/tareas/pantalla_tareas.dart';
+import '../features/vehiculo/pantalla_vehiculo.dart';
+import 'proveedores.dart';
+import 'theme.dart';
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final almacen = ref.watch(almacenSesionProvider);
+  final router = GoRouter(
+    initialLocation: '/flota',
+    refreshListenable: almacen,
+    redirect: (context, estado) {
+      final s = almacen.actual;
+      final enIngreso = estado.matchedLocation == '/login';
+      if (estado.matchedLocation == '/politica') return null;
+      if (s == null) return enIngreso ? null : '/login';
+      return enIngreso && !s.vencida ? '/flota' : null;
+    },
+    routes: [
+      GoRoute(path: '/login', builder: (_, _) => const PantallaIngreso()),
+      GoRoute(path: '/politica', builder: (_, _) => const PantallaPolitica()),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, marco) => _Marco(marco),
+        branches: [
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/flota', builder: (_, _) => const PantallaFlota())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/tareas', builder: (_, _) => const PantallaTareas())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/perfil', builder: (_, _) => const PantallaPerfil())],
+          ),
+        ],
+      ),
+      GoRoute(path: '/vehiculo-nuevo', builder: (_, _) => const FormularioVehiculo()),
+      GoRoute(
+        path: '/vehiculo/:id/editar',
+        builder: (_, s) => FormularioVehiculo(id: s.pathParameters['id']),
+      ),
+      GoRoute(path: '/vehiculo/:id', builder: (_, s) => PantallaVehiculo(s.pathParameters['id']!)),
+      GoRoute(path: '/tarea/:id', builder: (_, s) => PantallaTarea(s.pathParameters['id']!)),
+      GoRoute(path: '/cambio/:posicion', builder: (_, s) => PantallaCambio(s.pathParameters['posicion']!)),
+      GoRoute(path: '/inspeccion/:posicion', builder: (_, s) => PantallaInspeccion(s.pathParameters['posicion']!)),
+      GoRoute(path: '/piezas', builder: (_, _) => const PantallaPiezas()),
+      GoRoute(path: '/pieza-nueva', builder: (_, _) => const FormularioPieza()),
+      GoRoute(path: '/pieza/:id', builder: (_, s) => FichaPieza(s.pathParameters['id']!)),
+      GoRoute(
+        path: '/pieza/:id/editar',
+        builder: (_, s) => FormularioPieza(id: s.pathParameters['id']),
+      ),
+      GoRoute(path: '/novedad/:vehiculo', builder: (_, s) => PantallaNovedad(s.pathParameters['vehiculo']!)),
+      GoRoute(path: '/fotos/:registro', builder: (_, s) => PantallaFotos(s.pathParameters['registro']!)),
+      GoRoute(path: '/reporte/:vehiculo', builder: (_, s) => PantallaReporte(s.pathParameters['vehiculo']!)),
+      GoRoute(path: '/clave', builder: (_, _) => const PantallaClave()),
+      GoRoute(path: '/usuarios', builder: (_, _) => const PantallaUsuarios()),
+      GoRoute(path: '/usuarios/nuevo', builder: (_, _) => const FormularioUsuario()),
+      GoRoute(
+        path: '/usuarios/:id',
+        builder: (_, s) => FormularioUsuario(id: s.pathParameters['id']),
+      ),
+      GoRoute(path: '/catalogo', builder: (_, _) => const PantallaCatalogo()),
+      GoRoute(
+        path: '/catalogo/tarea/:id',
+        builder: (_, s) => FormularioPlantilla(id: _id(s)),
+      ),
+      GoRoute(
+        path: '/catalogo/pieza/:id',
+        builder: (_, s) => FormularioTipo(id: _id(s)),
+      ),
+      GoRoute(path: '/por-enviar', builder: (_, _) => const PantallaPorEnviar()),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+/// "nueva" en la ruta es un registro que todavía no existe.
+String? _id(GoRouterState s) => s.pathParameters['id'] == 'nueva' ? null : s.pathParameters['id'];
+
+class _Marco extends ConsumerWidget {
+  const _Marco(this.marco);
+  final StatefulNavigationShell marco;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // El conductor no tiene lista de tareas: lo suyo está en su vehículo.
+    final ramas = [0, if (!(ref.watch(sesionProvider)?.esConductor ?? true)) 1, 2];
+    return Scaffold(
+      body: marco,
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Colores.borde)),
+        ),
+        child: NavigationBar(
+          selectedIndex: ramas.contains(marco.currentIndex) ? ramas.indexOf(marco.currentIndex) : 0,
+          onDestinationSelected: (i) => marco.goBranch(ramas[i], initialLocation: ramas[i] == marco.currentIndex),
+          destinations: [
+            const NavigationDestination(
+              icon: Icon(Icons.local_shipping_outlined),
+              selectedIcon: Icon(Icons.local_shipping),
+              label: 'Flota',
+            ),
+            if (ramas.contains(1))
+              const NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: 'Tareas'),
+            const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Perfil'),
+          ],
+        ),
+      ),
+    );
+  }
+}

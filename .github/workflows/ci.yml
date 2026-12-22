@@ -1,0 +1,232 @@
+name: CI
+
+# GitHub Actions es gratis hasta 2.000 minutos al mes en repos privados (plan Free).
+# Cada corrida de este flujo tarda unos pocos minutos.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DBMATE_VERSION: 2.28.0
+  FLUTTER_VERSION: 3.50.3
+
+jobs:
+  base-de-datos:
+    name: Base de datos (migraciones, reglas, permisos, semillas)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          # Clave descartable de esta corrida (solo vive en el contenedor de CI, no en el repositorio).
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: ci-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar cliente de PostgreSQL 16 y dbmate
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-16 >/dev/null
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+          sudo curl -fsSL -o /usr/local/bin/dbmate \
+            "https://github.com/amacneil/dbmate/releases/download/v${DBMATE_VERSION}/dbmate-linux-amd64"
+          sudo chmod +x /usr/local/bin/dbmate
+      - name: Versiones
+        run: psql --version && pg_dump --version && dbmate --version
+      - name: Verificación completa
+        run: ./scripts/verificar-db.sh
+
+  docker-compose:
+    name: Ambiente local con Docker Compose
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crear .env con claves aleatorias
+        run: make setup
+      - name: Levantar, migrar y cargar semillas (igual que make db)
+        run: |
+          docker compose up -d --wait db
+          docker compose run --rm migrar
+          docker compose run --rm semillas
+      - name: Las semillas se ven bien como la API (usuario tt_api, con clave, por TCP)
+        run: |
+          set -a; . ./.env; set +a
+          docker compose exec -T -e PGPASSWORD="$TT_API_DB_PASSWORD" db \
+            psql -X -h 127.0.0.1 -U tt_api -d tractotag -v ON_ERROR_STOP=1 < db/pruebas-semillas.sql
+      - name: Sin empresa fijada, la API no ve nada
+        run: |
+          set -a; . ./.env; set +a
+          n=$(docker compose exec -T -e PGPASSWORD="$TT_API_DB_PASSWORD" db \
+            psql -X -h 127.0.0.1 -U tt_api -d tractotag -tAc "SELECT count(*) FROM tt.vehiculos")
+          test "$n" = "0" || { echo "tt_api ve $n vehículos sin empresa fijada"; exit 1; }
+      - name: Registros si algo falla
+        if: failure()
+        run: docker compose logs db
+
+  plantillas:
+    name: Plantillas de diagramas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: plantillas/3s2.json coincide con su generador
+        run: |
+          python3 tools/gen_3s2.py /tmp/3s2.json
+          cmp /tmp/3s2.json plantillas/3s2.json || { echo "Regenerar con: python3 tools/gen_3s2.py plantillas/3s2.json"; exit 1; }
+
+  api:
+    name: API (compilación estricta y prueba de aislamiento)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Compilar con TypeScript estricto
+        working-directory: apps/api
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+          npm run build
+      - name: Crear .env con claves aleatorias
+        run: make setup
+      - name: Base local con la flota ficticia (igual que make db)
+        run: |
+          docker compose up -d --wait db
+          docker compose run --rm migrar
+          docker compose run --rm semillas
+      - name: Levantar la API (igual que make api)
+        run: docker compose up -d --build --wait api
+      - name: Prueba de aislamiento (dos empresas, 50 peticiones concurrentes)
+        run: node apps/api/test/aislamiento.mjs
+      - name: Asignación de tareas y panel de vencimientos (RF-16, RF-19)
+        run: node apps/api/test/mantenimiento.mjs
+      - name: Kilometraje en línea y rechazos con foto (RF-03, RN-08)
+        run: node apps/api/test/reglas.mjs
+      - name: CRUD de flota, piezas y catálogo (RF-01, RF-07, RF-08)
+        run: node apps/api/test/crud.mjs
+      - name: Permisos por rol y cierre de tareas en la sincronización (RF-10, RF-11, RF-22)
+        run: node apps/api/test/roles.mjs
+      - name: Conductor por vehículo, sesiones, usuarios, fotos, historiales y reportes
+        run: node apps/api/test/servidor.mjs
+      - name: Pentest (aislamiento, fuerza bruta, inyección SQL, tokens, permisos)
+        run: node apps/api/test/seguridad.mjs
+        env:
+          API_URL: http://127.0.0.1:3000
+      - name: Ingreso con Google, con una identidad simulada
+        run: make api-google
+      - name: Registros si algo falla
+        if: failure()
+        run: docker compose logs api db
+
+  app:
+    name: App Android (pruebas contra la API y APK)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Hacer espacio (los SDK de Android no caben junto a lo que trae el servidor)
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift && df -h /
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Instalar Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      - name: Paquetes fijados en pubspec.lock
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+      - name: Análisis y pruebas
+        run: make app-pruebas
+      - name: El código generado está al día
+        run: |
+          make app-codigo
+          git diff --exit-code -- apps/mobile/lib || { echo "Correr make app-codigo y subir el resultado"; exit 1; }
+      - name: Levantar la API con la flota ficticia
+        run: make setup && make db && make api
+      - name: La app contra la API real
+        run: make app-api
+      - name: APK de prueba
+        working-directory: apps/mobile
+        # En un celular por USB: adb reverse tcp:3000 tcp:3000
+        run: flutter build apk --debug --dart-define=API_URL=http://127.0.0.1:3000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tractotag-debug-apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 7
+      - name: Registros si algo falla
+        if: failure()
+        run: docker compose logs api db
+
+  # Tarda más que los demás: no corre en cada PR. Se lanza a mano (workflow_dispatch) o al llegar a main.
+  emulador:
+    name: App en un emulador (Android API ${{ matrix.api }})
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [28, 35] # la mínima que se admite y una reciente
+    steps:
+      - name: Hacer espacio (la imagen del emulador no cabe junto a lo que trae el servidor)
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift && df -h /
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Instalar Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      - name: Levantar la API con la flota ficticia
+        # Las URL para subir fotos llevan la dirección con la que el emulador llega a la API.
+        run: make setup && make db && TT_URL_PUBLICA=http://10.0.2.2:3000 make api
+      - name: APK de la prueba
+        working-directory: apps/mobile
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build apk --debug --target-platform android-x64 -t integration_test/celular_test.dart
+      - name: Permitir KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Ingreso, corte de señal, reinicio y envío
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: default
+          arch: x86_64
+          disable-animations: true
+          script: ./scripts/probar-en-emulador.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulador-api-${{ matrix.api }}
+          path: emulador/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,54 @@
+# apps/mobile — App Android de Tractotag
+
+Flutter, Riverpod, Drift sobre SQLCipher, Dio y go_router (ADR 001 y 002). Android 9 o superior; iOS no está en el alcance.
+
+**Ya hace:** iniciar sesión, descargar la flota, mostrar vehículos y vencimientos con su color, dibujar el 3S2 y abrir cada eje y pieza, registrar tareas como el requinteo, cambiar piezas, asignar tareas y verlas por técnico, reportar novedades, tomar fotos, registrar el kilometraje
+sin señal, sincronizar y mostrar lo que falta por enviar o corregir.
+
+**Falta:** avisos inmediatos con Firebase y la firma de la versión de entrega.
+
+## Usarla
+
+Con la API corriendo (`make db` y `make api`) y un celular con la depuración USB activa:
+
+```bash
+make app
+```
+
+En el emulador sirve `flutter run`: la dirección por defecto es `http://10.0.2.2:3000`. Los usuarios ficticios están en
+`apps/api/README.md`. La versión de entrega exige una dirección `https://` en `--dart-define=API_URL=...`.
+
+## Pruebas
+
+| Comando | Qué comprueba |
+| --- | --- |
+| `make app-pruebas` | Análisis, cifrado de la base, motor de sincronización, vencimientos y pantallas |
+| `make app-api` | La app contra la API real: sesión, carga inicial, colores iguales a los del servidor, envío y permisos |
+| `make app-emulador` | La app completa en un emulador: Keystore, SQLCipher, cortes de señal, reinicios y envío. En CI se lanza a mano |
+
+`CAPTURAS=/ruta flutter test --update-goldens test/pantallas_test.dart` guarda una imagen de cada pantalla.
+
+
+El dibujo sale de `assets/plantillas/3s2.json`, copia de `plantillas/3s2.json`; una prueba comprueba que sean iguales.
+
+## Cómo está organizada
+
+| Carpeta | Contiene |
+| --- | --- |
+| `lib/app` | Tema, rutas, logo, piezas visuales comunes y proveedores de Riverpod |
+| `lib/core/db` | `esquema.drift` (tablas y consultas) y `BaseLocal`: guardar con cola, aplicar un pull, rechazar |
+| `lib/core/sync` | `MotorSync`: el ciclo de `docs/sincronizacion.md` |
+| `lib/core/network` | `ClienteApi`: peticiones y renovación de la sesión |
+| `lib/core/domain` | Vencimientos y colores (RN-06), en Dart puro |
+| `lib/features` | Una carpeta por función: `auth`, `flota`, `tareas`, `registros`, `vehiculo`, `cuenta` |
+
+## Reglas para seguir construyendo
+
+- Una pantalla lee de `BaseLocal` y guarda con `BaseLocal.guardar`. No llama a la API, salvo para lo que solo puede hacer el servidor, como registrar un vehículo.
+- Lo que deba viajar junto se guarda en una sola llamada a `guardar`: así va en el mismo lote (RN-08).
+- Lo que calcula el servidor va en `soloLocal`: se ve de inmediato, pero no se envía.
+- Después de cambiar `esquema.drift`, correr `make app-codigo`. Además, subir `schemaVersion` y escribir la migración: ya hay celulares con datos.
+- Cada usuario tiene su propia base y su propia llave, guardada en el Keystore. Cerrar la sesión borra las dos.
+- Las fotos van con su registro: `guardar(..., fotos:, fotosDe:)`. El motor sube el archivo cuando la fila ya está en el servidor.
+- Con la app cerrada, `core/avisos/segundo_plano.dart` sincroniza cada hora y cuando vuelve la señal, y avisa. Si la app está viva, se lo pide a ella: nunca sincronizan dos a la vez.
+- Los widgets vienen de `package:material_ui/material_ui.dart`, no de `package:flutter/material.dart`.

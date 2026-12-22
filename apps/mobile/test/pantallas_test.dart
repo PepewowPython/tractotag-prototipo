@@ -1,0 +1,1244 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tractotag/app/proveedores.dart';
+import 'package:tractotag/core/db/base_local.dart';
+import 'package:tractotag/core/network/cliente_api.dart';
+import 'package:tractotag/core/sync/motor_sync.dart';
+import 'package:tractotag/features/auth/sesion.dart';
+import 'package:tractotag/main.dart';
+import 'package:tractotag/core/platform/cuenta_google.dart';
+
+import 'apoyo.dart';
+
+class _SinSenal implements ApiSync {
+  @override
+  Future<Map<String, dynamic>> push(Map<String, Object?> lote) async => throw const SinConexion();
+  @override
+  Future<Map<String, dynamic>> pull(int cursor) async => throw const SinConexion();
+  @override
+  Future<void> subirFoto(String id, Uint8List jpeg) async => throw const SinConexion();
+}
+
+/// El servidor para lo que se hace en línea. Anota lo que recibe; sin [responder], no hay señal.
+class _Linea implements EnLinea {
+  _Linea([this.responder]);
+  final Future<void> Function(Map<String, Object?>)? responder;
+  final pedidos = <(String, Map<String, Object?>)>[];
+  final abiertos = <String>[];
+
+  Future<void> _pedir(String que, Map<String, Object?> datos) async {
+    pedidos.add((que, datos));
+    if (responder == null) throw const SinConexion();
+    await responder!(datos);
+  }
+
+  @override
+  Future<void> crearVehiculo(Map<String, Object?> datos) => _pedir('vehiculo', datos);
+  @override
+  Future<void> crearUsuario(Map<String, Object?> datos) => _pedir('usuario', datos);
+  @override
+  Future<void> editarUsuario(String id, Map<String, Object?> datos) => _pedir('usuario $id', datos);
+  @override
+  Future<void> cambiarClave(String actual, String nueva) => _pedir('clave', {'actual': actual, 'nueva': nueva});
+  @override
+  Future<String> reporte(String vehiculo, Map<String, Object?> opciones) async {
+    await _pedir('reporte $vehiculo', opciones);
+    return 'https://ejemplo/reporte';
+  }
+
+  @override
+  Future<bool> abrir(String url) async {
+    abiertos.add(url);
+    return true;
+  }
+}
+
+const _admin = Sesion(
+  usuarioId: 'u9',
+  nombre: 'Pilar Administradora',
+  rol: 'administrador',
+  contacto: 'pilar@demo.co',
+  dispositivoId: 'd1',
+  tokenAcceso: 't',
+  refreshToken: 'r',
+);
+
+const _sesion = Sesion(
+  usuarioId: 'u1',
+  nombre: 'Juan Pérez',
+  rol: 'tecnico',
+  contacto: '3000000002',
+  dispositivoId: 'd1',
+  tokenAcceso: 't',
+  refreshToken: 'r',
+);
+
+const _dueno = Sesion(
+  usuarioId: 'u3',
+  nombre: 'Pedro Dueño',
+  rol: 'jefe_taller',
+  contacto: 'pedro@gmail.com',
+  dispositivoId: 'd1',
+  tokenAcceso: 't',
+  refreshToken: 'r',
+  individual: true,
+);
+
+const _jefa = Sesion(
+  usuarioId: 'u3',
+  nombre: 'Ana Gómez',
+  rol: 'jefe_taller',
+  contacto: 'ana@demo.co',
+  dispositivoId: 'd1',
+  tokenAcceso: 't',
+  refreshToken: 'r',
+);
+
+const _conductor = Sesion(
+  usuarioId: 'u1',
+  nombre: 'Juan Pérez',
+  rol: 'conductor',
+  contacto: '3000000001',
+  dispositivoId: 'd1',
+  tokenAcceso: 't',
+  refreshToken: 'r',
+);
+
+Map<String, Object?> _v(String id, String placa, int km, {String tipo = 'tractocamion'}) => {
+  'id': id,
+  'tipo': tipo,
+  'placa': placa,
+  'km_actual': km,
+  'activo': true,
+  'configuracion': '3S2',
+};
+Map<String, Object?> _t(String id, String v, int vence, [String? posicion]) => {
+  'id': id,
+  'vehiculo_id': v,
+  'posicion_id': ?posicion,
+  'plantilla_id': 'p1',
+  'vence_km': vence,
+  'estado': 'pendiente',
+};
+
+/// Las posiciones de un vehículo, como las crea el servidor desde la plantilla.
+List<Map<String, Object?>> _posiciones(String vehiculo, String unidad) {
+  final j = jsonDecode(File('../../plantillas/3s2.json').readAsStringSync()) as Map;
+  return [
+    for (final p in (j['posiciones'] as List).cast<Map<String, Object?>>())
+      if (p['unidad'] == unidad)
+        {
+          for (final c in ['codigo', 'nombre', 'sistema', 'tipo', 'eje', 'lado']) c: p[c],
+          'id': '$vehiculo-${p['codigo']}',
+          'vehiculo_id': vehiculo,
+          'padre_id': p['padre'] == null ? null : '$vehiculo-${p['padre']}',
+          'activo': true,
+        },
+  ];
+}
+
+late Espacio _espacio;
+
+/// testWidgets que quita la app y cierra la base al final, dentro de la prueba: drift cierra sus consultas con un Timer.
+void probar(String nombre, Future<void> Function(WidgetTester) cuerpo) => testWidgets(nombre, (t) async {
+  await cuerpo(t);
+  await t.pumpWidget(const SizedBox());
+  await t.pump(const Duration(seconds: 1));
+  await t.runAsync(_espacio.cerrar);
+}, timeout: const Timeout(Duration(seconds: 60)));
+
+void main() {
+  final carpetaCapturas = Platform.environment['CAPTURAS'];
+
+  setUpAll(() async {
+    for (final (familia, archivo) in [('Inter', 'Inter'), ('SpaceGrotesk', 'SpaceGrotesk')]) {
+      await (FontLoader(familia)..addFont(rootBundle.load('assets/fonts/$archivo.ttf'))).load();
+    }
+    await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+  });
+
+  /// La app completa en un celular de 360 × 740, sin señal y con la flota ya descargada.
+  Future<BaseLocal> abrir(
+    WidgetTester t, {
+    Sesion? sesion = _sesion,
+    double letra = 1,
+    Future<void> Function(BaseLocal)? antes,
+    EnLinea? linea,
+    CuentaGoogle? google,
+    ClienteApi? api,
+  }) async {
+    t.view
+      ..devicePixelRatio = 2
+      ..physicalSize = const Size(720, 1480);
+    t.platformDispatcher.textScaleFactorTestValue = letra;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    late BaseLocal base;
+    late AlmacenSesion almacen;
+    late Espacio espacio;
+    await t.runAsync(() async {
+      base = BaseLocal(NativeDatabase.memory());
+      await base.aplicarPagina(
+        {
+          'empresas': [
+            {'id': 'e', 'nombre': 'Transportes Demo'},
+          ],
+          'vehiculos': [
+            _v('v1', 'TTA001', 152140),
+            _v('v2', 'TTC118', 301250),
+            _v('v3', 'TTD330', 97410),
+            _v('r1', 'R11111', 60000, tipo: 'remolque'),
+          ],
+          'posiciones': [..._posiciones('v1', 'T'), ..._posiciones('r1', 'R')],
+          'usuarios': [
+            {'id': 'u1', 'nombre': 'Juan Pérez', 'rol': 'tecnico', 'activo': true},
+            {'id': 'u2', 'nombre': 'Marta Ruiz', 'rol': 'tecnico', 'activo': true},
+            {'id': 'u3', 'nombre': 'Ana Gómez', 'rol': 'jefe_taller', 'activo': true},
+          ],
+          'acoples': [
+            {'id': 'a', 'tracto_id': 'v1', 'remolque_id': 'r1', 'desde': '2026-12-01T10:00:00Z'},
+          ],
+          'tipos_pieza': [
+            {'id': 'tl', 'codigo': 'LLA', 'nombre': 'Llanta', 'sistema': 'ruedas', 'tipo_posicion': 'LLA', 'activo': true},
+            for (final f in ['aceite', 'aire'])
+              {'id': 'f-$f', 'codigo': f, 'nombre': 'Filtro de $f', 'sistema': 'motor', 'tipo_posicion': 'MOT', 'activo': true},
+          ],
+          'piezas': [
+            {'id': 'll1', 'tipo_pieza_id': 'tl', 'codigo': 'LL-087', 'marca': 'Marca A', 'estado': 'instalada'},
+            {'id': 'll2', 'tipo_pieza_id': 'tl', 'codigo': 'LL-090', 'marca': 'Marca B', 'estado': 'en_bodega'},
+            {'id': 'll3', 'tipo_pieza_id': 'tl', 'codigo': 'LL-091', 'estado': 'instalada'},
+          ],
+          'instalaciones': [
+            for (final (n, pos) in [(1, 'v1-T2-I-LLA-EXT'), (3, 'v1-T3-I-LLA-EXT')])
+              {'id': 'i$n', 'pieza_id': 'll$n', 'posicion_id': pos, 'desde': '2026-10-01T10:00:00Z', 'km_desde': 140000},
+          ],
+          'plantillas_tarea': [
+            {
+              'id': 'p1',
+              'codigo': 'T',
+              'nombre': 'Requinteo de tuercas de rueda',
+              'sistema': 'ruedas',
+              'intervalo_km': 10000,
+              'disparador': 'cambio:LLA',
+              'km_tras_disparo': 100,
+              'activo': true,
+              'datos_requeridos': [
+                {'clave': 'torque_nm', 'tipo': 'numero', 'min': 400},
+              ],
+            },
+          ],
+          'tareas_programadas': [
+            _t('t1', 'v1', 152040, 'v1-T2-I-LLA-EXT'),
+            _t('t2', 'v1', 152900, 'v1-T1-D-BAL-GRA'),
+            _t('t3', 'v2', 301850),
+            _t('t4', 'v3', 107000),
+            _t('t5', 'r1', 60500, 'r1-R2-D-LLA-INT'),
+          ],
+        },
+        5,
+        ultima: true,
+        dispositivoId: 'd1',
+      );
+      await antes?.call(base);
+      almacen = await AlmacenSesion.abrir(BovedaEnMemoria());
+      if (sesion != null) await almacen.guardar(sesion);
+      espacio = Espacio(base, MotorSync(base, _SinSenal(), dispositivoId: 'd1'));
+      await espacio.motor.sincronizar();
+    });
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          almacenSesionProvider.overrideWithValue(almacen),
+          bovedaProvider.overrideWithValue(BovedaEnMemoria()),
+          espacioProvider.overrideWith((ref) => espacio),
+          camaraProvider.overrideWithValue(CamaraFalsa()),
+          enLineaProvider.overrideWithValue(linea ?? _Linea()),
+          if (google != null) cuentaGoogleProvider.overrideWithValue(google),
+          if (api != null) apiProvider.overrideWithValue(api),
+        ],
+        child: const AppTractotag(),
+      ),
+    );
+    _espacio = espacio;
+    await _asentar(t);
+    return base;
+  }
+
+  Future<void> captura(WidgetTester t, String nombre) async {
+    expect(t.takeException(), isNull);
+    if (carpetaCapturas != null) await expectLater(find.byType(AppTractotag), matchesGoldenFile('$carpetaCapturas/$nombre.png'));
+  }
+
+  probar('ingreso: no entra sin aceptar la política', (t) async {
+    await abrir(t, sesion: null);
+    expect(t.widget<CheckboxListTile>(find.byKey(const Key('politica'))).value, isFalse);
+    await t.enterText(find.byKey(const Key('usuario')), 'a@b.co');
+    await t.enterText(find.byKey(const Key('clave')), 'x');
+    await t.tap(find.widgetWithText(FilledButton, 'Iniciar sesión'));
+    await t.pump();
+    expect(find.textContaining('debe aceptar la política'), findsOneWidget);
+    await captura(t, 'ingreso');
+  });
+
+  probar('política: se lee antes de iniciar sesión y avisa que es un borrador', (t) async {
+    await abrir(t, sesion: null);
+    await t.ensureVisible(find.text('Leer la política'));
+    await t.tap(find.text('Leer la política'));
+    await _asentar(t);
+    expect(find.textContaining('Borrador sin revisar'), findsOneWidget);
+    expect(find.text('Quién responde por sus datos'), findsOneWidget);
+    await t.scrollUntilVisible(find.textContaining('15 días hábiles'), 300, scrollable: find.byType(Scrollable).last);
+    await captura(t, 'politica');
+    await t.tap(find.byType(BackButton));
+    await _asentar(t);
+    expect(find.byKey(const Key('politica')), findsOneWidget);
+  });
+
+  probar('ingreso con Google: solo si está configurado', (t) async {
+    await abrir(t, sesion: null);
+    expect(find.text('Continuar con Google'), findsNothing);
+  });
+
+  probar('ingreso con Google: exige la política, permite cancelar y envía la identidad', (t) async {
+    final google = _Google();
+    final api = _ApiGoogle(await AlmacenSesion.abrir(BovedaEnMemoria()));
+    await abrir(t, sesion: null, google: google, api: api);
+    final boton = find.text('Continuar con Google');
+    Future<void> tocar() async {
+      await t.ensureVisible(boton);
+      await t.tap(boton);
+      await _asentar(t);
+    }
+
+    await tocar();
+    expect(find.textContaining('debe aceptar la política'), findsOneWidget);
+    expect(google.veces, 0);
+
+    await t.ensureVisible(find.byKey(const Key('politica')));
+    await t.tap(find.byKey(const Key('politica')));
+    await tocar();
+    expect((google.veces, api.recibido), (1, null));
+    expect(find.byIcon(Icons.error_outline), findsNothing);
+
+    google.quien = (correo: 'ana@gmail.com', token: 'x.y.z');
+    await tocar();
+    expect(api.recibido, 'x.y.z');
+    expect(find.text('¿Maneja su propio camión?'), findsOneWidget);
+    await captura(t, 'ingreso-google');
+    await t.tap(find.text('Volver'));
+    await _asentar(t);
+    expect(api.registrados, 0, reason: 'nunca crea la cuenta sin que la persona lo confirme');
+
+    await tocar();
+    await t.tap(find.text('Crear mi cuenta'));
+    await _asentar(t);
+    expect(api.registrados, 1);
+  });
+
+  probar('plan individual: su camión, su catálogo y nada de otras personas', (t) async {
+    await abrir(t, sesion: _dueno);
+    expect(find.text('Mi camión'), findsOneWidget);
+    await captura(t, 'individual');
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    expect(find.text('Dueño, plan individual'), findsOneWidget);
+    expect(find.text('Catálogo'), findsOneWidget);
+    expect(find.text('Usuarios'), findsNothing);
+    expect(find.text('Contraseña'), findsNothing);
+    expect((_dueno.registraTrabajos, _dueno.editaFlota, _dueno.asignaTareas), (true, true, false));
+  });
+
+  probar('flota: lo urgente primero y con texto, no solo color', (t) async {
+    await abrir(t);
+    expect(find.text('Sin señal'), findsOneWidget);
+    expect(find.text('Vencida hace 100 km'), findsOneWidget);
+    final y = [
+      for (final p in ['TTA 001', 'TTC 118', 'TTD 330']) t.getTopLeft(find.text(p)).dy,
+    ];
+    expect(y, [...y]..sort());
+    await captura(t, 'flota');
+    await t.tap(find.text('Con vencidas 1'));
+    await t.pump();
+    expect(find.text('TTA 001'), findsOneWidget);
+    expect(find.text('TTC 118'), findsNothing);
+  });
+
+  probar('diagrama: del eje a la pieza, y atrás paso a paso', (t) async {
+    await abrir(t);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await t.tap(find.byKey(const Key('zona-2')));
+    await _asentar(t);
+    expect(find.text('Eje 2'), findsOneWidget);
+    expect(find.text('Llanta exterior'), findsNWidgets(2));
+    await captura(t, 'eje');
+    await t.tap(find.text('Llanta exterior').first);
+    await _asentar(t);
+    expect(find.text('Llanta exterior, eje 2, lado izquierdo'), findsOneWidget);
+    expect(find.text('Pieza instalada'), findsOneWidget);
+    await captura(t, 'pieza');
+    await t.binding.handlePopRoute();
+    await _asentar(t);
+    expect(find.text('Eje 2'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await _asentar(t);
+    expect(find.text('Actualizar kilometraje'), findsOneWidget);
+    await t.tap(find.text('Remolque'));
+    await _asentar(t);
+    expect(find.text('R 11111'), findsOneWidget);
+    await captura(t, 'remolque');
+  });
+
+  probar('diagrama: las franjas de los ejes miden 48 o más y no se pisan', (t) async {
+    await abrir(t);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    for (final ejes in [
+      [1, 2, 3],
+      [1, 2],
+    ]) {
+      final zonas = [for (final e in ejes) t.getRect(find.byKey(Key('zona-$e')))];
+      for (final (i, z) in zonas.indexed) {
+        expect(z.height, greaterThanOrEqualTo(48), reason: 'eje ${ejes[i]} de ${ejes.length}');
+        if (i > 0) expect(z.top, greaterThanOrEqualTo(zonas[i - 1].bottom - .01));
+      }
+      await t.tap(find.text('Remolque'));
+      await _asentar(t);
+    }
+  });
+
+  probar('requinteo sin señal: exige el torque, cierra la tarea y queda por enviar', (t) async {
+    final base = await abrir(t);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await t.tap(find.text('Vencida hace 100 km').last);
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('dato-torque_nm')), '90');
+    await t.tap(find.text('Guardar requinteo'));
+    await t.pump();
+    expect(find.textContaining('el mínimo es 400 N·m'), findsOneWidget);
+    await captura(t, 'requinteo');
+    await t.enterText(find.byKey(const Key('dato-torque_nm')), '610,5');
+    await t.enterText(find.byKey(const Key('km-tarea')), '152150');
+    await t.pump();
+    await t.tap(find.text('Guardar requinteo'));
+    await _asentar(t);
+    expect(find.text('Vencida hace 100 km'), findsNothing);
+    expect(find.text('152.150 km'), findsOneWidget);
+    final cola = (await t.runAsync(() => base.cola().get()))!;
+    expect([for (final c in cola) c.tabla], ['lecturas_km', 'intervenciones']);
+    expect({for (final c in cola) c.grupo}, hasLength(1));
+    final datos = jsonDecode(cola.last.datos) as Map;
+    expect(datos['mediciones'], {'torque_nm': 610.5});
+    expect((datos['tarea_id'], datos['posicion_id'], datos['resultado'], datos['km']), ('t1', 'v1-T2-I-LLA-EXT', 'aprobado', 152150));
+    // Si el servidor no lo acepta, la tarea vuelve a estar pendiente.
+    await t.runAsync(() => base.rechazar({cola.last.n: 'no'}));
+    await _asentar(t);
+    expect(find.text('Vencida hace 110 km'), findsOneWidget);
+  });
+
+  /// Abre la llanta exterior izquierda del eje 2 y toca "Cambiar pieza".
+  Future<void> irACambio(WidgetTester t) async {
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await t.tap(find.byKey(const Key('zona-2')));
+    await _asentar(t);
+    await t.tap(find.text('Llanta exterior').first);
+    await _asentar(t);
+    await t.scrollUntilVisible(find.text('Cambiar pieza'), 100, scrollable: find.byType(Scrollable).last);
+    await t.ensureVisible(find.text('Cambiar pieza'));
+    await _asentar(t);
+    await t.tap(find.text('Cambiar pieza'));
+    await _asentar(t);
+  }
+
+  probar('cambio de pieza sin señal: registra la nueva y retira la que sale, en orden', (t) async {
+    final base = await abrir(t);
+    await irACambio(t);
+    expect(find.text('LL-087, Marca A, desde los 140.000 km'), findsOneWidget);
+    await t.tap(find.text('Guardar cambio'));
+    await _asentar(t);
+    expect(find.text('Elija por qué se retira la pieza que sale.'), findsOneWidget);
+    await t.tap(find.text('Desgaste'));
+    await t.enterText(find.byKey(const Key('codigo')), 'll-200');
+    await _asentar(t);
+    expect(find.text('Es una pieza nueva.'), findsOneWidget);
+    await captura(t, 'cambio');
+    await t.ensureVisible(find.byKey(const Key('km-cambio')));
+    await t.enterText(find.byKey(const Key('km-cambio')), '139000');
+    await t.tap(find.text('Guardar cambio'));
+    await _asentar(t);
+    expect(find.textContaining('se instaló a los 140.000 km'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('km-cambio')), '152140');
+    await _asentar(t);
+    expect(find.textContaining('a los 152.240 km', skipOffstage: false), findsOneWidget);
+    await t.tap(find.text('Guardar cambio'));
+    await _asentar(t);
+    final cola = (await t.runAsync(() => base.cola().get()))!;
+    expect(
+      [for (final c in cola) (c.tabla, c.operacion)],
+      [('piezas', 'insert'), ('instalaciones', 'cerrar'), ('instalaciones', 'insert'), ('intervenciones', 'insert')],
+    );
+    expect({for (final c in cola) c.grupo}, hasLength(1));
+    final hecho = jsonDecode(cola.last.datos) as Map;
+    expect((hecho['pieza_sale_id'], hecho['pieza_entra_id']), ('ll1', cola.first.filaId));
+    expect((jsonDecode(cola.first.datos) as Map)['codigo'], 'LL-200');
+    final puesta = await t.runAsync(() => base.piezaInstalada('v1-T2-I-LLA-EXT').getSingle());
+    expect(puesta!.codigo, 'LL-200');
+  });
+
+  probar('cambio de pieza: usa la de bodega sin volver a crearla', (t) async {
+    final base = await abrir(t);
+    await irACambio(t);
+    await t.tap(find.text('Daño'));
+    await t.enterText(find.byKey(const Key('codigo')), 'LL-087');
+    await _asentar(t);
+    await t.tap(find.text('Guardar cambio'));
+    await _asentar(t);
+    expect(find.textContaining('Esa es la pieza que sale'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('codigo')), 'LL-09');
+    await _asentar(t);
+    expect(find.textContaining('LL-091'), findsNothing); // instalada en otro lado: no se sugiere
+    await t.tap(find.text('LL-090, Marca B'));
+    await _asentar(t);
+    expect(find.byKey(const Key('marca')), findsNothing);
+    await t.tap(find.text('Guardar cambio'));
+    await _asentar(t);
+    final cola = (await t.runAsync(() => base.cola().get()))!;
+    expect([for (final c in cola) c.tabla], ['instalaciones', 'instalaciones', 'intervenciones']);
+    expect((jsonDecode(cola.last.datos) as Map)['pieza_entra_id'], 'll2');
+  });
+
+  probar('mover una pieza instalada en otro lado: avisa, la retira de allí y suma sus kilómetros', (t) async {
+    final base = await abrir(t);
+    await irACambio(t);
+    await t.tap(find.text('Rotación'));
+    await t.enterText(find.byKey(const Key('codigo')), 'LL-091');
+    await _asentar(t);
+    expect(find.textContaining('Al guardar se retira de allí'), findsOneWidget);
+    await t.tap(find.text('Guardar cambio'));
+    await _asentar(t);
+    final cola = (await t.runAsync(() => base.cola().get()))!;
+    expect(
+      [for (final c in cola) (c.operacion, c.filaId.length < 5 ? c.filaId : 'nuevo')],
+      [('cerrar', 'i1'), ('cerrar', 'i3'), ('insert', 'nuevo'), ('insert', 'nuevo')],
+    );
+    expect(jsonDecode(cola[1].datos), containsPair('km_hasta', 152140));
+    await t.ensureVisible(find.text('Ver ficha e historial'));
+    await _asentar(t);
+    await t.tap(find.text('Ver ficha e historial'));
+    await _asentar(t);
+    expect(find.text('LL-091'), findsOneWidget);
+    expect(find.textContaining('Ha rodado 12.140 km'), findsOneWidget);
+    expect(find.textContaining('sigue instalada'), findsOneWidget);
+    expect(find.textContaining('se retiró por rotación'), findsOneWidget);
+    await captura(t, 'ficha-pieza');
+  });
+
+  probar('inspección rechazada pone la pieza en rojo; otra aprobada la limpia', (t) async {
+    await abrir(t);
+    await t.tap(find.text('TTD 330'));
+    await _asentar(t);
+    // Este vehículo no tiene posiciones en la prueba: se usa el TTA 001.
+    await t.tap(find.byTooltip('Volver'));
+    await _asentar(t);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await t.tap(find.byKey(const Key('zona-3')));
+    await _asentar(t);
+    await t.tap(find.text('Llanta interior').first);
+    await _asentar(t);
+    Future<void> inspeccionar(String resultado) async {
+      await t.ensureVisible(find.text('Inspeccionar'));
+      await _asentar(t);
+      await t.tap(find.text('Inspeccionar'));
+      await _asentar(t);
+      await t.tap(find.text(resultado));
+      await t.pump();
+      if (resultado != 'Aprobado') {
+        await t.enterText(find.byKey(const Key('notas')), 'Corte en el flanco');
+        await t.pump();
+        await t.ensureVisible(find.byKey(const Key('tomar-foto')));
+        await _asentar(t);
+        await t.tap(find.byKey(const Key('tomar-foto')));
+        await _asentar(t);
+      }
+      await t.tap(find.text('Guardar inspección'));
+      await _asentar(t);
+    }
+
+    await inspeccionar('Rechazado');
+    expect(find.text('La última inspección no pasó'), findsOneWidget);
+    await inspeccionar('Aprobado');
+    expect(find.text('La última inspección no pasó'), findsNothing);
+  });
+
+  probar('la jefa busca y registra piezas en bodega con proveedor nuevo', (t) async {
+    final base = await abrir(t, sesion: _jefa);
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    await t.tap(find.text('Piezas'));
+    await _asentar(t);
+    expect(find.text('LL-090'), findsOneWidget);
+    await t.tap(find.text('Instaladas'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('buscar-pieza')), 'll-08');
+    await _asentar(t);
+    expect(find.text('LL-087'), findsOneWidget);
+    expect(find.text('LL-091'), findsNothing);
+    await captura(t, 'piezas');
+    await t.tap(find.text('Registrar pieza'));
+    await _asentar(t);
+    await t.tap(find.text('Llanta'));
+    await t.enterText(find.byKey(const Key('codigo')), 'll-090');
+    await t.tap(find.text('Guardar pieza'));
+    await _asentar(t);
+    expect(find.text('El código LL-090 ya existe.'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('codigo')), 'll-300');
+    await t.ensureVisible(find.byKey(const Key('costo')));
+    await t.enterText(find.byKey(const Key('proveedor')), 'Llantas del Sur');
+    await t.enterText(find.byKey(const Key('costo')), '1850000');
+    await t.pump();
+    await t.tap(find.text('Guardar pieza'));
+    await _asentar(t);
+    final cola = (await t.runAsync(() => base.cola().get()))!;
+    expect([for (final c in cola) c.tabla], ['proveedores', 'piezas']);
+    final pieza = jsonDecode(cola.last.datos) as Map;
+    expect((pieza['codigo'], pieza['costo_cop'], pieza['proveedor_id']), ('LL-300', 1850000, cola.first.filaId));
+  });
+
+  probar('cambio de pieza: con dos clases de llanta propone la de la que sale y deja elegir', (t) async {
+    final base = await abrir(
+      t,
+      antes: (b) => b.aplicarPagina(
+        {
+          'tipos_pieza': [
+            {'id': 'tt', 'codigo': 'LLA-T', 'nombre': 'Llanta de tracción', 'sistema': 'ruedas', 'tipo_posicion': 'LLA', 'activo': true},
+          ],
+        },
+        6,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await irACambio(t);
+    await t.tap(find.text('Otro'));
+    await t.ensureVisible(find.text('Llanta de tracción'));
+    await _asentar(t);
+    await t.tap(find.text('Llanta de tracción'));
+    await _asentar(t);
+    await t.tap(find.text('Guardar cambio'));
+    await _asentar(t);
+    final pieza = jsonDecode((await t.runAsync(() => base.cola().get()))!.first.datos) as Map;
+    expect(pieza['tipo_pieza_id'], 'tt');
+    expect(pieza['codigo'], matches(RegExp(r'^INT-[2-9A-Z]{6}$')));
+  });
+
+  probar('el motor no ofrece cambio: allí caben varias piezas', (t) async {
+    await abrir(t);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await t.tapAt(t.getTopLeft(find.byKey(const Key('zona-1'))) + const Offset(180, -10));
+    await _asentar(t);
+    await t.tap(find.text('Motor'));
+    await _asentar(t);
+    expect(find.text('Pieza instalada'), findsOneWidget);
+    expect(find.text('Registrar pieza'), findsNothing);
+  });
+
+  probar('rechazado: exige motivo y foto, y la tarea sigue pendiente', (t) async {
+    final base = await abrir(t);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await t.tap(find.text('Vencida hace 100 km').last);
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('dato-torque_nm')), '90');
+    await t.tap(find.text('Rechazado'));
+    await t.pump();
+    await t.tap(find.text('Guardar requinteo'));
+    await t.pump();
+    expect(find.text('Escriba por qué no pasó.'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('notas')), 'Espárrago partido');
+    await t.pump();
+    await t.tap(find.text('Guardar requinteo'));
+    await t.pump();
+    expect(find.text('Tome al menos una foto de lo que no pasó.'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('tomar-foto')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('tomar-foto')));
+    await _asentar(t);
+    await captura(t, 'rechazado');
+    await t.tap(find.text('Guardar requinteo'));
+    await _asentar(t);
+    expect(find.text('Vencida hace 100 km'), findsOneWidget);
+    final cola = (await t.runAsync(() => base.cola().get()))!;
+    expect([for (final c in cola) c.tabla], ['intervenciones', 'fotos']);
+    expect({for (final c in cola) c.grupo}, hasLength(1));
+    expect((jsonDecode(cola.first.datos) as Map)['mediciones'], {'torque_nm': 90});
+    expect((jsonDecode(cola.last.datos) as Map)['intervencion_id'], cola.first.filaId);
+  });
+
+  probar('novedad del conductor con foto: se ve en el vehículo y no deja salir', (t) async {
+    final base = await abrir(t, sesion: _conductor);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await t.tap(find.text('Reportar novedad'));
+    await _asentar(t);
+    await t.tap(find.text('Guardar novedad'));
+    await t.pump();
+    expect(find.text('Elija dónde es.'), findsOneWidget);
+    await t.tap(find.byKey(const Key('tomar-foto')));
+    await _asentar(t);
+    await t.tap(find.text('Suspensión'));
+    await t.enterText(find.byKey(const Key('descripcion')), 'Grapa floja atrás a la derecha');
+    await _asentar(t);
+    await captura(t, 'novedad');
+    await t.tap(find.text('Guardar novedad'));
+    await _asentar(t);
+    await t.drag(find.text('Pendientes'), const Offset(0, -500));
+    await _asentar(t);
+    await t.scrollUntilVisible(find.text('Suspensión: Grapa floja atrás a la derecha'), 100, scrollable: find.byType(Scrollable).last);
+    await _asentar(t);
+    await captura(t, 'novedad-en-vehiculo');
+    await t.tap(find.text('Suspensión: Grapa floja atrás a la derecha'));
+    await _asentar(t);
+    expect(find.bySemanticsLabel('Foto del registro'), findsOneWidget);
+    // El registro llega, pero la foto no: todavía no se puede borrar la base.
+    await t.runAsync(() => base.delete(base.outbox).go());
+    await t.binding.handlePopRoute();
+    await _asentar(t);
+    await t.tap(find.byTooltip('Volver'));
+    await _asentar(t);
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    expect(find.text('1 foto por subir'), findsOneWidget);
+    expect(t.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Cerrar sesión')).onPressed, isNull);
+  });
+
+  probar('la jefa asigna sin señal, cambia y quita; solo envía a quién', (t) async {
+    final base = await abrir(t, sesion: _jefa);
+    await t.tap(find.text('Tareas').last);
+    await _asentar(t);
+    expect(find.text('Vencidas 1'), findsOneWidget);
+    expect(find.text('Sin asignar 4'), findsOneWidget);
+    await t.tap(find.text('Asignar técnico'));
+    await _asentar(t);
+    expect(find.text('Ana Gómez'), findsNothing); // solo técnicos
+    await captura(t, 'asignar');
+    await t.tap(find.text('Marta Ruiz'));
+    await _asentar(t);
+    expect(find.text('Marta Ruiz, cambiar'), findsOneWidget);
+    expect(find.text('Sin asignar 3'), findsOneWidget);
+    await captura(t, 'vencimientos');
+    await t.tap(find.text('Marta Ruiz, cambiar'));
+    await _asentar(t);
+    await t.tap(find.text('Quitar asignación'));
+    await _asentar(t);
+    expect(find.text('Sin asignar 4'), findsOneWidget);
+    final cola = (await t.runAsync(() => base.cola().get()))!;
+    expect(
+      [for (final c in cola) (c.tabla, c.operacion, c.filaId, c.datos)],
+      [('tareas_programadas', 'update', 't1', '{"asignada_a":"u2"}'), ('tareas_programadas', 'update', 't1', '{"asignada_a":null}')],
+    );
+  });
+
+  probar('el técnico ve lo suyo y, al hacerlo, sale de su lista', (t) async {
+    await abrir(
+      t,
+      antes: (b) => b.aplicarPagina(
+        {
+          'tareas_programadas': [
+            {..._t('t1', 'v1', 152040, 'v1-T2-I-LLA-EXT'), 'estado': 'asignada', 'asignada_a': 'u1'},
+            {..._t('t3', 'v2', 301850), 'estado': 'asignada', 'asignada_a': 'u2'},
+          ],
+        },
+        6,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await t.tap(find.text('Tareas').last);
+    await _asentar(t);
+    expect(find.text('Mías 1'), findsOneWidget);
+    expect(find.textContaining('TTC 118'), findsNothing);
+    expect(find.text('Asignar técnico'), findsNothing);
+    await captura(t, 'mis-tareas');
+    await t.tap(find.text('Vencida hace 100 km'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('dato-torque_nm')), '600');
+    await t.tap(find.text('Guardar requinteo'));
+    await _asentar(t);
+    expect(find.text('Mías 0'), findsOneWidget);
+    expect(find.textContaining('No tiene tareas asignadas'), findsOneWidget);
+  });
+
+  probar('la lista de tareas aguanta la letra al doble y se toca bien', (t) async {
+    await abrir(t, sesion: _jefa, letra: 2);
+    await t.tap(find.text('Tareas').last);
+    await _asentar(t);
+    await captura(t, 'vencimientos-letra-doble');
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(t, meetsGuideline(textContrastGuideline));
+  });
+
+  probar('registrar vehículo: revisa la placa, explica que necesita señal y conserva lo escrito', (t) async {
+    final enviados = <Map<String, Object?>>[];
+    late BaseLocal base;
+    base = await abrir(
+      t,
+      sesion: _jefa,
+      linea: _Linea((d) async {
+        enviados.add(d);
+        if (enviados.length == 1) throw const SinConexion();
+        // La respuesta se pierde, pero el servidor sí lo creó.
+        await base.aplicarPagina(
+          {
+            'vehiculos': [
+              {..._v(d['id']! as String, 'XYZ987', 412000)},
+            ],
+          },
+          9,
+          ultima: true,
+          dispositivoId: 'd1',
+        );
+        throw const ErrorApi(409, 'Ya existe un registro con ese dato');
+      }),
+    );
+    await t.tap(find.byTooltip('Registrar vehículo'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('placa')), 'tta 001');
+    await t.enterText(find.byKey(const Key('km-inicial')), '412000');
+    await t.tap(find.widgetWithText(FilledButton, 'Registrar vehículo'));
+    await _asentar(t);
+    expect(find.text('TTA 001 ya está en la flota.'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('placa')), 'xyz-987');
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Registrar vehículo'));
+    await _asentar(t);
+    expect(find.textContaining('necesita señal. Lo que escribió sigue aquí'), findsOneWidget);
+    await captura(t, 'registrar-vehiculo');
+    await t.tap(find.widgetWithText(FilledButton, 'Registrar vehículo'));
+    await _asentar(t);
+    expect(enviados.map((d) => d['id']).toSet(), hasLength(1));
+    expect(enviados.last, containsPair('placa', 'XYZ987'));
+    expect(enviados.last, containsPair('km_inicial', 412000));
+    expect(find.text('XYZ 987'), findsOneWidget); // abrió el vehículo
+    expect(find.textContaining('No hay nada vencido ni próximo'), findsOneWidget);
+  });
+
+  /// Baja en el panel del vehículo hasta un dato.
+  Future<void> bajarHasta(WidgetTester t, String texto) async {
+    await t.scrollUntilVisible(find.text(texto), 150, scrollable: find.byType(Scrollable).last);
+    await _asentar(t);
+    await t.ensureVisible(find.text(texto));
+    await _asentar(t);
+  }
+
+  probar('editar sin señal envía solo lo que cambió, y dar de baja suelta el remolque', (t) async {
+    final base = await abrir(
+      t,
+      sesion: _jefa,
+      antes: (b) => b.aplicarPagina(
+        {
+          'usuarios': [
+            {'id': 'u4', 'nombre': 'Luis Mora', 'rol': 'conductor', 'activo': true},
+          ],
+        },
+        6,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await bajarHasta(t, 'Ficha');
+    await captura(t, 'datos-vehiculo');
+    await t.tap(find.text('Ficha'));
+    await _asentar(t);
+    await t.tap(find.text('Luis Mora'));
+    await t.enterText(find.byKey(const Key('marca')), 'Kenworth');
+    await t.tap(find.text('Guardar datos'));
+    await _asentar(t);
+    var cola = (await t.runAsync(() => base.cola().get()))!;
+    expect(jsonDecode(cola.single.datos), {'marca': 'Kenworth', 'conductor_id': 'u4'});
+    await bajarHasta(t, 'Ficha');
+    expect(find.text('Luis Mora'), findsOneWidget);
+    await t.tap(find.text('Ficha'));
+    await _asentar(t);
+    await t.ensureVisible(find.text('Dar de baja'));
+    await _asentar(t);
+    await t.tap(find.text('Dar de baja'));
+    await _asentar(t);
+    await t.tap(find.text('Dar de baja').last);
+    await _asentar(t);
+    expect(find.text('TTA 001'), findsNothing);
+    cola = (await t.runAsync(() => base.cola().get()))!;
+    expect([for (final c in cola.skip(1)) (c.tabla, c.operacion)], [('acoples', 'cerrar'), ('vehiculos', 'update')]);
+    // La misma placa se puede volver a activar.
+    await t.tap(find.byTooltip('Registrar vehículo'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('placa')), 'TTA001');
+    await t.enterText(find.byKey(const Key('km-inicial')), '1');
+    await t.tap(find.widgetWithText(FilledButton, 'Registrar vehículo'));
+    await _asentar(t);
+    await t.tap(find.text('Volver a activarlo'));
+    await _asentar(t);
+    expect(find.text('TTA 001'), findsOneWidget);
+  });
+
+  probar('remolque: al engancharlo en otro tracto se suelta del primero', (t) async {
+    final base = await abrir(t); // un técnico también puede
+    expect(find.byTooltip('Registrar vehículo'), findsNothing);
+    await t.tap(find.text('TTC 118'));
+    await _asentar(t);
+    await bajarHasta(t, 'Sin remolque');
+    await t.tap(find.text('Sin remolque'));
+    await _asentar(t);
+    expect(find.textContaining('Hoy va con TTA 001'), findsOneWidget);
+    await captura(t, 'remolque-elegir');
+    await t.tap(find.text('R 11111'));
+    await _asentar(t);
+    final cola = (await t.runAsync(() => base.cola().get()))!;
+    expect([for (final c in cola) (c.tabla, c.operacion)], [('acoples', 'cerrar'), ('acoples', 'insert')]);
+    final flota = (await t.runAsync(() => base.flota().get()))!;
+    expect({for (final v in flota) v.placa: v.remolque}, {'TTA001': null, 'TTC118': 'R11111', 'TTD330': null, 'R11111': null});
+  });
+
+  probar('las tareas al día no tapan lo urgente: se ven al pedirlas', (t) async {
+    await abrir(t);
+    await t.tap(find.text('TTD 330'));
+    await _asentar(t);
+    expect(find.text('En 9.590 km'), findsNothing);
+    await bajarHasta(t, 'Ver 1 tarea al día');
+    await t.tap(find.text('Ver 1 tarea al día'));
+    await _asentar(t);
+    expect(find.text('En 9.590 km'), findsOneWidget);
+  });
+
+  probar('la jefa pide el reporte del último año y se abre', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(t, sesion: _jefa, linea: linea);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await bajarHasta(t, 'Reporte para auditoría');
+    await t.tap(find.text('Reporte para auditoría'));
+    await _asentar(t);
+    await captura(t, 'reporte');
+    await t.tap(find.text('Generar reporte'));
+    await _asentar(t);
+    final (que, opciones) = linea.pedidos.single;
+    expect(que, 'reporte v1');
+    expect((opciones['formato'], opciones['incluir_fotos']), ('pdf', true));
+    expect(opciones['desde'], startsWith('${DateTime.now().year - 1}-'));
+    expect(linea.abiertos, ['https://ejemplo/reporte']);
+  });
+
+  probar('el taller marca una novedad como atendida; el conductor no puede', (t) async {
+    Future<void> conNovedad(BaseLocal b) => b.aplicarPagina(
+      {
+        'novedades': [
+          {
+            'id': 'n1',
+            'vehiculo_id': 'v1',
+            'descripcion': 'Luces: stop fundido',
+            'reportado_en': '2026-12-20T10:00:00Z',
+            'reportado_por': 'u1',
+            'estado': 'abierta',
+          },
+        ],
+      },
+      6,
+      ultima: true,
+      dispositivoId: 'd1',
+    );
+    final base = await abrir(t, antes: conNovedad);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await bajarHasta(t, 'Marcar atendida');
+    await t.tap(find.text('Marcar atendida'));
+    await _asentar(t);
+    await t.tap(find.text('Marcar atendida').last);
+    await _asentar(t);
+    expect(find.text('Luces: stop fundido'), findsNothing);
+    final c = (await t.runAsync(() => base.cola().get()))!.single;
+    expect((c.tabla, c.operacion, c.datos), ('novedades', 'update', '{"estado":"cerrada"}'));
+  });
+
+  probar('contraseña: revisa antes de enviar y dice lo que respondió el servidor', (t) async {
+    final linea = _Linea((d) async => d['actual'] == 'mala' ? throw const ErrorApi(400, 'La clave actual no es correcta') : null);
+    await abrir(t, linea: linea);
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    expect(find.text('Usuarios'), findsNothing);
+    await t.tap(find.text('Contraseña'));
+    await _asentar(t);
+    final boton = find.widgetWithText(FilledButton, 'Cambiar contraseña');
+    await t.enterText(find.byKey(const Key('actual')), 'mala');
+    await t.enterText(find.byKey(const Key('nueva')), 'corta');
+    await t.tap(boton);
+    await _asentar(t);
+    expect(find.textContaining('al menos 10'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('nueva')), 'una-clave-larga');
+    await t.enterText(find.byKey(const Key('otra')), 'una-clave-larga');
+    await t.tap(boton);
+    await _asentar(t);
+    expect(find.text('La clave actual no es correcta'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('actual')), 'buena');
+    await t.tap(boton);
+    await _asentar(t);
+    expect(find.text('Contraseña cambiada'), findsOneWidget);
+  });
+
+  probar('la administradora crea un usuario y ve su contraseña una sola vez; desactiva a otro', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(t, sesion: _admin, linea: linea);
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    await captura(t, 'perfil-administrador');
+    await t.tap(find.text('Usuarios'));
+    await _asentar(t);
+    await captura(t, 'usuarios');
+    await t.tap(find.text('Crear usuario'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('nombre')), 'Luis Mora');
+    await t.enterText(find.byKey(const Key('contacto')), '300 123');
+    await t.tap(find.widgetWithText(FilledButton, 'Crear usuario'));
+    await _asentar(t);
+    expect(find.textContaining('correo o un teléfono válido'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('contacto')), '300 123 4567');
+    await _asentar(t);
+    await captura(t, 'crear-usuario');
+    await t.tap(find.widgetWithText(FilledButton, 'Crear usuario'));
+    await _asentar(t);
+    final (_, datos) = linea.pedidos.single;
+    expect((datos['nombre'], datos['rol'], datos['telefono']), ('Luis Mora', 'conductor', '300 123 4567'));
+    expect(datos['clave'], matches(RegExp(r'^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$')));
+    expect(find.text('${datos['clave']}'), findsOneWidget);
+    await t.tap(find.text('Ya la anoté'));
+    await _asentar(t);
+    await t.tap(find.text('Marta Ruiz'));
+    await _asentar(t);
+    await t.ensureVisible(find.text('Desactivar'));
+    await _asentar(t);
+    await t.tap(find.text('Desactivar'));
+    await _asentar(t);
+    await t.tap(find.text('Desactivar').last);
+    await _asentar(t);
+    expect(linea.pedidos.last.$1, 'usuario u2');
+    expect(linea.pedidos.last.$2, {'activo': false});
+  });
+
+  probar('catálogo sin señal: cambia un intervalo, agrega una tarea y una clase de pieza', (t) async {
+    final base = await abrir(t, sesion: _admin);
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    await t.tap(find.text('Catálogo'));
+    await _asentar(t);
+    expect(find.text('A los 100 km de cambiar: llanta'), findsOneWidget);
+    await captura(t, 'catalogo');
+    await t.tap(find.text('Requinteo de tuercas de rueda'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('intervalo-km')), '80');
+    await t.tap(find.text('Guardar tarea'));
+    await _asentar(t);
+    expect(find.text('A los 80 km de cambiar: llanta'), findsOneWidget);
+    await t.tap(find.text('Agregar tarea'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('nombre')), 'Engrase de quinta rueda');
+    await t.tap(find.text('Quinta rueda'));
+    await t.pump();
+    await t.tap(find.text('Guardar tarea'));
+    await _asentar(t);
+    expect(find.textContaining('cada cuántos kilómetros, días u horas se hace'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('intervalo-dias')), '15');
+    await t.tap(find.text('Guardar tarea'));
+    await _asentar(t);
+    expect(find.text('Cada 15 días'), findsOneWidget);
+    await t.tap(find.text('Piezas'));
+    await _asentar(t);
+    await t.tap(find.text('Agregar clase de pieza'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('nombre')), 'Llanta de tracción');
+    await t.tap(find.text('Llanta'));
+    await t.pump();
+    await t.tap(find.text('Guardar clase'));
+    await _asentar(t);
+    final cola = (await t.runAsync(() => base.cola().get()))!;
+    expect(
+      [for (final c in cola) (c.tabla, c.operacion)],
+      [('plantillas_tarea', 'update'), ('plantillas_tarea', 'insert'), ('tipos_pieza', 'insert')],
+    );
+    expect(jsonDecode(cola[0].datos), {'km_tras_disparo': 80});
+    final tarea = jsonDecode(cola[1].datos) as Map;
+    expect((tarea['sistema'], tarea['tipo_posicion'], tarea['intervalo_dias']), ('acople', 'QUI', 15));
+    expect(tarea['codigo'], matches(RegExp(r'^ENGRASE-DE-QUINTA-RUEDA-[0-9A-F]{4}$')));
+  });
+
+  probar('horas de motor: se leen con el kilometraje, avisan si bajan y mueven el vencimiento', (t) async {
+    final base = await abrir(
+      t,
+      antes: (b) => b.aplicarPagina(
+        {
+          'plantillas_tarea': [
+            {'id': 'ph', 'codigo': 'PH', 'nombre': 'Valvulina', 'sistema': 'motor', 'intervalo_horas': 250, 'activo': true},
+          ],
+          'vehiculos': [
+            {..._v('v1', 'TTA001', 152140), 'horas_actual': 5000},
+          ],
+          'tareas_programadas': [
+            {'id': 'th', 'vehiculo_id': 'v1', 'plantilla_id': 'ph', 'vence_horas': 5250, 'estado': 'pendiente'},
+          ],
+        },
+        9,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await t.tap(find.text('Actualizar kilometraje'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('km')), '152200');
+    await t.enterText(find.byKey(const Key('horas')), '4000');
+    await t.pump();
+    await t.tap(find.text('Guardar'));
+    await t.pump();
+    expect(find.textContaining('Es menor que el actual, 5.000 horas de motor'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('horas')), '5260');
+    await t.pump();
+    await t.tap(find.text('Guardar'));
+    await _asentar(t);
+    expect(find.textContaining('5.260 horas de motor'), findsOneWidget);
+    final lectura = (await t.runAsync(() => base.cola().get()))!.single;
+    final datos = jsonDecode(lectura.datos) as Map;
+    expect((datos['km'], datos['horas']), (152200, 5260));
+    final tareas = (await t.runAsync(() => base.tareasAbiertas().get()))!;
+    expect(tareas.firstWhere((x) => x.id == 'th').venceHoras, 5250);
+  });
+
+  probar('un conductor ve la pieza, pero no registra trabajos', (t) async {
+    await abrir(t, sesion: _conductor);
+    expect(find.text('Tareas'), findsNothing);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await t.tap(find.text('Vencida hace 100 km').last);
+    await _asentar(t);
+    expect(find.text('Pieza instalada'), findsOneWidget);
+    expect(find.textContaining('Guardar'), findsNothing);
+    expect(find.text('Cambiar pieza'), findsNothing);
+  });
+
+  probar('kilometraje: pide confirmar uno menor y guarda sin señal', (t) async {
+    final base = await abrir(t);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await captura(t, 'vehiculo');
+    await t.tap(find.text('Actualizar kilometraje'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('km')), '15300');
+    await t.tap(find.widgetWithText(FilledButton, 'Guardar'));
+    await t.pump();
+    expect(find.textContaining('Es menor que el actual'), findsOneWidget);
+    await captura(t, 'kilometraje');
+    await t.enterText(find.byKey(const Key('km')), '153000');
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Guardar'));
+    await _asentar(t);
+    expect(find.text('153.000 km'), findsOneWidget);
+    final c = (await t.runAsync(() => base.cola().get()))!.single;
+    expect((c.tabla, c.titulo, c.motivo), ('lecturas_km', 'Kilometraje 153.000', null));
+  });
+
+  probar('perfil y por enviar: no deja salir con registros sin enviar', (t) async {
+    await abrir(
+      t,
+      antes: (base) async {
+        for (final n in [1, 2]) {
+          await base.guardar(
+            [
+              CambioLocal('lecturas_km', 'insert', 'k$n', {'vehiculo_id': 'v1', 'km': 152200 + n, 'leido_en': '2026-12-20T10:00:00Z'}),
+            ],
+            titulo: 'Kilometraje 152.20$n',
+            detalle: 'TTA 001',
+          );
+        }
+        await base.rechazar({2: 'el vehículo está inactivo'});
+      },
+    );
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    expect(find.text('1 por enviar, 1 por corregir'), findsOneWidget);
+    expect(t.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Cerrar sesión')).onPressed, isNull);
+    await captura(t, 'perfil');
+    await t.tap(find.text('Por enviar'));
+    await _asentar(t);
+    expect(find.text('El servidor no lo aceptó: el vehículo está inactivo'), findsOneWidget);
+    await captura(t, 'por-enviar');
+  });
+
+  probar('con la letra al doble nada se desborda', (t) async {
+    await abrir(t, letra: 2);
+    await captura(t, 'flota-letra-doble');
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await captura(t, 'vehiculo-letra-doble');
+    await t.tap(find.byKey(const Key('zona-2')));
+    await _asentar(t);
+    await captura(t, 'eje-letra-doble');
+  });
+
+  probar('lo que se toca mide al menos 48 y el texto contrasta', (t) async {
+    await abrir(t);
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(t, meetsGuideline(textContrastGuideline));
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(t, meetsGuideline(textContrastGuideline));
+  });
+
+  test('la plantilla de la app es la misma del servidor', () {
+    expect(File('assets/plantillas/3s2.json').readAsStringSync(), File('../../plantillas/3s2.json').readAsStringSync());
+  });
+}
+
+/// Deja correr la base (fuera del reloj de la prueba) y las animaciones.
+Future<void> _asentar(WidgetTester t) async {
+  for (var i = 0; i < 12; i++) {
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+    await t.pump(const Duration(milliseconds: 50));
+  }
+}
+
+class _Google implements CuentaGoogle {
+  IdentidadGoogle? quien;
+  int veces = 0;
+
+  @override
+  bool get activa => true;
+
+  @override
+  Future<IdentidadGoogle?> elegir() async {
+    veces++;
+    return quien;
+  }
+}
+
+class _ApiGoogle extends ClienteApi {
+  _ApiGoogle(AlmacenSesion sesion) : super('http://127.0.0.1:1', sesion);
+  String? recibido;
+  int registrados = 0;
+
+  @override
+  Future<void> ingresarConGoogle(IdentidadGoogle quien, {bool registrar = false}) async {
+    recibido = quien.token;
+    if (!registrar) throw const ErrorApi(404, 'ana@gmail.com no está registrado.');
+    registrados++;
+  }
+}

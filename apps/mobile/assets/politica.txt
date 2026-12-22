@@ -1,0 +1,29 @@
+# Quién responde por sus datos
+Si su empresa creó su usuario, ella es la responsable de sus datos y Tractotag los trata por encargo suyo. Si usted creó su cuenta para su propio camión o contrató el servicio, el responsable es la empresa que ofrece Tractotag.
+Razón social, NIT, dirección, teléfono y correo de Tractotag: por definir.
+
+# Qué datos se guardan
+Su nombre, correo o teléfono, rol y empresa. Los registros que hace en la app, con su fecha, su autor y el celular que usó. Las fotos que toma en la app: son de piezas y vehículos, no fotografíe personas. La app les quita la ubicación antes de enviarlas.
+Si entra con Google, Google le confirma su correo a Tractotag. Tractotag no recibe su contraseña ni lee su cuenta.
+No se piden datos sensibles ni se rastrea su ubicación.
+
+# Para qué se usan
+Para darle acceso, llevar el mantenimiento de los vehículos, avisarle de tareas y novedades, generar los reportes de la empresa y darle soporte.
+
+# Quién los ve
+Las personas de su empresa, según su rol. Ninguna otra empresa que use Tractotag.
+Dónde se alojan los servidores: por definir.
+
+# En su celular
+La app guarda una copia cifrada para trabajar sin señal. Se borra al cerrar la sesión.
+
+# Cuánto se conservan
+Mientras la empresa use el servicio. El plazo después de terminar: por definir.
+Los registros de mantenimiento no se borran, se anulan con un motivo, para que el historial sea confiable.
+
+# Sus derechos
+Conocer, actualizar y corregir sus datos. Pedir prueba de su autorización. Saber qué uso se les ha dado. Revocar la autorización o pedir que se borren, si ninguna ley o contrato obliga a conservarlos. Consultarlos gratis. Quejarse ante la Superintendencia de Industria y Comercio, después de reclamar primero al responsable.
+
+# Cómo ejercerlos
+Pídalo al administrador de su empresa o al correo de Tractotag: por definir.
+Una consulta se responde en máximo 10 días hábiles, y 5 más si se le explica la demora. Un reclamo, en máximo 15 días hábiles, y 8 más si se le explica la demora.

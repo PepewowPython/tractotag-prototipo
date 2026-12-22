@@ -1,0 +1,45 @@
+// Configuración por variables de entorno. Falla al arrancar si falta algo, en vez de usar valores
+// inventados: un JWT_SECRET por defecto o una empresa por defecto son agujeros de seguridad.
+
+export interface Config {
+  databaseUrl: string;
+  jwtSecret: string;
+  puerto: number;
+  minutosToken: number;
+  diasRefresh: number;
+  // Un refresh token ya cambiado se acepta otra vez durante este lapso: con mala señal, el celular
+  // puede perder la respuesta y reintentar con el mismo.
+  graciaRefreshSegundos: number;
+  carpetaArchivos: string;
+  // Dirección con la que el celular llega a la API; con ella se arman las URL firmadas.
+  urlPublica: string;
+  // Identificador público de la app en Google. Sin él, el ingreso con Google queda apagado.
+  googleClientId: string | null;
+  googleLlaves: string;
+}
+
+function requerida(nombre: string): string {
+  const valor = process.env[nombre];
+  if (!valor) throw new Error(`Falta la variable de entorno ${nombre}`);
+  return valor;
+}
+
+export function leerConfig(): Config {
+  const jwtSecret = requerida('JWT_SECRET');
+  if (jwtSecret.length < 32) throw new Error('JWT_SECRET debe tener al menos 32 caracteres');
+  return {
+    databaseUrl: requerida('DATABASE_URL'),
+    jwtSecret,
+    puerto: Number(process.env.PORT ?? 3000),
+    minutosToken: Number(process.env.MINUTOS_TOKEN ?? 15),
+    diasRefresh: Number(process.env.DIAS_REFRESH ?? 30),
+    graciaRefreshSegundos: Number(process.env.GRACIA_REFRESH_SEGUNDOS ?? 60),
+    carpetaArchivos: requerida('CARPETA_ARCHIVOS'),
+    urlPublica: requerida('URL_PUBLICA').replace(/\/$/, ''),
+    googleClientId: process.env.GOOGLE_CLIENT_ID || null,
+    // Solo las pruebas la cambian, para no depender de una cuenta real.
+    googleLlaves: (process.env.NODE_ENV === 'test' && process.env.GOOGLE_JWKS_URL) || 'https://www.googleapis.com/oauth2/v3/certs',
+  };
+}
+
+export const CONFIG = Symbol('CONFIG');

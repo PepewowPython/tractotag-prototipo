@@ -1,0 +1,237 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/avisos/segundo_plano.dart';
+import '../core/db/base_local.dart';
+import '../core/domain/plantilla.dart';
+import '../core/network/cliente_api.dart';
+import '../core/platform/boveda.dart';
+import '../core/platform/camara.dart';
+import '../core/platform/cuenta_google.dart';
+import '../core/sync/espacio.dart';
+import '../core/sync/motor_sync.dart';
+import '../features/auth/sesion.dart';
+import '../features/flota/resumen.dart';
+
+export '../core/sync/espacio.dart';
+
+final bovedaProvider = Provider<Boveda>((ref) => BovedaSegura());
+
+/// Se abre en main antes de dibujar la primera pantalla.
+final almacenSesionProvider = Provider<AlmacenSesion>((ref) => throw UnimplementedError('falta en main'));
+
+final apiProvider = Provider<ClienteApi>((ref) => ClienteApi(urlApi, ref.watch(almacenSesionProvider)));
+
+final sesionProvider = Provider<Sesion?>((ref) {
+  final almacen = ref.watch(almacenSesionProvider);
+  almacen.addListener(ref.invalidateSelf);
+  ref.onDispose(() => almacen.removeListener(ref.invalidateSelf));
+  return almacen.actual;
+});
+
+final espacioProvider = FutureProvider<Espacio>((ref) async {
+  final quien = ref.watch(sesionProvider.select((s) => s == null ? null : (s.usuarioId, s.dispositivoId)));
+  if (quien == null) throw StateError('no hay sesión');
+  final (usuarioId, dispositivoId) = quien;
+  var descartado = false;
+  ref.onDispose(() => descartado = true);
+
+  final boveda = ref.watch(bovedaProvider);
+  final base = BaseLocal.cifrada(await archivoDeBase(usuarioId), await boveda.llaveDeBase(usuarioId));
+  final espacio = Espacio(base, MotorSync(base, ref.read(apiProvider), dispositivoId: dispositivoId));
+  if (descartado) {
+    await espacio.cerrar();
+    throw StateError('la sesión cambió');
+  }
+  ref.onDispose(espacio.cerrar);
+
+  final motor = espacio.motor;
+  final red = Connectivity().onConnectivityChanged.listen((r) {
+    if (!r.contains(ConnectivityResult.none)) unawaited(motor.sincronizar());
+  });
+  final ciclo = AppLifecycleListener(
+    onResume: () {
+      // Lo que se haya bajado con la app cerrada, para que las pantallas lo vuelvan a leer.
+      base.markTablesUpdated(base.allTables);
+      unawaited(motor.sincronizar());
+    },
+  );
+  final sesion = ref.read(sesionProvider)!;
+  final atender = AtenderSegundoPlano(espacio, sesion);
+  ref
+    ..onDispose(red.cancel)
+    ..onDispose(ciclo.dispose)
+    ..onDispose(atender.cerrar)
+    ..listen(sesionProvider, (antes, ahora) {
+      if ((antes?.vencida ?? false) && ahora != null && !ahora.vencida) unawaited(motor.sincronizar());
+    });
+  unawaited(motor.sincronizar());
+  return espacio;
+}, retry: (_, _) => null);
+
+StreamProvider<T> _consulta<T>(Stream<T> Function(BaseLocal) f) => StreamProvider<T>((ref) async* {
+  yield* f((await ref.watch(espacioProvider.future)).base);
+}, retry: (_, _) => null);
+
+final _vehiculosProvider = _consulta((b) => b.flota().watch());
+final _tareasProvider = _consulta((b) => b.tareasAbiertas().watch());
+final _inspeccionesProvider = _consulta((b) => b.ultimasInspecciones().watch());
+final tareasProvider = _tareasProvider;
+final colaProvider = _consulta((b) => b.cola().watch());
+final fotosPorSubirProvider = _consulta((b) => b.fotosPorSubir().watch());
+
+/// La cola como la entiende quien la mira: lo que se guardó de una vez (kilometraje, trabajo y fotos) es un solo registro.
+List<OutboxData> porRegistro(Iterable<OutboxData> cola) {
+  final vistos = <(String, bool)>{};
+  return [
+    for (final c in cola)
+      if (vistos.add((c.grupo, c.motivo == null))) c,
+  ];
+}
+
+/// Cuánto falta por salir de este celular. fotos: las que esperan a subir después de su registro.
+final pendienteDeEnvioProvider = Provider<({int porEnviar, int porCorregir, int fotos})>((ref) {
+  final cola = porRegistro(ref.watch(colaProvider).value ?? const []);
+  final enCola = {for (final c in ref.watch(colaProvider).value ?? const <OutboxData>[]) c.filaId};
+  final fotos = ref.watch(fotosPorSubirProvider).value ?? const [];
+  final porEnviar = cola.where((c) => c.motivo == null).length;
+  return (
+    porEnviar: porEnviar,
+    porCorregir: cola.length - porEnviar + fotos.where((f) => f.error != null).length,
+    fotos: fotos.where((f) => f.error == null && !enCola.contains(f.id)).length,
+  );
+});
+
+final camaraProvider = Provider<Camara>((ref) => CamaraDelCelular());
+final cuentaGoogleProvider = Provider<CuentaGoogle>((ref) => CuentaGoogleDelCelular());
+
+final conductoresProvider = _consulta((b) => b.conductores().watch());
+final enganchesProvider = _consulta((b) => b.enganches().watch());
+
+/// Lo que solo puede hacer el servidor y por eso necesita señal. Las pruebas lo reemplazan completo.
+class EnLinea {
+  EnLinea(this._api);
+  final ClienteApi _api;
+
+  /// El servidor crea las posiciones y las primeras tareas del vehículo.
+  Future<void> crearVehiculo(Map<String, Object?> datos) => _api.crearVehiculo(datos);
+  Future<void> crearUsuario(Map<String, Object?> datos) => _api.crearUsuario(datos);
+  Future<void> editarUsuario(String id, Map<String, Object?> datos) => _api.editarUsuario(id, datos);
+  Future<void> cambiarClave(String actual, String nueva) => _api.cambiarClave(actual, nueva);
+  Future<String> reporte(String vehiculo, Map<String, Object?> opciones) => _api.reporte(vehiculo, opciones);
+  Future<bool> abrir(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+}
+
+final enLineaProvider = Provider<EnLinea>((ref) => EnLinea(ref.watch(apiProvider)));
+
+/// Qué decirle a la persona cuando algo en línea falla. null si no falló.
+Future<String?> intentar(Future<void> Function() accion) async {
+  try {
+    await accion();
+    return null;
+  } on SinConexion {
+    return 'Esto necesita señal. Lo que escribió sigue aquí.';
+  } on SesionVencida {
+    return 'La sesión venció. Inicie sesión de nuevo desde su perfil.';
+  } on ErrorApi catch (e) {
+    return e.detalle ?? 'El servidor no respondió bien. Intente en unos minutos.';
+  }
+}
+
+final usuariosProvider = _consulta((b) => b.todosLosUsuarios().watch());
+final plantillasProvider = _consulta((b) => b.plantillas().watch());
+final tiposPiezaProvider = _consulta((b) => b.todosLosTipos().watch());
+
+final tecnicosProvider = _consulta((b) => b.tecnicos().watch());
+
+final tiposParaProvider = StreamProvider.autoDispose.family<List<TiposPiezaData>, String>((ref, tipoPosicion) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.tiposPara(tipoPosicion).watch();
+}, retry: (_, _) => null);
+
+final piezasProvider = StreamProvider.autoDispose.family<List<BuscarPiezasResult>, (String, String)>((ref, busca) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.buscarPiezas(busca.$1, busca.$2).watch();
+}, retry: (_, _) => null);
+
+final fichaPiezaProvider = StreamProvider.autoDispose.family<FichaDePiezaResult?, String>((ref, id) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.fichaDePieza(id).watchSingleOrNull();
+}, retry: (_, _) => null);
+
+final instalacionesProvider = StreamProvider.autoDispose.family<List<InstalacionesDeResult>, String>((ref, pieza) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.instalacionesDe(pieza).watch();
+}, retry: (_, _) => null);
+
+final proveedoresPiezaProvider = _consulta((b) => b.todosLosProveedores().watch());
+
+final novedadesProvider = StreamProvider.autoDispose.family<List<NovedadesDeResult>, String>((ref, vehiculo) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.novedadesDe(vehiculo).watch();
+}, retry: (_, _) => null);
+
+final fotosProvider = StreamProvider.autoDispose.family<List<FotosDeResult>, String>((ref, registro) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.fotosDe(registro).watch();
+}, retry: (_, _) => null);
+
+/// Última sincronización completa, en hora local. null: todavía no termina la primera.
+final ultimaSyncProvider = _consulta(
+  (b) => b.leerEstado().watchSingleOrNull().map((e) => e?.ultima == null ? null : DateTime.parse(e!.ultima!).toLocal()),
+);
+
+final empresaProvider = _consulta((b) => b.select(b.empresas).watch().map((e) => e.isEmpty ? '' : e.first.nombre));
+
+final posicionesProvider = StreamProvider.family<List<Posicione>, String>((ref, vehiculo) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.posicionesDe(vehiculo).watch();
+}, retry: (_, _) => null);
+
+final piezaInstaladaProvider = StreamProvider.autoDispose.family<PiezaInstaladaResult?, String>((ref, posicion) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.piezaInstalada(posicion).watchSingleOrNull();
+}, retry: (_, _) => null);
+
+final trabajosProvider = StreamProvider.autoDispose.family<List<TrabajosDeResult>, String>((ref, posicion) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.trabajosDe(posicion).watch();
+}, retry: (_, _) => null);
+
+/// El dibujo de una configuración, o null si la app no lo trae.
+final plantillaProvider = FutureProvider.family<Plantilla?, String?>((ref, configuracion) async {
+  if (configuracion != '3S2') return null;
+  final datos = await rootBundle.load('assets/plantillas/3s2.json');
+  return Plantilla.deJson(utf8.decode(datos.buffer.asUint8List(datos.offsetInBytes, datos.lengthInBytes)));
+}, retry: (_, _) => null);
+
+/// La flota con su estado, lo más urgente primero.
+final flotaProvider = Provider<AsyncValue<List<VehiculoConEstado>>>((ref) {
+  final v = ref.watch(_vehiculosProvider);
+  final t = ref.watch(_tareasProvider);
+  final i = ref.watch(_inspeccionesProvider);
+  for (final x in [v, t, i]) {
+    if (x.hasError) return AsyncError(x.error!, x.stackTrace!);
+  }
+  if (!v.hasValue || !t.hasValue || !i.hasValue) return const AsyncLoading();
+  return AsyncData(resumirFlota(v.requireValue, t.requireValue, i.requireValue, DateTime.now()));
+});
+
+/// Cierra la sesión y borra de este celular la base del usuario y su llave.
+Future<void> cerrarSesion(WidgetRef ref) async {
+  final almacen = ref.read(almacenSesionProvider);
+  final boveda = ref.read(bovedaProvider);
+  final usuarioId = almacen.actual!.usuarioId;
+  final espacio = await ref.read(espacioProvider.future);
+  try {
+    await ref.read(apiProvider).cerrarSesion().timeout(const Duration(seconds: 8));
+  } on Exception {
+    // Sin señal también se puede salir: aquí se borra todo y el token del servidor vence solo.
+  }
+  await almacen.borrar();
+  await espacio.cerrar();
+  final archivo = await archivoDeBase(usuarioId);
+  for (final sufijo in ['', '-wal', '-shm']) {
+    final f = File('${archivo.path}$sufijo');
+    if (f.existsSync()) await f.delete();
+  }
+  await boveda.borrar('llave_$usuarioId');
+}

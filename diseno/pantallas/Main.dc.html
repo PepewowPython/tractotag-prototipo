@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Flota</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{opacity:.92}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F5F2; font-family: Inter, system-ui, sans-serif; color: #1B1F1D; display: flex; flex-direction: column; overflow: hidden">
+  <header style="padding: 20px 20px 12px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 13px; color: #56605B">Transportes [Empresa]</span>
+        <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700">Flota</h1>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px; background: #FFF4CC; color: #7A4F0A; border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 600">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 5.2-2.8"/><path d="M12 20h.01"/></svg>
+        Sin señal · 3 por enviar
+      </div>
+    </div>
+    <label style="display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #D7DBD8; border-radius: 12px; padding: 0 14px; height: 48px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#56605B" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="search" placeholder="Buscar placa" aria-label="Buscar placa" style="border: 0; outline: none; font: inherit; font-size: 15px; background: transparent; flex: 1">
+    </label>
+    <div style="display: flex; gap: 8px">
+      <div style="flex: 1; background: #FDE2DD; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; color: #9A3412">3</span>
+        <span style="font-size: 12px; color: #7C2D12">tareas vencidas</span>
+      </div>
+      <div style="flex: 1; background: #FFF4CC; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; color: #7A4F0A">5</span>
+        <span style="font-size: 12px; color: #7A4F0A">próximas</span>
+      </div>
+      <div style="flex: 1; background: #E6F4EA; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; color: #1F5C30">2</span>
+        <span style="font-size: 12px; color: #1F5C30">vehículos al día</span>
+      </div>
+    </div>
+  </header>
+
+  <main style="flex: 1; padding: 4px 20px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden">
+    <h2 style="margin: 4px 0 0; font-size: 15px; font-weight: 600; color: #1B1F1D">Tractocamiones</h2>
+
+    <a href="Diagrama.dc.html" style="display: flex; gap: 12px; align-items: center; background: #FFFFFF; border: 1px solid #D7DBD8; border-radius: 14px; padding: 14px">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">TTA 001</span>
+          <span style="font-size: 12px; color: #56605B">+ remolque R 11111</span>
+        </div>
+        <span style="font-size: 13px; color: #56605B">3S2 · 152.140 km</span>
+        <span style="font-size: 13px; font-weight: 600; color: #9A3412; display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #C2410C"></span>Requinteo de tuercas vencido · 1 próxima</span>
+      </div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#56605B" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+
+    <a href="Diagrama.dc.html" style="display: flex; gap: 12px; align-items: center; background: #FFFFFF; border: 1px solid #D7DBD8; border-radius: 14px; padding: 14px">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">TTB 204</span>
+          <span style="font-size: 12px; color: #56605B">+ remolque R 22204</span>
+        </div>
+        <span style="font-size: 13px; color: #56605B">3S2 · 488.900 km</span>
+        <span style="font-size: 13px; font-weight: 600; color: #9A3412; display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #C2410C"></span>Cambio de aceite vencido hace 1.200 km</span>
+      </div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#56605B" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+
+    <a href="Diagrama.dc.html" style="display: flex; gap: 12px; align-items: center; background: #FFFFFF; border: 1px solid #D7DBD8; border-radius: 14px; padding: 14px">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">TTC 118</span>
+          <span style="font-size: 12px; color: #56605B">sin remolque</span>
+        </div>
+        <span style="font-size: 13px; color: #56605B">3S2 · 301.250 km</span>
+        <span style="font-size: 13px; font-weight: 600; color: #7A4F0A; display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #B7791F"></span>Revisión de bujes en 600 km</span>
+      </div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#56605B" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+
+    <a href="Diagrama.dc.html" style="display: flex; gap: 12px; align-items: center; background: #FFFFFF; border: 1px solid #D7DBD8; border-radius: 14px; padding: 14px">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">TTD 330</span>
+          <span style="font-size: 12px; color: #56605B">+ remolque R 33030</span>
+        </div>
+        <span style="font-size: 13px; color: #56605B">3S2 · 97.410 km</span>
+        <span style="font-size: 13px; font-weight: 600; color: #1F5C30; display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #2F7D43"></span>Al día</span>
+      </div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#56605B" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+  </main>
+
+  <nav aria-label="Navegación principal" style="display: flex; justify-content: space-around; align-items: center; background: #FFFFFF; border-top: 1px solid #D7DBD8; height: 72px; padding-bottom: 8px">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #1B1F1D; min-width: 72px; min-height: 48px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="7" width="13" height="10" rx="1"/><path d="M15 10h4l3 3v4h-7"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>Flota</a>
+    <a href="Tareas.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #56605B; min-width: 72px; min-height: 48px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>Tareas</a>
+    <a href="Novedad.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #56605B; min-width: 72px; min-height: 48px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Novedad</a>
+    <a href="Perfil.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #56605B; min-width: 72px; min-height: 48px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Perfil</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,251 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/domain/vencimientos.dart';
+import '../core/sync/motor_sync.dart';
+import 'proveedores.dart';
+import 'theme.dart';
+
+EstadoMantenimiento visual(Estado e) => switch (e) {
+  Estado.verde => EstadoMantenimiento.verde,
+  Estado.amarillo => EstadoMantenimiento.amarillo,
+  Estado.rojo => EstadoMantenimiento.rojo,
+};
+
+String contarFotos(int n) => n == 1 ? '1 foto' : '$n fotos';
+
+/// "hoy a las 9:05", "ayer a las 16:40", "18/12/2026 a las 8:00"
+String cuando(DateTime f) {
+  final ahora = DateTime.now();
+  final dias = DateTime.utc(ahora.year, ahora.month, ahora.day).difference(DateTime.utc(f.year, f.month, f.day)).inDays;
+  final dia = switch (dias) {
+    0 => 'hoy',
+    1 => 'ayer',
+    _ => '${f.day}/${f.month}/${f.year}',
+  };
+  return '$dia a las ${f.hour}:${f.minute.toString().padLeft(2, '0')}';
+}
+
+/// Fila de una lista, de borde a borde. Las listas no llevan tarjetas: las separa una línea.
+class Fila extends StatelessWidget {
+  const Fila({required this.child, this.alTocar, this.linea = true, this.sangria = Medidas.margen, super.key});
+  final Widget child;
+  final VoidCallback? alTocar;
+  final bool linea;
+
+  /// Dónde empieza la línea, para que quede alineada con el texto y no con el ícono.
+  final double sangria;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: alTocar,
+    child: Column(
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Medidas.margen, vertical: 14),
+            child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: child),
+          ),
+        ),
+        if (linea) Divider(indent: sangria),
+      ],
+    ),
+  );
+}
+
+/// Estado con color, ícono y texto (nunca solo color).
+class TextoEstado extends StatelessWidget {
+  const TextoEstado(this.estado, {this.texto, super.key});
+  final Estado estado;
+
+  /// Si falta, el nombre del estado.
+  final String? texto;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = visual(estado);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(v.icono, size: 17, color: v.sobreFondo),
+        ),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            texto ?? v.texto,
+            style: TextStyle(fontSize: 14, height: 1.35, fontWeight: FontWeight.w600, color: v.sobreFondo),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Zona de abajo con la acción principal, siempre en el mismo sitio y al alcance del pulgar.
+class BarraAccion extends StatelessWidget {
+  const BarraAccion({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(padding: const EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 16), child: child),
+  );
+}
+
+/// Buscador por placa. Avisa sin espacios y en mayúscula, como se guarda.
+class CampoPlaca extends StatelessWidget {
+  const CampoPlaca({required this.alCambiar, super.key});
+  final ValueChanged<String> alCambiar;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    key: const Key('buscar'),
+    textCapitalization: TextCapitalization.characters,
+    autocorrect: false,
+    onChanged: (t) => alCambiar(t.replaceAll(RegExp(r'[\s-]'), '').toUpperCase()),
+    decoration: const InputDecoration(
+      hintText: 'Buscar por placa',
+      prefixIcon: Icon(Icons.search),
+      fillColor: Colores.fondo,
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(Medidas.radioCampo)), borderSide: BorderSide.none),
+    ),
+  );
+}
+
+/// Opción que se marca: un filtro o una respuesta.
+class Pildora extends StatelessWidget {
+  const Pildora(this.texto, {required this.elegida, required this.alTocar, super.key});
+  final String texto;
+  final bool elegida;
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: elegida,
+    child: Material(
+      color: elegida ? Colores.tinta : Colores.seleccion,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: alTocar,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: Medidas.tactil),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                texto,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: elegida ? Colors.white : Colores.tinta),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Aviso en una franja: sin señal, error, sesión vencida.
+class Aviso extends StatelessWidget {
+  const Aviso(this.texto, {this.icono = Icons.info_outline, this.estado, this.accion, super.key});
+  final String texto;
+  final IconData icono;
+  final Estado? estado;
+  final Widget? accion;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = estado == null ? null : visual(estado!);
+    final color = v?.sobreFondo ?? Colores.tintaSuave;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: v?.fondo ?? Colores.seleccion, borderRadius: BorderRadius.circular(Medidas.radioCampo)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icono, size: 20, color: color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(texto, style: TextStyle(fontSize: 14, height: 1.4, color: color)),
+              ),
+            ],
+          ),
+          ?accion,
+        ],
+      ),
+    );
+  }
+}
+
+/// Resumen de la sincronización. Al tocarlo se ven los registros por enviar.
+class BotonSync extends ConsumerWidget {
+  const BotonSync({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final motor = ref.watch(espacioProvider).value?.motor;
+    if (motor == null) return const SizedBox.shrink();
+    final (:porEnviar, :porCorregir, :fotos) = ref.watch(pendienteDeEnvioProvider);
+    return ValueListenableBuilder<AvanceSync>(
+      valueListenable: motor.avance,
+      builder: (context, a, _) {
+        final (icono, estado) = switch (a) {
+          AvanceSync(enCurso: true) => (Icons.sync, 'Sincronizando'),
+          AvanceSync(problema: Problema.sinConexion) => (Icons.cloud_off_outlined, 'Sin señal'),
+          AvanceSync(problema: Problema.sesionVencida) => (Icons.lock_outline, 'Sesión vencida'),
+          AvanceSync(problema: Problema.servidor) => (Icons.error_outline, 'Error al sincronizar'),
+          _ => (Icons.cloud_done_outlined, 'Sincronizado'),
+        };
+        final texto = [
+          if (a.enCurso || a.problema != null || porEnviar + porCorregir + fotos == 0) estado,
+          if (porEnviar > 0) '$porEnviar por enviar',
+          if (porCorregir > 0) '$porCorregir por corregir',
+          if (fotos > 0) contarFotos(fotos),
+        ].join(', ');
+        return TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: Colores.tintaSuave, padding: const EdgeInsets.symmetric(horizontal: 4)),
+          onPressed: () => context.push('/por-enviar'),
+          icon: Icon(icono, size: 18),
+          label: Text(texto),
+        );
+      },
+    );
+  }
+}
+
+/// Aviso que invita a entrar de nuevo cuando el servidor ya no acepta la sesión.
+class AvisoSesionVencida extends ConsumerWidget {
+  const AvisoSesionVencida({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final motor = ref.watch(espacioProvider).value?.motor;
+    if (motor == null) return const SizedBox.shrink();
+    return ValueListenableBuilder<AvanceSync>(
+      valueListenable: motor.avance,
+      builder: (context, a, _) => a.problema != Problema.sesionVencida
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.only(bottom: Medidas.separacion),
+              child: Aviso(
+                'La sesión venció. Puede seguir trabajando; para enviar los registros, inicie sesión de nuevo.',
+                icono: Icons.lock_outline,
+                estado: Estado.amarillo,
+                accion: TextButton(onPressed: () => context.push('/login'), child: const Text('Iniciar sesión')),
+              ),
+            ),
+    );
+  }
+}

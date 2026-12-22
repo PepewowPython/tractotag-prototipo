@@ -1,0 +1,1178 @@
+openapi: 3.1.0
+info:
+  title: Tractotag API
+  version: 0.3.0
+  description: |
+    API del backend de Tractotag. La app trabaja sobre su base local (SQLite) y sincroniza con
+    `/v1/sync/push` y `/v1/sync/pull`. El resto de endpoints sirven para consultas en línea,
+    administración y reportes.
+
+    Convenciones:
+    - Todos los IDs son UUIDv7 y los genera quien crea el registro (normalmente el celular).
+    - Fechas en ISO 8601 con zona horaria. Kilometraje en km enteros. Dinero en pesos colombianos (COP).
+    - Los nombres de campos coinciden con las columnas de `db/schema.sql`.
+    - Errores con el formato `Error` (RFC 9457, problem+json).
+servers:
+  - url: https://api.tractotag.co/v1
+    description: Producción (dominio de ejemplo)
+  - url: https://staging-api.tractotag.co/v1
+    description: Staging (dominio de ejemplo)
+security:
+  - bearer: []
+tags:
+  - name: auth
+  - name: usuarios
+  - name: sync
+  - name: flota
+  - name: catalogo
+  - name: mantenimiento
+  - name: fotos
+  - name: reportes
+  - name: dispositivos
+
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Iniciar sesión con correo o teléfono y contraseña
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [usuario, clave]
+              properties:
+                usuario: { type: string, description: Correo o teléfono }
+                clave: { type: string, format: password }
+                dispositivo_id: { $ref: '#/components/schemas/Uuid' }
+      responses:
+        '200':
+          description: Sesión iniciada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sesion' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '429': { $ref: '#/components/responses/DemasiadasSolicitudes' }
+
+  /auth/google:
+    post:
+      tags: [auth]
+      summary: Iniciar sesión con Google
+      description: Entra quien ya tiene usuario con ese correo. No crea cuentas. Solo Gmail y Google Workspace.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_token]
+              properties:
+                id_token: { type: string, description: Token de identidad que Google entrega a la app }
+                dispositivo_id: { $ref: '#/components/schemas/Uuid' }
+      responses:
+        '200':
+          description: Sesión iniciada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sesion' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '404': { description: Google confirmó el correo, pero no está registrado }
+        '409': { $ref: '#/components/responses/Conflicto' }
+        '429': { $ref: '#/components/responses/DemasiadasSolicitudes' }
+        '503': { description: El ingreso con Google no está activado o Google no responde }
+
+  /auth/google/registro:
+    post:
+      tags: [auth]
+      summary: Crear una cuenta con plan individual
+      description: Para quien maneja su propio camión. Una persona, un tractocamión activo y sus remolques. Responde con la sesión abierta.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_token]
+              properties:
+                id_token: { type: string, description: Token de identidad que Google entrega a la app }
+                dispositivo_id: { $ref: '#/components/schemas/Uuid' }
+      responses:
+        '201':
+          description: Cuenta creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sesion' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+        '429': { $ref: '#/components/responses/DemasiadasSolicitudes' }
+        '503': { description: El ingreso con Google no está activado o Google no responde }
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: Renovar el token de acceso
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string }
+      responses:
+        '200':
+          description: Tokens renovados (el refresh token anterior queda invalidado)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sesion' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Cerrar sesión e invalidar el refresh token del dispositivo
+      responses:
+        '204': { description: Sesión cerrada }
+
+  /auth/clave:
+    post:
+      tags: [auth]
+      summary: Cambiar la clave propia (cierra todas las sesiones del usuario)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actual, nueva]
+              properties:
+                actual: { type: string, format: password }
+                nueva: { type: string, format: password, minLength: 10, maxLength: 200 }
+      responses:
+        '204': { description: Clave cambiada; hay que iniciar sesión otra vez }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '403': { description: La clave actual no es correcta }
+
+  /auth/politica:
+    post:
+      tags: [auth]
+      summary: Registrar qué versión de la política de tratamiento de datos aceptó el usuario (RNF-12)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version: { type: string, maxLength: 40, description: Texto que la app le mostró }
+      responses:
+        '204': { description: Aceptación registrada }
+
+  /usuarios:
+    get:
+      tags: [usuarios]
+      summary: Listar usuarios de la empresa (jefe de taller y administrador)
+      parameters:
+        - name: rol
+          in: query
+          schema: { type: string, enum: [conductor, tecnico, jefe_taller, administrador] }
+        - $ref: '#/components/parameters/Pagina'
+      responses:
+        '200':
+          description: Usuarios
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: '#/components/schemas/Usuario' }
+                  siguiente: { type: [string, 'null'] }
+        '403': { $ref: '#/components/responses/Prohibido' }
+    post:
+      tags: [usuarios]
+      summary: Crear un usuario con su clave inicial (administrador, RF-22)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UsuarioCambio' }
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+  /usuarios/{id}:
+    patch:
+      tags: [usuarios]
+      summary: Editar, desactivar o poner una clave nueva (administrador)
+      description: |
+        Cambiar el rol, la clave o desactivar cierra las sesiones del usuario. Si deja de ser conductor o se
+        desactiva, sus vehículos quedan sin conductor. Nadie puede cambiar su propio rol ni desactivarse.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UsuarioCambio' }
+      responses:
+        '200':
+          description: Usuario actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+  /sync/push:
+    post:
+      tags: [sync]
+      summary: Enviar cambios hechos en el celular
+      description: |
+        Aplica un lote de cambios de la cola de salida. Es idempotente: un lote con un `lote_id` ya
+        recibido devuelve el mismo resultado sin volver a aplicarlo, y una fila con un `id` ya existente
+        se trata según la regla de su tabla (los hechos se ignoran; los datos maestros aplican "gana el
+        último cambio por campo").
+
+        Reglas por tabla:
+        - `intervenciones`, `novedades`, `lecturas_km`, `fotos`: solo `insert` (y `anular` en `intervenciones` y `lecturas_km`).
+        - `novedades`: además `update` de `estado`, por el técnico o el jefe.
+        - `instalaciones`: `insert` y `cerrar` (fija `hasta` y `km_hasta`). Si la posición ya tiene una
+          instalación abierta, la nueva queda con `por_revisar = true` y se reporta en `conflictos`.
+        - `vehiculos`, `piezas`, `tareas_programadas`, `proveedores`: `insert` y `update` (solo campos enviados).
+        - `tipos_pieza`, `plantillas_tarea`: `insert` y `update`.
+
+        Permisos por rol (lo no permitido vuelve en `rechazados`):
+        - Todos: `lecturas_km` y `fotos` (el conductor, solo fotos de novedades).
+        - `novedades`: conductor, técnico y jefe de taller.
+        - `intervenciones`, `instalaciones`: técnico y jefe de taller. `acoples`: además, administrador.
+        - `piezas`: además, el técnico puede insertar la que instala en el mismo lote (HU-09).
+        - `vehiculos`, `piezas`, `proveedores`, `tareas_programadas`: jefe de taller y administrador
+          (`asignada_a`, solo el jefe).
+        - `tipos_pieza`, `plantillas_tarea`: solo administrador.
+        - Conductor y técnico registran y anulan solo lo propio (`realizado_por`, `reportado_por`).
+
+        Efectos que aplica el servidor; la app los recibe en el siguiente pull y no debe enviarlos:
+        - Una intervención con `tarea_id` cierra la tarea y programa la siguiente, salvo un trabajo
+          con resultado `rechazado`. Anularla la reabre y cancela lo que generó.
+        - Abrir o cerrar una instalación deja la pieza `instalada` o `retirada`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushRequest' }
+      responses:
+        '200':
+          description: Lote procesado (puede incluir cambios rechazados o en conflicto)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushResponse' }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '413':
+          description: Lote demasiado grande (máximo 500 cambios); dividirlo
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /sync/pull:
+    get:
+      tags: [sync]
+      summary: Descargar cambios desde el último cursor
+      description: |
+        Devuelve las filas de la empresa con `seq > cursor`, ordenadas por `seq`, agrupadas por tabla.
+        Si `hay_mas` es true, la app vuelve a llamar con `siguiente_cursor` hasta que sea false.
+        Al conductor no se le envían costos, proveedores ni contactos de otros usuarios.
+        El conductor solo recibe los vehículos a su cargo y los remolques enganchados.
+        Con `cursor=0` se hace la carga inicial, limitada al historial de los últimos 12 meses.
+      parameters:
+        - name: cursor
+          in: query
+          required: true
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: limite
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 2000, default: 1000 }
+      responses:
+        '200':
+          description: Cambios
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PullResponse' }
+        '401': { $ref: '#/components/responses/NoAutorizado' }
+        '410':
+          description: Cambió lo que el usuario puede ver (rol, vehículo o remolque). La app debe hacer una carga inicial (cursor=0)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /vehiculos:
+    get:
+      tags: [flota]
+      summary: Listar vehículos de la empresa
+      parameters:
+        - name: activo
+          in: query
+          schema: { type: boolean, default: true }
+        - $ref: '#/components/parameters/Pagina'
+      responses:
+        '200':
+          description: Vehículos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: '#/components/schemas/Vehiculo' }
+                  siguiente: { type: [string, 'null'] }
+    post:
+      tags: [flota]
+      summary: Registrar un vehículo y crear sus posiciones desde la plantilla (RF-01)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Vehiculo' }
+      responses:
+        '201':
+          description: Vehículo creado con sus posiciones
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vehiculo' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
+  /vehiculos/{id}:
+    get:
+      tags: [flota]
+      summary: Ficha del vehículo con posiciones y su estado (verde, amarillo, rojo)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200':
+          description: Vehículo
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Vehiculo'
+                  - type: object
+                    properties:
+                      posiciones:
+                        type: array
+                        items: { $ref: '#/components/schemas/PosicionConEstado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+    patch:
+      tags: [flota]
+      summary: Editar placa, marca, modelo, año, VIN o dar de baja (el kilometraje va por /km)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, minProperties: 1, additionalProperties: true }
+      responses:
+        '200':
+          description: Guardado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vehiculo' }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+  /vehiculos/{id}/km:
+    post:
+      tags: [flota]
+      summary: Registrar el kilometraje en línea; un valor menor al vigente responde 409 (RF-03)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [km], properties: { km: { type: integer, minimum: 0 }, horas: { type: [integer, 'null'], minimum: 0, description: Horas de motor; solo tractocamiones } } }
+      responses:
+        '200':
+          description: Guardado
+          content:
+            application/json:
+              schema: { type: object, properties: { km_actual: { type: integer }, horas_actual: { type: [integer, 'null'] } } }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+  /vehiculos/{id}/historial:
+    get:
+      tags: [flota]
+      summary: Historial de intervenciones de un vehículo (consulta en línea, incluye más de 12 meses)
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - name: desde
+          in: query
+          schema: { type: string, format: date }
+        - name: hasta
+          in: query
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/Pagina'
+      responses:
+        '200':
+          description: Intervenciones
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: '#/components/schemas/Intervencion' }
+                  siguiente: { type: [string, 'null'] }
+
+  /configuraciones/{codigo}:
+    get:
+      tags: [flota]
+      summary: Plantilla de una configuración de ejes (p. ej. 3S2)
+      parameters:
+        - name: codigo
+          in: path
+          required: true
+          schema: { type: string, example: 3S2 }
+      responses:
+        '200':
+          description: Plantilla con posiciones y coordenadas (ver plantillas/3s2.json)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Configuracion' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+
+  /piezas:
+    get:
+      tags: [catalogo]
+      summary: Buscar piezas por código (RF-08)
+      parameters:
+        - name: codigo
+          in: query
+          description: Inicio del código de la pieza
+          schema: { type: string }
+        - name: tipo_pieza_id
+          in: query
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - $ref: '#/components/parameters/Pagina'
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: '#/components/schemas/Pieza' }
+                  siguiente: { type: [string, 'null'] }
+        '403': { $ref: '#/components/responses/Prohibido' }
+    post:
+      tags: [catalogo]
+      summary: Registrar una pieza física en bodega (RF-08)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Pieza' }
+      responses:
+        '201':
+          description: Guardado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pieza' }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+  /piezas/{id}:
+    get:
+      tags: [catalogo]
+      summary: Ficha de la pieza
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200':
+          description: Pieza
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pieza' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+    patch:
+      tags: [catalogo]
+      summary: Corregir los datos de una pieza (el estado lo cambian las instalaciones)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, minProperties: 1, additionalProperties: true }
+      responses:
+        '200':
+          description: Guardado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pieza' }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+  /catalogo/tipos-pieza:
+    get:
+      tags: [catalogo]
+      summary: Listar tipo de pieza
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: '#/components/schemas/TipoPieza' }
+                  siguiente: { type: [string, 'null'] }
+        '403': { $ref: '#/components/responses/Prohibido' }
+    post:
+      tags: [catalogo]
+      summary: Crear tipo de pieza (RF-07; solo administrador)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TipoPieza' }
+      responses:
+        '201':
+          description: Guardado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TipoPieza' }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+  /catalogo/tipos-pieza/{id}:
+    patch:
+      tags: [catalogo]
+      summary: Editar tipo de pieza (RF-07; solo administrador)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, minProperties: 1, additionalProperties: true }
+      responses:
+        '200':
+          description: Guardado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TipoPieza' }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+  /catalogo/plantillas:
+    get:
+      tags: [catalogo]
+      summary: Listar plantilla de tarea
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: '#/components/schemas/PlantillaTarea' }
+                  siguiente: { type: [string, 'null'] }
+        '403': { $ref: '#/components/responses/Prohibido' }
+    post:
+      tags: [catalogo]
+      summary: Crear plantilla de tarea (RF-07; solo administrador)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlantillaTarea' }
+      responses:
+        '201':
+          description: Guardado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlantillaTarea' }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+  /catalogo/plantillas/{id}:
+    patch:
+      tags: [catalogo]
+      summary: Editar plantilla de tarea (RF-07; solo administrador)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, minProperties: 1, additionalProperties: true }
+      responses:
+        '200':
+          description: Guardado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlantillaTarea' }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+
+  /piezas/{id}/historial:
+    get:
+      tags: [catalogo]
+      summary: Historial de una pieza física — todas sus instalaciones e intervenciones (RF-09)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200':
+          description: Historial
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pieza: { $ref: '#/components/schemas/Pieza' }
+                  instalaciones:
+                    type: array
+                    items: { $ref: '#/components/schemas/Instalacion' }
+                  intervenciones:
+                    type: array
+                    items: { $ref: '#/components/schemas/Intervencion' }
+                  km_recorridos: { type: integer, description: Suma de km entre instalación y retiro }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+
+  /tareas/vencimientos:
+    get:
+      tags: [mantenimiento]
+      summary: Tareas vencidas o próximas de la flota (panel del jefe de taller, RF-19)
+      parameters:
+        - name: estado
+          in: query
+          schema:
+            type: string
+            enum: [rojo, amarillo, todos]
+            default: todos
+        - name: vehiculo_id
+          in: query
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - name: sistema
+          in: query
+          schema: { type: string, example: motor }
+      responses:
+        '200':
+          description: Tareas con su estado
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/TareaProgramada'
+                    - type: object
+                      properties:
+                        color: { type: string, enum: [rojo, amarillo, verde] }
+                        km_restantes: { type: [integer, 'null'] }
+                        dias_restantes: { type: [integer, 'null'] }
+                        horas_restantes: { type: [integer, 'null'] }
+
+  /tareas/{id}/asignar:
+    post:
+      tags: [mantenimiento]
+      summary: Asignar una tarea a un técnico (RF-16)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [usuario_id]
+              properties:
+                usuario_id: { $ref: '#/components/schemas/Uuid' }
+      responses:
+        '200':
+          description: Tarea asignada; el técnico recibe una notificación
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TareaProgramada' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
+  /fotos/subida:
+    post:
+      tags: [fotos]
+      summary: Pedir una URL firmada para subir una foto
+      description: |
+        Primero se sincroniza la fila de `fotos`, en el mismo lote de su intervención o novedad. Después la app pide
+        la URL y envía el archivo con PUT y `content-type: image/jpeg`. El servidor decide la ruta y marca
+        `subida = true` al recibirlo. Una foto subida no se reemplaza (409). La URL vence en 10 minutos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [foto_id, bytes]
+              properties:
+                foto_id: { $ref: '#/components/schemas/Uuid' }
+                bytes: { type: integer, minimum: 1, maximum: 1048576 }
+      responses:
+        '200':
+          description: URL de subida
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: { type: string, format: uri }
+                  metodo: { type: string, const: PUT }
+                  vence_en: { type: string, format: date-time }
+                  ruta: { type: string }
+
+  /fotos/{id}/url:
+    get:
+      tags: [fotos]
+      summary: URL firmada para ver una foto
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200':
+          description: URL de lectura (vence en 10 minutos)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: { type: string, format: uri }
+                  vence_en: { type: string, format: date-time }
+
+  /reportes/vehiculo/{id}:
+    post:
+      tags: [reportes]
+      summary: Generar el historial de un vehículo en PDF o Excel (RF-21, soporte para auditoría PESV)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [formato]
+              properties:
+                formato: { type: string, enum: [pdf, xlsx] }
+                desde: { type: string, format: date }
+                hasta: { type: string, format: date }
+                incluir_fotos: { type: boolean, default: false }
+      responses:
+        '202':
+          description: Reporte en preparación; consultar con el id del trabajo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trabajo_id: { $ref: '#/components/schemas/Uuid' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
+  /reportes/trabajos/{id}:
+    get:
+      tags: [reportes]
+      summary: Estado de un reporte y URL de descarga cuando está listo
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200':
+          description: Estado del trabajo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estado: { type: string, enum: [en_cola, procesando, listo, fallido] }
+                  url: { type: [string, 'null'], format: uri }
+
+  /dispositivos/{id}:
+    put:
+      tags: [dispositivos]
+      summary: Registrar o actualizar el dispositivo y su token de notificaciones
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token_push: { type: string }
+                plataforma: { type: string, enum: [android, ios] }
+                version_app: { type: string }
+      responses:
+        '204': { description: Dispositivo registrado }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token de acceso de 15 minutos. Incluye empresa_id, usuario_id y rol.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    Pagina:
+      name: pagina
+      in: query
+      description: Cursor opaco devuelto en `siguiente`
+      schema: { type: string }
+
+  responses:
+    SolicitudInvalida:
+      description: Datos inválidos
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NoAutorizado:
+      description: Falta el token o venció
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Prohibido:
+      description: El rol del usuario no permite esta acción
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NoEncontrado:
+      description: No existe o pertenece a otra empresa
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflicto:
+      description: Viola una regla de unicidad (p. ej. placa repetida)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Error' }
+    DemasiadasSolicitudes:
+      description: Demasiados intentos; esperar antes de reintentar
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+      description: UUIDv7
+
+    Error:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        regla: { type: string, description: 'Regla de negocio violada, p. ej. RN-01' }
+
+    Sesion:
+      type: object
+      required: [token_acceso, refresh_token, expira_en, usuario]
+      properties:
+        token_acceso: { type: string }
+        refresh_token: { type: string }
+        expira_en: { type: string, format: date-time }
+        usuario: { $ref: '#/components/schemas/Usuario' }
+
+    Usuario:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        empresa_id: { $ref: '#/components/schemas/Uuid' }
+        nombre: { type: string }
+        correo: { type: [string, 'null'], format: email }
+        telefono: { type: [string, 'null'] }
+        rol: { type: string, enum: [conductor, tecnico, jefe_taller, administrador] }
+        activo: { type: boolean }
+
+    UsuarioCambio:
+      type: object
+      description: Al crear son obligatorios nombre, rol, clave y al menos correo o teléfono.
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        nombre: { type: string, maxLength: 120 }
+        correo: { type: [string, 'null'], format: email }
+        telefono: { type: [string, 'null'], description: Se guarda solo con dígitos }
+        rol: { type: string, enum: [conductor, tecnico, jefe_taller, administrador] }
+        activo: { type: boolean, description: Solo al editar }
+        clave: { type: string, format: password, minLength: 10, maxLength: 200, writeOnly: true }
+
+    Cambio:
+      type: object
+      required: [tabla, operacion, id, datos, hecho_en]
+      properties:
+        tabla:
+          type: string
+          enum: [vehiculos, acoples, lecturas_km, piezas, proveedores, instalaciones, tareas_programadas,
+                 intervenciones, novedades, fotos, tipos_pieza, plantillas_tarea]
+        operacion: { type: string, enum: [insert, update, anular, cerrar] }
+        id: { $ref: '#/components/schemas/Uuid' }
+        datos:
+          type: object
+          description: Campos de la fila (en update, solo los que cambiaron)
+          additionalProperties: true
+        hecho_en: { type: string, format: date-time, description: Hora del dispositivo }
+
+    PushRequest:
+      type: object
+      required: [lote_id, dispositivo_id, cambios]
+      properties:
+        lote_id: { $ref: '#/components/schemas/Uuid' }
+        dispositivo_id: { $ref: '#/components/schemas/Uuid' }
+        cambios:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/Cambio' }
+      example:
+        lote_id: 01938a4e-7c2a-7b11-9d3e-2f6a1c0b4e55
+        dispositivo_id: 01938a40-0000-7000-8000-00000000d001
+        cambios:
+          - tabla: intervenciones
+            operacion: insert
+            id: 01938a4e-7c2a-7b11-9d3e-2f6a1c0b4e60
+            hecho_en: '2026-11-28T10:15:00-05:00'
+            datos:
+              vehiculo_id: 01938a40-0000-7000-8000-0000000000c1
+              posicion_id: 01938a40-0000-7000-8000-000000000201
+              tipo: tarea
+              km: 152110
+              realizado_en: '2026-11-28T10:15:00-05:00'
+              realizado_por: 01938a40-0000-7000-8000-0000000000a1
+              mediciones: { torque_nm: 610 }
+
+    PushResponse:
+      type: object
+      required: [lote_id, aplicados, rechazados, conflictos, cursor_servidor]
+      properties:
+        lote_id: { $ref: '#/components/schemas/Uuid' }
+        aplicados: { type: integer }
+        duplicados: { type: integer, description: Filas que ya existían (se ignoraron sin error) }
+        rechazados:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { $ref: '#/components/schemas/Uuid' }
+              motivo: { type: string }
+              regla: { type: string }
+        conflictos:
+          type: array
+          description: Filas aceptadas pero marcadas por_revisar (p. ej. dos piezas en una posición), o ediciones con algún campo que ya tenía un cambio más reciente
+          items:
+            type: object
+            properties:
+              id: { $ref: '#/components/schemas/Uuid' }
+              tabla: { type: string }
+              motivo: { type: string }
+        cursor_servidor: { type: integer, format: int64 }
+
+    PullResponse:
+      type: object
+      required: [cambios, siguiente_cursor, hay_mas]
+      properties:
+        cambios:
+          type: object
+          description: Filas por tabla, ordenadas por seq
+          additionalProperties:
+            type: array
+            items: { type: object, additionalProperties: true }
+        siguiente_cursor: { type: integer, format: int64 }
+        hay_mas: { type: boolean }
+
+    Vehiculo:
+      type: object
+      required: [tipo, placa]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        tipo: { type: string, enum: [tractocamion, remolque] }
+        placa: { type: string, pattern: '^[A-Z0-9]{5,7}$' }
+        marca: { type: [string, 'null'] }
+        modelo: { type: [string, 'null'] }
+        anio: { type: [integer, 'null'] }
+        vin: { type: [string, 'null'] }
+        configuracion: { type: [string, 'null'], example: 3S2 }
+        km_actual: { type: integer, readOnly: true }
+        horas_actual: { type: [integer, 'null'], readOnly: true, description: Horas de motor de la última lectura; null si nunca se han leído }
+        conductor_id:
+          description: Conductor a cargo; se asigna con PATCH. Él solo descarga este vehículo y su remolque
+          oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ]
+        km_inicial: { type: integer, minimum: 0, writeOnly: true, description: Solo al registrar el vehículo }
+        activo: { type: boolean }
+
+    PosicionConEstado:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        codigo: { type: string, example: T2-I-LLA-EXT }
+        nombre: { type: string }
+        sistema: { type: string }
+        tipo: { type: string, description: 'Tipo de posición de la plantilla: LLA, BAL, GRA, FRE, ...' }
+        eje: { type: [integer, 'null'] }
+        lado: { type: [string, 'null'], enum: [I, D, null] }
+        padre_id: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        estado: { type: string, enum: [verde, amarillo, rojo] }
+        pieza_instalada: { oneOf: [ { $ref: '#/components/schemas/Pieza' }, { type: 'null' } ] }
+
+    Configuracion:
+      type: object
+      properties:
+        codigo: { type: string }
+        nombre: { type: string }
+        version: { type: integer }
+        lienzo:
+          type: object
+          properties:
+            ancho: { type: integer }
+            alto: { type: integer }
+        posiciones:
+          type: array
+          items:
+            type: object
+            properties:
+              codigo: { type: string }
+              nombre: { type: string }
+              unidad: { type: string, enum: [T, R] }
+              sistema: { type: string }
+              tipo: { type: string }
+              eje: { type: [integer, 'null'] }
+              lado: { type: [string, 'null'] }
+              padre: { type: [string, 'null'] }
+              forma:
+                oneOf:
+                  - type: 'null'
+                  - type: object
+                    properties:
+                      x: { type: number }
+                      y: { type: number }
+                      w: { type: number }
+                      h: { type: number }
+
+    Pieza:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        tipo_pieza_id: { $ref: '#/components/schemas/Uuid' }
+        codigo: { type: [string, 'null'] }
+        marca: { type: [string, 'null'] }
+        referencia: { type: [string, 'null'] }
+        proveedor_id: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        lote: { type: [string, 'null'] }
+        costo_cop: { type: [number, 'null'] }
+        fecha_compra: { type: [string, 'null'], format: date }
+        estado: { type: string, enum: [en_bodega, instalada, retirada, desechada] }
+
+    TipoPieza:
+      type: object
+      required: [codigo, nombre, sistema]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        codigo: { type: string, example: LLA }
+        nombre: { type: string }
+        sistema: { type: string }
+        tipo_posicion: { type: [string, 'null'] }
+        vida_util_km: { type: [integer, 'null'], minimum: 1 }
+        vida_util_dias: { type: [integer, 'null'], minimum: 1 }
+        activo: { type: boolean }
+
+    PlantillaTarea:
+      type: object
+      description: Necesita al menos un intervalo o un disparador
+      required: [codigo, nombre, sistema]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        codigo: { type: string }
+        nombre: { type: string }
+        sistema: { type: string }
+        tipo_posicion: { type: [string, 'null'] }
+        intervalo_km: { type: [integer, 'null'], minimum: 1 }
+        intervalo_dias: { type: [integer, 'null'], minimum: 1 }
+        intervalo_horas: { type: [integer, 'null'], minimum: 1 }
+        aviso_pct: { type: integer, minimum: 0, maximum: 100, default: 10 }
+        disparador: { type: [string, 'null'], example: 'cambio:LLA' }
+        km_tras_disparo: { type: [integer, 'null'], minimum: 1 }
+        datos_requeridos: { type: array, items: { type: object, additionalProperties: true } }
+        activo: { type: boolean }
+
+    Instalacion:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        pieza_id: { $ref: '#/components/schemas/Uuid' }
+        posicion_id: { $ref: '#/components/schemas/Uuid' }
+        desde: { type: string, format: date-time }
+        km_desde: { type: integer }
+        hasta: { type: [string, 'null'], format: date-time }
+        km_hasta: { type: [integer, 'null'] }
+        motivo_retiro: { type: [string, 'null'] }
+        por_revisar: { type: boolean }
+
+    TareaProgramada:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        vehiculo_id: { $ref: '#/components/schemas/Uuid' }
+        posicion_id: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        plantilla_id: { $ref: '#/components/schemas/Uuid' }
+        vence_km: { type: [integer, 'null'] }
+        vence_fecha: { type: [string, 'null'], format: date }
+        vence_horas: { type: [integer, 'null'], description: Horas de motor }
+        estado: { type: string, enum: [pendiente, asignada, cerrada, cancelada] }
+        asignada_a: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        origen_id: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+
+    Intervencion:
+      type: object
+      required: [id, vehiculo_id, tipo, km, realizado_en, realizado_por]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        vehiculo_id: { $ref: '#/components/schemas/Uuid' }
+        posicion_id: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        tarea_id: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        tipo: { type: string, enum: [cambio_pieza, tarea, inspeccion] }
+        pieza_sale_id: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        pieza_entra_id: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        km: { type: integer, minimum: 0 }
+        realizado_en: { type: string, format: date-time }
+        realizado_por: { $ref: '#/components/schemas/Uuid' }
+        resultado: { type: [string, 'null'], enum: [aprobado, observacion, rechazado, null] }
+        mediciones: { type: object, additionalProperties: true }
+        observaciones: { type: [string, 'null'] }
+        anulado_por: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        motivo_anulacion: { type: [string, 'null'] }

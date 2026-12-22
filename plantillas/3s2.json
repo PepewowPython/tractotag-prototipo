@@ -1,0 +1,1243 @@
+{
+  "codigo": "3S2",
+  "nombre": "Tractocamión de 3 ejes con semirremolque de 2 ejes",
+  "version": 1,
+  "lienzo": {
+    "ancho": 300,
+    "alto": 940
+  },
+  "unidades": [
+    {
+      "codigo": "T",
+      "nombre": "Tractocamión",
+      "contorno": {
+        "x": 16,
+        "y": 0,
+        "w": 268,
+        "h": 380
+      }
+    },
+    {
+      "codigo": "R",
+      "nombre": "Semirremolque",
+      "contorno": {
+        "x": 16,
+        "y": 400,
+        "w": 268,
+        "h": 536
+      }
+    }
+  ],
+  "posiciones": [
+    {
+      "codigo": "T-PLU",
+      "nombre": "Plumillas",
+      "unidad": "T",
+      "sistema": "cabina",
+      "tipo": "PLU",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 60,
+        "y": 2,
+        "w": 180,
+        "h": 10
+      },
+      "orden": 0
+    },
+    {
+      "codigo": "T-MOT",
+      "nombre": "Motor (aceite, filtros, correas, refrigerante)",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "MOT",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 128,
+        "y": 20,
+        "w": 44,
+        "h": 50
+      },
+      "orden": 1
+    },
+    {
+      "codigo": "T1-I-LLA",
+      "nombre": "Llanta, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 30,
+        "y": 64,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 2
+    },
+    {
+      "codigo": "T1-I-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 78,
+        "y": 81,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 3
+    },
+    {
+      "codigo": "T1-I-BAL",
+      "nombre": "Ballesta, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 65,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 4
+    },
+    {
+      "codigo": "T1-I-BAL-GRA",
+      "nombre": "Grapas en U, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 1,
+      "lado": "I",
+      "padre": "T1-I-BAL",
+      "forma": null,
+      "orden": 5
+    },
+    {
+      "codigo": "T1-I-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 1,
+      "lado": "I",
+      "padre": "T1-I-BAL",
+      "forma": null,
+      "orden": 6
+    },
+    {
+      "codigo": "T1-I-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 1,
+      "lado": "I",
+      "padre": "T1-I-BAL",
+      "forma": null,
+      "orden": 7
+    },
+    {
+      "codigo": "T1-I-AMO",
+      "nombre": "Amortiguador, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "AMO",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 120,
+        "w": 24,
+        "h": 20
+      },
+      "orden": 8
+    },
+    {
+      "codigo": "T1-D-LLA",
+      "nombre": "Llanta, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 242,
+        "y": 64,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 9
+    },
+    {
+      "codigo": "T1-D-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 204,
+        "y": 81,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 10
+    },
+    {
+      "codigo": "T1-D-BAL",
+      "nombre": "Ballesta, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 65,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 11
+    },
+    {
+      "codigo": "T1-D-BAL-GRA",
+      "nombre": "Grapas en U, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 1,
+      "lado": "D",
+      "padre": "T1-D-BAL",
+      "forma": null,
+      "orden": 12
+    },
+    {
+      "codigo": "T1-D-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 1,
+      "lado": "D",
+      "padre": "T1-D-BAL",
+      "forma": null,
+      "orden": 13
+    },
+    {
+      "codigo": "T1-D-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 1,
+      "lado": "D",
+      "padre": "T1-D-BAL",
+      "forma": null,
+      "orden": 14
+    },
+    {
+      "codigo": "T1-D-AMO",
+      "nombre": "Amortiguador, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "AMO",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 120,
+        "w": 24,
+        "h": 20
+      },
+      "orden": 15
+    },
+    {
+      "codigo": "T-CAJ",
+      "nombre": "Caja de cambios (aceite)",
+      "unidad": "T",
+      "sistema": "transmision",
+      "tipo": "CAJ",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 128,
+        "y": 150,
+        "w": 44,
+        "h": 40
+      },
+      "orden": 16
+    },
+    {
+      "codigo": "T-BAT",
+      "nombre": "Baterías",
+      "unidad": "T",
+      "sistema": "electrico",
+      "tipo": "BAT",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 20,
+        "y": 160,
+        "w": 40,
+        "h": 40
+      },
+      "orden": 17
+    },
+    {
+      "codigo": "T-AIR",
+      "nombre": "Sistema de aire (secador, tanques)",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "AIR",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 230,
+        "y": 150,
+        "w": 50,
+        "h": 26
+      },
+      "orden": 18
+    },
+    {
+      "codigo": "T-LUC",
+      "nombre": "Luces",
+      "unidad": "T",
+      "sistema": "electrico",
+      "tipo": "LUC",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 230,
+        "y": 190,
+        "w": 50,
+        "h": 20
+      },
+      "orden": 19
+    },
+    {
+      "codigo": "T2-I-LLA-EXT",
+      "nombre": "Llanta exterior, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 16,
+        "y": 244,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 20
+    },
+    {
+      "codigo": "T2-I-LLA-INT",
+      "nombre": "Llanta interior, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 46,
+        "y": 244,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 21
+    },
+    {
+      "codigo": "T2-I-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 78,
+        "y": 261,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 22
+    },
+    {
+      "codigo": "T2-I-BAL",
+      "nombre": "Ballesta, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 245,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 23
+    },
+    {
+      "codigo": "T2-I-BAL-GRA",
+      "nombre": "Grapas en U, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 2,
+      "lado": "I",
+      "padre": "T2-I-BAL",
+      "forma": null,
+      "orden": 24
+    },
+    {
+      "codigo": "T2-I-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 2,
+      "lado": "I",
+      "padre": "T2-I-BAL",
+      "forma": null,
+      "orden": 25
+    },
+    {
+      "codigo": "T2-I-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 2,
+      "lado": "I",
+      "padre": "T2-I-BAL",
+      "forma": null,
+      "orden": 26
+    },
+    {
+      "codigo": "T2-D-LLA-EXT",
+      "nombre": "Llanta exterior, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 256,
+        "y": 244,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 27
+    },
+    {
+      "codigo": "T2-D-LLA-INT",
+      "nombre": "Llanta interior, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 226,
+        "y": 244,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 28
+    },
+    {
+      "codigo": "T2-D-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 204,
+        "y": 261,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 29
+    },
+    {
+      "codigo": "T2-D-BAL",
+      "nombre": "Ballesta, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 245,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 30
+    },
+    {
+      "codigo": "T2-D-BAL-GRA",
+      "nombre": "Grapas en U, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 2,
+      "lado": "D",
+      "padre": "T2-D-BAL",
+      "forma": null,
+      "orden": 31
+    },
+    {
+      "codigo": "T2-D-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 2,
+      "lado": "D",
+      "padre": "T2-D-BAL",
+      "forma": null,
+      "orden": 32
+    },
+    {
+      "codigo": "T2-D-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 2,
+      "lado": "D",
+      "padre": "T2-D-BAL",
+      "forma": null,
+      "orden": 33
+    },
+    {
+      "codigo": "T3-I-LLA-EXT",
+      "nombre": "Llanta exterior, eje 3, lado izquierdo",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 3,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 16,
+        "y": 314,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 34
+    },
+    {
+      "codigo": "T3-I-LLA-INT",
+      "nombre": "Llanta interior, eje 3, lado izquierdo",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 3,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 46,
+        "y": 314,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 35
+    },
+    {
+      "codigo": "T3-I-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 3, lado izquierdo",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 3,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 78,
+        "y": 331,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 36
+    },
+    {
+      "codigo": "T3-I-BAL",
+      "nombre": "Ballesta, eje 3, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 3,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 315,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 37
+    },
+    {
+      "codigo": "T3-I-BAL-GRA",
+      "nombre": "Grapas en U, eje 3, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 3,
+      "lado": "I",
+      "padre": "T3-I-BAL",
+      "forma": null,
+      "orden": 38
+    },
+    {
+      "codigo": "T3-I-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 3, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 3,
+      "lado": "I",
+      "padre": "T3-I-BAL",
+      "forma": null,
+      "orden": 39
+    },
+    {
+      "codigo": "T3-I-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 3, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 3,
+      "lado": "I",
+      "padre": "T3-I-BAL",
+      "forma": null,
+      "orden": 40
+    },
+    {
+      "codigo": "T3-D-LLA-EXT",
+      "nombre": "Llanta exterior, eje 3, lado derecho",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 3,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 256,
+        "y": 314,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 41
+    },
+    {
+      "codigo": "T3-D-LLA-INT",
+      "nombre": "Llanta interior, eje 3, lado derecho",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 3,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 226,
+        "y": 314,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 42
+    },
+    {
+      "codigo": "T3-D-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 3, lado derecho",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 3,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 204,
+        "y": 331,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 43
+    },
+    {
+      "codigo": "T3-D-BAL",
+      "nombre": "Ballesta, eje 3, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 3,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 315,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 44
+    },
+    {
+      "codigo": "T3-D-BAL-GRA",
+      "nombre": "Grapas en U, eje 3, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 3,
+      "lado": "D",
+      "padre": "T3-D-BAL",
+      "forma": null,
+      "orden": 45
+    },
+    {
+      "codigo": "T3-D-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 3, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 3,
+      "lado": "D",
+      "padre": "T3-D-BAL",
+      "forma": null,
+      "orden": 46
+    },
+    {
+      "codigo": "T3-D-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 3, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 3,
+      "lado": "D",
+      "padre": "T3-D-BAL",
+      "forma": null,
+      "orden": 47
+    },
+    {
+      "codigo": "T2-DIF",
+      "nombre": "Diferencial (aceite), eje 2",
+      "unidad": "T",
+      "sistema": "transmision",
+      "tipo": "DIF",
+      "eje": 2,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 128,
+        "y": 258,
+        "w": 44,
+        "h": 24
+      },
+      "orden": 48
+    },
+    {
+      "codigo": "T3-DIF",
+      "nombre": "Diferencial (aceite), eje 3",
+      "unidad": "T",
+      "sistema": "transmision",
+      "tipo": "DIF",
+      "eje": 3,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 128,
+        "y": 328,
+        "w": 44,
+        "h": 24
+      },
+      "orden": 49
+    },
+    {
+      "codigo": "T-QUI",
+      "nombre": "Quinta rueda",
+      "unidad": "T",
+      "sistema": "acople",
+      "tipo": "QUI",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 128,
+        "y": 294,
+        "w": 44,
+        "h": 26
+      },
+      "orden": 50
+    },
+    {
+      "codigo": "R1-I-LLA-EXT",
+      "nombre": "Llanta exterior, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 16,
+        "y": 764,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 51
+    },
+    {
+      "codigo": "R1-I-LLA-INT",
+      "nombre": "Llanta interior, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 46,
+        "y": 764,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 52
+    },
+    {
+      "codigo": "R1-I-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 78,
+        "y": 781,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 53
+    },
+    {
+      "codigo": "R1-I-BAL",
+      "nombre": "Ballesta, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 765,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 54
+    },
+    {
+      "codigo": "R1-I-BAL-GRA",
+      "nombre": "Grapas en U, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 1,
+      "lado": "I",
+      "padre": "R1-I-BAL",
+      "forma": null,
+      "orden": 55
+    },
+    {
+      "codigo": "R1-I-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 1,
+      "lado": "I",
+      "padre": "R1-I-BAL",
+      "forma": null,
+      "orden": 56
+    },
+    {
+      "codigo": "R1-I-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 1,
+      "lado": "I",
+      "padre": "R1-I-BAL",
+      "forma": null,
+      "orden": 57
+    },
+    {
+      "codigo": "R1-D-LLA-EXT",
+      "nombre": "Llanta exterior, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 256,
+        "y": 764,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 58
+    },
+    {
+      "codigo": "R1-D-LLA-INT",
+      "nombre": "Llanta interior, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 226,
+        "y": 764,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 59
+    },
+    {
+      "codigo": "R1-D-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 204,
+        "y": 781,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 60
+    },
+    {
+      "codigo": "R1-D-BAL",
+      "nombre": "Ballesta, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 765,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 61
+    },
+    {
+      "codigo": "R1-D-BAL-GRA",
+      "nombre": "Grapas en U, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 1,
+      "lado": "D",
+      "padre": "R1-D-BAL",
+      "forma": null,
+      "orden": 62
+    },
+    {
+      "codigo": "R1-D-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 1,
+      "lado": "D",
+      "padre": "R1-D-BAL",
+      "forma": null,
+      "orden": 63
+    },
+    {
+      "codigo": "R1-D-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 1,
+      "lado": "D",
+      "padre": "R1-D-BAL",
+      "forma": null,
+      "orden": 64
+    },
+    {
+      "codigo": "R2-I-LLA-EXT",
+      "nombre": "Llanta exterior, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 16,
+        "y": 834,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 65
+    },
+    {
+      "codigo": "R2-I-LLA-INT",
+      "nombre": "Llanta interior, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 46,
+        "y": 834,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 66
+    },
+    {
+      "codigo": "R2-I-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 78,
+        "y": 851,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 67
+    },
+    {
+      "codigo": "R2-I-BAL",
+      "nombre": "Ballesta, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 835,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 68
+    },
+    {
+      "codigo": "R2-I-BAL-GRA",
+      "nombre": "Grapas en U, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 2,
+      "lado": "I",
+      "padre": "R2-I-BAL",
+      "forma": null,
+      "orden": 69
+    },
+    {
+      "codigo": "R2-I-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 2,
+      "lado": "I",
+      "padre": "R2-I-BAL",
+      "forma": null,
+      "orden": 70
+    },
+    {
+      "codigo": "R2-I-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 2,
+      "lado": "I",
+      "padre": "R2-I-BAL",
+      "forma": null,
+      "orden": 71
+    },
+    {
+      "codigo": "R2-D-LLA-EXT",
+      "nombre": "Llanta exterior, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 256,
+        "y": 834,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 72
+    },
+    {
+      "codigo": "R2-D-LLA-INT",
+      "nombre": "Llanta interior, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 226,
+        "y": 834,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 73
+    },
+    {
+      "codigo": "R2-D-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 204,
+        "y": 851,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 74
+    },
+    {
+      "codigo": "R2-D-BAL",
+      "nombre": "Ballesta, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 835,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 75
+    },
+    {
+      "codigo": "R2-D-BAL-GRA",
+      "nombre": "Grapas en U, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 2,
+      "lado": "D",
+      "padre": "R2-D-BAL",
+      "forma": null,
+      "orden": 76
+    },
+    {
+      "codigo": "R2-D-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 2,
+      "lado": "D",
+      "padre": "R2-D-BAL",
+      "forma": null,
+      "orden": 77
+    },
+    {
+      "codigo": "R2-D-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 2,
+      "lado": "D",
+      "padre": "R2-D-BAL",
+      "forma": null,
+      "orden": 78
+    },
+    {
+      "codigo": "R-LUC",
+      "nombre": "Luces",
+      "unidad": "R",
+      "sistema": "electrico",
+      "tipo": "LUC",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 110,
+        "y": 900,
+        "w": 80,
+        "h": 20
+      },
+      "orden": 79
+    }
+  ]
+}

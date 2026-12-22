@@ -1,0 +1,31 @@
+# General
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+
+# Flutter / Dart (apps/mobile)
+.dart_tool/
+build/
+*.iml
+.flutter-plugins*
+/apps/mobile/android/key.properties
+*.jks
+*.keystore
+
+# Node (apps/api)
+node_modules/
+dist/
+coverage/
+
+# Terraform
+.terraform/
+*.tfstate*
+
+# Registros y capturas de scripts/probar-en-emulador.sh
+/emulador/

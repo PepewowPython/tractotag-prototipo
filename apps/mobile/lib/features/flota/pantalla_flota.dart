@@ -1,0 +1,243 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/piezas_ui.dart';
+import '../../app/proveedores.dart';
+import '../../app/theme.dart';
+import '../../core/domain/vencimientos.dart';
+import '../../core/sync/motor_sync.dart';
+import '../vehiculo/diagrama.dart';
+import 'resumen.dart';
+
+class PantallaFlota extends ConsumerWidget {
+  const PantallaFlota({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textos = Theme.of(context).textTheme;
+    final conductor = ref.watch(sesionProvider)?.esConductor ?? false;
+    final individual = ref.watch(sesionProvider)?.individual ?? false;
+    final empresa = individual ? '' : ref.watch(empresaProvider).value ?? '';
+    return Scaffold(
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () async => (await ref.read(espacioProvider.future)).motor.sincronizar(),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(Medidas.margen, 28, Medidas.margen, 0),
+                sliver: SliverList.list(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(individual ? 'Mi camión' : conductor ? 'Mis vehículos' : 'Flota', style: textos.headlineLarge)),
+                        if (ref.watch(sesionProvider)?.editaFlota ?? false)
+                          IconButton.filled(
+                            tooltip: 'Registrar vehículo',
+                            constraints: const BoxConstraints.tightFor(width: Medidas.tactil, height: Medidas.tactil),
+                            onPressed: () => context.push('/vehiculo-nuevo'),
+                            icon: const Icon(Icons.add),
+                          ),
+                      ],
+                    ),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (empresa.isNotEmpty) Text(empresa, style: textos.bodySmall),
+                        const BotonSync(),
+                      ],
+                    ),
+                    const AvisoSesionVencida(),
+                  ],
+                ),
+              ),
+              ref
+                  .watch(flotaProvider)
+                  .when(
+                    loading: () => const SliverToBoxAdapter(child: Center(child: CircularProgressIndicator())),
+                    error: (_, _) => const _Suelto(
+                      Aviso(
+                        'No se pudo abrir la información guardada en este celular. Cierre la app y ábrala de nuevo.',
+                        icono: Icons.error_outline,
+                        estado: Estado.rojo,
+                      ),
+                    ),
+                    data: (flota) => flota.isEmpty ? _Suelto(_Vacia(conductor: conductor)) : _Lista(flota),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sin vehículos: porque aún no termina la primera descarga o porque no hay ninguno.
+class _Vacia extends ConsumerWidget {
+  const _Vacia({required this.conductor});
+  final bool conductor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final motor = ref.watch(espacioProvider).value?.motor;
+    if (motor == null) return const SizedBox.shrink();
+    if (ref.watch(ultimaSyncProvider).value != null) {
+      return Aviso(
+        conductor
+            ? 'Todavía no tiene un vehículo a cargo. Pida al jefe de taller que se lo asigne.'
+            : 'Todavía no hay vehículos registrados en la empresa.',
+        accion: ref.watch(sesionProvider)?.editaFlota ?? false
+            ? TextButton(onPressed: () => context.push('/vehiculo-nuevo'), child: const Text('Registrar el primero'))
+            : null,
+      );
+    }
+    return ValueListenableBuilder<AvanceSync>(
+      valueListenable: motor.avance,
+      builder: (context, a, _) => a.problema == null
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Column(children: [CircularProgressIndicator(), SizedBox(height: 16), Text('Descargando la flota')]),
+            )
+          : Aviso(
+              'La primera descarga no terminó. Busque señal e intente de nuevo.',
+              icono: Icons.cloud_off_outlined,
+              estado: Estado.amarillo,
+              accion: TextButton(onPressed: motor.sincronizar, child: const Text('Intentar de nuevo')),
+            ),
+    );
+  }
+}
+
+class _Suelto extends StatelessWidget {
+  const _Suelto(this.child);
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SliverPadding(
+    padding: const EdgeInsets.all(Medidas.margen),
+    sliver: SliverToBoxAdapter(child: child),
+  );
+}
+
+class _Lista extends StatefulWidget {
+  const _Lista(this.flota);
+  final List<VehiculoConEstado> flota;
+
+  @override
+  State<_Lista> createState() => _ListaState();
+}
+
+class _ListaState extends State<_Lista> {
+  Estado? _filtro;
+  String _busca = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    final flota = widget.flota;
+    final vistos = [
+      for (final v in flota)
+        if ((_filtro == null || v.estado == _filtro) && v.datos.placa.contains(_busca)) v,
+    ];
+    final grupos = {
+      'Tractocamiones': vistos.where((v) => v.datos.tipo != 'remolque').toList(),
+      'Remolques': vistos.where((v) => v.datos.tipo == 'remolque').toList(),
+    };
+    final filas = <Widget>[
+      if (flota.length > 6)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Medidas.margen, 8, Medidas.margen, 4),
+          child: CampoPlaca(alCambiar: (p) => setState(() => _busca = p)),
+        ),
+      if (flota.length > 2)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: Medidas.margen, vertical: 4),
+          child: Row(
+            spacing: 8,
+            children: [
+              for (final (e, nombre) in const [
+                (null, 'Todos'),
+                (Estado.rojo, 'Con vencidas'),
+                (Estado.amarillo, 'Con próximas'),
+                (Estado.verde, 'Al día'),
+              ])
+                if (e == null || flota.any((v) => v.estado == e))
+                  Pildora(
+                    '$nombre ${e == null ? flota.length : flota.where((v) => v.estado == e).length}',
+                    elegida: _filtro == e,
+                    alTocar: () => setState(() => _filtro = e),
+                  ),
+            ],
+          ),
+        ),
+      if (vistos.isEmpty)
+        const Padding(padding: EdgeInsets.all(Medidas.margen), child: Text('Ningún vehículo coincide. Revise la placa o el filtro.')),
+      for (final MapEntry(key: titulo, value: lista) in grupos.entries)
+        if (lista.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Medidas.margen, 20, Medidas.margen, 2),
+            child: Text(titulo, style: textos.titleLarge),
+          ),
+          for (final v in lista) _Vehiculo(v, linea: v != lista.last),
+        ],
+      const SizedBox(height: 20),
+    ];
+    return SliverList.builder(itemCount: filas.length, itemBuilder: (_, i) => filas[i]);
+  }
+}
+
+class _Vehiculo extends StatelessWidget {
+  const _Vehiculo(this.v, {required this.linea});
+  final VehiculoConEstado v;
+  final bool linea;
+
+  @override
+  Widget build(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    final d = v.datos;
+    final urgentes = v.pendientes.where((p) => p.estado != Estado.verde).toList();
+    return Fila(
+      alTocar: () => context.push('/vehiculo/${d.id}'),
+      linea: linea,
+      sangria: Medidas.margen + 56,
+      child: Row(
+        children: [
+          MiniVehiculo(remolque: d.tipo == 'remolque', ejes: v.ejes),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [
+                      Text(placa(d.placa), style: textos.titleLarge),
+                      Text('${miles(d.km)} km', style: textos.bodySmall),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 3),
+                if (urgentes.isEmpty)
+                  const TextoEstado(Estado.verde)
+                else ...[
+                  Text(urgentes.first.titulo, style: textos.bodyMedium),
+                  TextoEstado(v.estado, texto: urgentes.first.detalle),
+                  if (urgentes.length > 1)
+                    Text(urgentes.length == 2 ? 'y otra pendiente' : 'y otras ${urgentes.length - 1} pendientes', style: textos.bodySmall),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

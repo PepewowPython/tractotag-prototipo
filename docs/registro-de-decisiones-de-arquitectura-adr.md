@@ -1,0 +1,252 @@
+# Tractotag — Registro de decisiones de arquitectura (ADR)
+
+28 de noviembre de 2026 · actualizado el 20 de diciembre de 2026 (ADR 012)
+
+Cada decisión técnica importante queda aquí con su contexto, lo que se descartó y lo que implica. Una decisión no se borra: si cambia, se marca como reemplazada y se agrega una nueva.
+
+## Índice
+
+La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo. Las decisiones 004 y 008 fueron reemplazadas por la 009 y la 010 después de la segunda sesión del consejo.
+
+| ADR | Decisión | Estado |
+| --- | --- | --- |
+| 001 | La app móvil se hace en Flutter | Propuesta |
+| 002 | La app trabaja primero sobre SQLite local (offline-first) | Aceptada |
+| 003 | Sincronización con hechos que solo se agregan, cola de salida y UUIDv7 | Aceptada |
+| 004 | Backend como monolito modular en NestJS | Reemplazada por 009 |
+| 005 | PostgreSQL con Row Level Security por empresa | Aceptada |
+| 006 | Diagrama 2D desde plantillas JSON por configuración de ejes | Aceptada |
+| 007 | Fotos en un bucket privado con URLs firmadas | Aceptada |
+| 008 | Servicios gestionados en la nube con contenedores | Reemplazada por 010 |
+| 009 | NestJS con Kysely, pg-boss y migraciones en SQL con dbmate | Aceptada |
+| 010 | Google Cloud, sin Redis, cuando haya un cliente | Aceptada (región pendiente) |
+| 011 | Semana S0 y desarrollo a costo cero hasta la primera carta de intención | Aceptada |
+| 012 | Las reglas y los permisos de la sincronización viven en PostgreSQL | Propuesta |
+
+## ADR 001 — La app móvil se hace en Flutter
+
+**Contexto.** La app debe correr en Android de gama baja, dibujar un diagrama tocable con muchas posiciones y funcionar sin señal. iOS vendrá después.
+
+**Decisión.** Flutter con Dart, Riverpod para el estado y Drift para SQLite.
+
+**Alternativas descartadas.** React Native con WatermelonDB: igual de válida si el equipo ya domina React y TypeScript. Kotlin nativo: mejor rendimiento, pero obliga a reescribir para iOS.
+
+**Consecuencias.** Un solo código para Android e iOS y un dibujo consistente entre equipos. El equipo debe aprender Dart si no lo conoce. Se revisa tras el prototipo de una semana.
+
+## ADR 002 — La app trabaja primero sobre SQLite local
+
+**Contexto.** En patios y carreteras la señal es mala. Si la app espera al servidor, el técnico deja de registrar.
+
+**Decisión.** Toda pantalla lee y escribe en SQLite. La red solo se usa para sincronizar, en segundo plano.
+
+**Alternativas descartadas.** App en línea con caché: falla justo donde más se necesita.
+
+**Consecuencias.** Más trabajo de sincronización y de migraciones locales. A cambio, registrar nunca depende de la señal.
+
+## ADR 003 — Sincronización con hechos que solo se agregan
+
+**Contexto.** Varios usuarios registran sin conexión sobre el mismo vehículo. Los conflictos de edición son la fuente más común de errores en apps sin conexión.
+
+**Decisión.** Las intervenciones, novedades y lecturas de km solo se agregan y se anulan, nunca se editan. IDs UUIDv7 generados en el celular. Cola de salida (`outbox`) en la misma transacción local. `/sync/push` idempotente y `/sync/pull` con un cursor `seq` del servidor. Para datos maestros, gana el último cambio por campo.
+
+**Alternativas descartadas.** CRDTs o motores de sincronización de terceros: más complejos o atan el proyecto a un proveedor. Sincronización de la base completa: no escala.
+
+**Consecuencias.** Casi no hay conflictos reales. El historial es auditable. Corregir un error exige un registro nuevo, no una edición.
+
+## ADR 004 — Backend como monolito modular en NestJS
+
+**Estado.** Reemplazada por la ADR 009 el 29 de noviembre de 2026: se mantiene NestJS y el monolito modular, pero sin Prisma ni Redis.
+
+**Contexto.** Equipo de 1 o 2 personas y presupuesto ajustado.
+
+**Decisión.** Un solo servicio en NestJS (TypeScript), con módulos separados por dominio, Prisma como ORM y BullMQ sobre Redis para trabajos en segundo plano.
+
+**Alternativas descartadas.** Microservicios: demasiado costo operativo para esta etapa. Backend como servicio (Firebase, Supabase): rápido al inicio, pero limita las reglas de negocio en la base y la sincronización a la medida.
+
+**Consecuencias.** Un despliegue, una base de código y pruebas sencillas. Si un módulo crece mucho (por ejemplo reportes), se puede separar después.
+
+## ADR 005 — PostgreSQL con Row Level Security por empresa
+
+**Contexto.** Los datos son relacionales (vehículo, posición, pieza, tarea) y hay reglas que no deben romperse, como "una pieza por posición". Varias empresas compartirán la plataforma.
+
+**Decisión.** PostgreSQL 16. Todas las tablas llevan `empresa_id` y políticas de Row Level Security. Las reglas críticas viven en la base: índices únicos parciales, triggers que impiden borrar hechos y que mantienen el kilometraje vigente. El esquema está en `db/schema.sql` y sus pruebas en `db/pruebas.sql` (7 pruebas que pasan).
+
+**Alternativas descartadas.** Una base por empresa: aislamiento fuerte, pero costosa de operar. MongoDB o Firestore: sincronización más fácil, pero las reglas quedan solo en el código.
+
+**Consecuencias.** Un error del código no expone datos de otra empresa. La aplicación debe fijar `app.empresa_id` en cada transacción, y nunca conectarse como superusuario.
+
+## ADR 006 — Diagrama 2D desde plantillas JSON
+
+**Contexto.** Cada configuración de ejes tiene posiciones distintas, y se agregarán más (2S2, 3S3, suspensión neumática).
+
+**Decisión.** Cada configuración es un archivo JSON con sus posiciones, códigos y coordenadas (`plantillas/3s2.json`, 80 posiciones). Un solo componente dibuja cualquier plantilla. Los códigos siguen la forma `{unidad}{eje}-{lado}-{tipo}[-{sub}]`, por ejemplo `T2-I-LLA-EXT`. Las posiciones hijas, como grapas y bujes de una ballesta, se abren al tocar la posición padre.
+
+**Alternativas descartadas.** Dibujar cada configuración en código o con imágenes: cada nueva exige programar.
+
+**Consecuencias.** Agregar una configuración es agregar un archivo. Los códigos de posición son estables y sirven para reportes y QR.
+
+## ADR 007 — Fotos en un bucket privado con URLs firmadas
+
+**Contexto.** Cada intervención puede llevar fotos. Guardarlas en la base la haría pesada y cara.
+
+**Decisión.** Las fotos se comprimen en el celular a menos de 500 KB, se suben directo a un bucket privado con una URL firmada que vence en 10 minutos, y en la base solo queda su ruta.
+
+**Alternativas descartadas.** Subir por la API: duplica el tráfico y carga el servidor.
+
+**Consecuencias.** La subida de fotos va aparte de la sincronización de datos; un registro puede existir antes que su foto (`subida = false`).
+
+## ADR 008 — Servicios gestionados con contenedores
+
+**Estado.** Reemplazada por la ADR 010 el 29 de noviembre de 2026.
+
+**Contexto.** No hay equipo de operaciones.
+
+**Decisión.** API en un contenedor sobre un servicio gestionado, con PostgreSQL y Redis gestionados. Proveedor y región por definir, junto con la revisión legal de la Ley 1581.
+
+**Alternativas descartadas.** Servidores propios o máquinas virtuales administradas a mano.
+
+**Consecuencias.** Costo mensual más alto por unidad, pero casi sin trabajo de operación. Docker permite cambiar de proveedor.
+
+## ADR 009 — NestJS con Kysely, pg-boss y migraciones en SQL con dbmate
+
+**Contexto.** La segunda sesión del consejo señaló que el riesgo técnico más serio es una fuga de datos entre empresas: la API debe fijar `app.empresa_id` dentro de la misma transacción que hace las consultas, y con Prisma y un pool de conexiones eso no estaba probado. Además, Redis era un componente más que operar y pagar.
+
+**Decisión.** Un solo servicio NestJS, como en la ADR 004, con estos cambios:
+
+- Acceso a datos con Kysely sobre node-postgres: SQL tipado y control directo de la transacción.
+- Trabajos en segundo plano con pg-boss, que usa la misma base PostgreSQL. Sin Redis ni BullMQ.
+- Migraciones en SQL plano con dbmate, en `db/migrations`. La primera migración es `db/schema.sql` v0.1 sin cambios; CI comprueba que ambos den el mismo esquema.
+- La API se conecta con un usuario propio (`tt_api`) que solo tiene el rol `tt_app`. Nunca como dueño de las tablas ni como superusuario.
+
+**Alternativas descartadas.** Prisma: el pool y RLS juntos no estaban probados y las consultas con RLS quedarían en SQL crudo de todas formas. TypeORM: el mismo problema y menos tipado. Migraciones generadas por un ORM: el esquema ya está escrito y probado en SQL.
+
+**Consecuencias.** Un componente menos. Las consultas se escriben más cerca del SQL. La prueba de aislamiento con 50 peticiones concurrentes de dos empresas se hace en el día 2 de S0; si falla, se corrige antes de S1.
+
+## ADR 010 — Google Cloud, sin Redis, cuando haya un cliente
+
+**Contexto.** La ADR 008 dejó el proveedor sin elegir. La app ya usa Firebase para notificaciones y para distribuir el APK.
+
+**Decisión.** Cuando haya un cliente: API en Cloud Run, PostgreSQL 16 en Cloud SQL y fotos en Cloud Storage, todo en el mismo proyecto que Firebase. La región se decide con un abogado según la Ley 1581 antes de recibir datos reales.
+
+**Alternativas descartadas.** AWS o Azure: igual de válidos, pero separan la cuenta de Firebase. Un servidor virtual administrado a mano: más barato, pero no hay quién lo opere.
+
+**Consecuencias.** Hay que cotizar la nube mínima (el consejo fijó revisar la arquitectura si pasa de 2.000.000 COP al mes). Docker permite cambiar de proveedor si la cotización no cierra.
+
+## ADR 011 — Semana S0 y desarrollo a costo cero hasta la primera carta de intención
+
+**Contexto.** El 29 de noviembre de 2026 no hay presupuesto ni cliente. El consejo pidió hacer la semana S0 sin datos reales y no empezar S1 sin 3 cartas de intención.
+
+**Decisión.** Mientras no haya una carta de intención firmada, nada se paga:
+
+- La base de datos y la API corren en el computador del desarrollador con Docker Compose (`docker-compose.yml`, `make db`).
+- CI corre en GitHub Actions, que en el plan gratuito incluye 2.000 minutos al mes para repos privados. Los APK de prueba se guardan como artefactos de CI con pocos días de retención, porque el almacenamiento gratuito es de 500 MB.
+- No se crea ningún proyecto, base ni bucket en la nube. El ambiente de staging se aplaza hasta la primera carta.
+- Solo se usan datos ficticios (`db/semillas/10_flota_ficticia.sql`). No se cargan datos de un taller real hasta tener decidida la región y aprobada la política de datos.
+- La prueba en un Android de gama baja del día 5 se hace con un celular propio o prestado, y se anota el modelo.
+
+**Alternativas descartadas.** Crear desde ya la cuenta de Google Cloud con los créditos de prueba: los créditos vencen y el costo real del mes siguiente sigue sin cotizar. Bases gratuitas de terceros: sin la región decidida, no se sabe si se pueden usar para datos reales.
+
+**Consecuencias.** S0 no mide la latencia de la red ni el costo de la nube; esas cifras siguen como supuestos hasta la cotización. Los cortes de red se prueban con el modo avión del celular contra la API local. Cuando llegue la primera carta, se crea el ambiente de staging según la ADR 010.
+
+## ADR 012 — Las reglas y los permisos de la sincronización viven en PostgreSQL
+
+**Estado.** Propuesta el 20 de diciembre de 2026. Describe cómo quedó construido; falta confirmarla.
+
+**Contexto.** La arquitectura preveía reglas en servicios de NestJS y vencimientos recalculados por pg-boss. Al construir, `sync_push` ya aplicaba cada cambio dentro de la base, y la revisión del 20 de diciembre encontró que ahí faltaban los permisos por rol y el cierre de tareas.
+
+**Decisión.**
+
+- `tt.sync_push` aplica los permisos por rol y la autoría. La API repite los permisos en sus rutas en línea.
+- Los efectos de un hecho (cerrar la tarea, programar la siguiente, crear el requinteo, cambiar el estado de la pieza) son triggers que corren en la misma transacción.
+- La API usa `pg` con SQL parametrizado. Kysely (ADR 009) se aplaza hasta que haya consultas que justifiquen los tipos generados.
+- pg-boss queda para lo que sale de la base: notificaciones, reportes y avisos diarios.
+
+**Alternativas descartadas.** Reglas en TypeScript: habría que recorrer los lotes fuera de la base y cuidar la concurrencia a mano. Recalcular con una cola: deja un momento en que el trabajo está hecho y la tarea sigue pendiente.
+
+**Consecuencias.** Las reglas valen igual para cualquier versión de la app y no hay estados intermedios. A cambio, cambiar una regla exige una migración, y `sync_push` es una función larga que se reemplaza completa cada vez.
+
+## ADR 013 — Las horas de motor viajan en la lectura de kilometraje
+
+**Estado.** Propuesta el 22 de diciembre de 2026. Describe cómo quedó construido; falta confirmarla.
+
+**Contexto.** RF-13 y RN-04 piden que una tarea venza por km, horas o fecha, lo primero que se cumpla. El catálogo ya tenía `intervalo_horas`, pero nadie registraba las horas y una tarea por horas nunca se programaba.
+
+**Decisión.**
+
+- `lecturas_km` lleva un campo opcional `horas`: quien lee el tablero anota los dos números a la vez. Solo aplica a tractocamiones.
+- El vehículo guarda las últimas en `horas_actual`. Vacío significa que nunca se han leído, y entonces nada vence por horas.
+- La primera lectura de horas programa las tareas por horas de ese vehículo desde ese valor.
+- Si las horas o el kilometraje bajan, la lectura completa queda por revisar, como en RN-03.
+- Al cerrar una tarea, la siguiente se cuenta desde la última lectura de horas, porque el trabajo registra kilometraje pero no horas.
+
+**Alternativas descartadas.** Una tabla `lecturas_horas`: otra tabla que sincronizar y otra pantalla para un dato que se lee en el mismo tablero. Estimar las horas con el kilometraje: el ralentí es justo lo que el kilometraje no muestra. Pedir las horas en cada trabajo: un campo más para el técnico, en contra de RNF-03.
+
+**Consecuencias.** No cambia `sync_push`, y una app anterior sigue funcionando porque el campo es opcional. Si la última lectura de horas es vieja, la siguiente tarea vence un poco antes de lo debido, nunca después. Si se cambia el horómetro por uno en cero, sus lecturas quedan por revisar; ese caso no está resuelto, igual que con el odómetro.
+
+## ADR 014 — Los avisos salen del celular, no de Firebase, mientras no haya nube
+
+**Estado.** Propuesta el 22 de diciembre de 2026. Describe cómo quedó construido; falta confirmarla.
+
+**Contexto.** RF-15 pide avisar de tareas próximas y vencidas. La arquitectura preveía Firebase, que exige un proyecto en la nube, y la ADR 011 no permite crearlo sin una carta de intención. Además, la app solo sincronizaba mientras estaba abierta.
+
+**Decisión.**
+
+- WorkManager despierta la app cerca de una vez por hora y también cuando vuelve la señal si quedó algo por enviar. Sincroniza y compara las tareas con la última revisión.
+- El celular muestra el aviso. Al técnico, lo que tiene asignado; al jefe, los vencimientos de la flota y las novedades. Una vez por cambio.
+- Si la app está viva, el trabajo en segundo plano se lo pide a ella: nunca hay dos sincronizaciones a la vez, y un token renovado no invalida al otro.
+
+**Alternativas descartadas.** Firebase desde ya: requiere la nube. Un servicio permanente: gasta batería y Android obliga a mostrar una notificación fija.
+
+**Consecuencias.** Un aviso puede tardar una hora o más, y algunos fabricantes detienen estos trabajos para ahorrar batería: hay que probarlo en los celulares del piloto. Si alguien fuerza el cierre de la app, no hay avisos hasta que la vuelva a abrir. Con Firebase, el mensaje solo tendría que despertar esta misma revisión.
+
+## ADR 015 — En una edición simultánea gana, por campo, el cambio que se hizo más tarde
+
+**Estado.** Propuesta el 22 de diciembre de 2026. Describe cómo quedó construido; falta confirmarla.
+
+**Contexto.** RNF-02 pide que gane el registro más reciente y que el otro quede en el historial. El servidor aplicaba los cambios en orden de llegada: una edición de ayer, enviada hoy al recuperar la señal, pisaba una de esta mañana.
+
+**Decisión.**
+
+- `ediciones_campo` guarda cuándo se hizo el último cambio de cada campo. La llena un trigger, así que también cuentan las ediciones en línea.
+- `sync_push` compara `hecho_en` con esa hora, campo por campo. El valor que pierde va a la bitácora como `DESCARTADO`.
+- Una hora futura se recorta a la hora de llegada, para que un reloj adelantado no gane para siempre.
+- Si un cambio pierde completo, la fila avanza su `seq` igual: así el celular que lo envió recibe el valor vigente.
+
+**Alternativas descartadas.** Comparar la fila entera: dos personas que editan campos distintos se pisarían. Preguntarle al usuario cuál vale: quien sincroniza en carretera no tiene cómo decidirlo.
+
+**Consecuencias.** Se confía en el reloj del celular: uno atrasado puede perder un cambio que sí era el último. Los cambios anteriores a esta migración no tienen hora anotada, y el primero que llegue les gana.
+
+## ADR 016 — Google confirma quién es la persona, pero no decide su empresa
+
+**Estado.** Propuesta el 22 de diciembre de 2026. Describe cómo quedó construido; falta confirmarla y crear el proyecto en Google.
+
+**Contexto.** Se pidió poder entrar con la cuenta de Google, sin costo. En Tractotag cada usuario pertenece a una empresa y su rol decide qué ve.
+
+**Decisión.**
+
+- La app pide a Google un token de identidad y la API comprueba su firma, emisor, destinatario y vencimiento con las llaves públicas de Google. No hay dependencias nuevas en el servidor.
+- Entra quien ya tiene usuario con ese correo. A un correo desconocido se le indica pedirlo a su administrador o, si maneja su propio camión, crear una cuenta individual (ADR 017).
+- Se aceptan cuentas de Gmail y de Google Workspace. En otros correos Google no garantiza que el dueño siga siendo el mismo.
+- La contraseña sigue funcionando. Los conductores entran con teléfono y muchos no tendrán su correo registrado.
+- Sin `GOOGLE_CLIENT_ID`, el botón no aparece y la ruta responde 503.
+
+**Alternativas descartadas.** Crear la cuenta al entrar por primera vez: cualquiera con Gmail quedaría en el sistema sin empresa ni rol. Firebase Authentication: agrega otro servicio que guarda datos personales para algo que se resuelve con una firma.
+
+**Consecuencias.** Solo pide correo y perfil básico. Si el mismo correo está en dos empresas, hay que entrar con contraseña. Falta probarlo con una cuenta real en un celular con servicios de Google. Esta decisión no cambia la ADR 011: el ingreso con Google no usa servidores en la nube.
+
+## ADR 017 — El plan individual es una empresa de una sola persona
+
+**Estado.** Propuesta el 22 de diciembre de 2026. Describe cómo quedó construido; falta confirmarla y fijar el precio.
+
+**Contexto.** Se pidió que quien maneja su propio camión pueda usar Tractotag sin pertenecer a una empresa. Hasta ahora las empresas solo se creaban a mano en la base.
+
+**Decisión.**
+
+- `empresas.plan` vale `empresa` o `individual`. El dueño tiene el rol `jefe_taller`: registra kilometraje, trabajos, novedades, piezas y pide reportes. Además edita su catálogo, que en una empresa es del administrador.
+- Un tractocamión activo por cuenta, con los remolques que tenga. Lo exige un trigger, también para lo que llega por sincronización. Si vende el camión, lo da de baja y registra el nuevo.
+- Una sola persona: nadie de la cuenta tiene permiso para crear usuarios.
+- Se registra con Google y confirma antes de crear la cuenta. Empieza con el catálogo inicial.
+
+**Alternativas descartadas.** Un rol nuevo `propietario`: obliga a revisar cada permiso de la base, la API y la app para terminar con casi los mismos del jefe. Registro con teléfono y contraseña: sin administrador ni SMS pagados, quien olvide la clave pierde el acceso, y cualquiera podría registrar un número ajeno.
+
+**Consecuencias.** Hereda el aislamiento entre empresas ya probado. Pasar a plan de empresa es cambiar `plan` y nombrar un administrador; hoy se hace a mano en la base. No hay cobro: el precio y el período de prueba están por decidir. Solo existe el diagrama 3S2, así que otros camiones todavía no caben. En este plan Tractotag trata directamente los datos de la persona, sin una empresa cliente en medio: el abogado debe revisarlo. Borrar la cuenta desde la app pasa a ser obligatorio en Google Play y todavía falta.

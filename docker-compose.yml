@@ -1,0 +1,102 @@
+# Ambiente de desarrollo local de Tractotag. Costo cero: todo corre en tu computador.
+#
+#   docker compose up -d db               # PostgreSQL 16 en localhost:5432
+#   docker compose run --rm migrar        # aplica db/migrations con dbmate
+#   docker compose run --rm semillas      # carga la flota FICTICIA de db/semillas
+#
+# O todo junto:  make db
+# Usuarios: postgres (dueño, solo para migrar) y tt_api (el que usará la API; pasa por RLS).
+# Las claves salen de .env, que crea `make setup` con valores aleatorios. .env no se versiona.
+# Nunca usar estas claves en otro ambiente.
+
+name: tractotag
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tractotag
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${TT_DB_PASSWORD:?Falta TT_DB_PASSWORD, corre make setup}"
+      TT_API_DB_PASSWORD: "${TT_API_DB_PASSWORD:?Falta TT_API_DB_PASSWORD, corre make setup}"
+      TZ: America/Bogota
+    ports:
+      - "127.0.0.1:${TT_DB_PUERTO:-5432}:5432"
+    volumes:
+      - datos-db:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tractotag"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrar:
+    image: ghcr.io/amacneil/dbmate:2.28
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgres://postgres:${TT_DB_PASSWORD:?Falta TT_DB_PASSWORD, corre make setup}@db:5432/tractotag?sslmode=disable"
+      DBMATE_MIGRATIONS_DIR: /db/migrations
+      DBMATE_NO_DUMP_SCHEMA: "true"
+    volumes:
+      - ./db:/db:ro
+    command: ["--wait", "up"]
+    profiles: ["herramientas"]
+
+  semillas:
+    image: postgres:16-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: "${TT_DB_PASSWORD:?Falta TT_DB_PASSWORD, corre make setup}"
+      PGDATABASE: tractotag
+    volumes:
+      - ./db:/repo/db:ro
+      - ./plantillas:/repo/plantillas:ro
+    working_dir: /repo
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        psql -X -q -v ON_ERROR_STOP=1 -v plantilla_3s2="$$(cat plantillas/3s2.json)" -f db/semillas/00_configuraciones.sql &&
+        psql -X -q -v ON_ERROR_STOP=1 -f db/semillas/10_flota_ficticia.sql &&
+        echo 'Semillas ficticias cargadas.'
+    profiles: ["herramientas"]
+
+  # API (S0 día 2). Necesita la base migrada y con semillas:  make api
+  api:
+    build:
+      context: ./apps/api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgres://tt_api:${TT_API_DB_PASSWORD:?Falta TT_API_DB_PASSWORD, corre make setup}@db:5432/tractotag"
+      # Secreto de desarrollo generado en .env. En otros ambientes sale de Secret Manager.
+      JWT_SECRET: "${JWT_SECRET:?Falta JWT_SECRET, corre make setup}"
+      NODE_ENV: development
+      # Con un celular o emulador, cambiar por la dirección que él alcanza (p. ej. http://10.0.2.2:3000).
+      URL_PUBLICA: "${TT_URL_PUBLICA:-http://127.0.0.1:${TT_API_PUERTO:-3000}}"
+      CARPETA_ARCHIVOS: /datos
+      # Opcional y público (no es una clave). Vacío: sin ingreso con Google.
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      # Corto para poder probar que un refresh token reutilizado cierra la sesión.
+      GRACIA_REFRESH_SEGUNDOS: "2"
+    volumes:
+      - datos-archivos:/datos
+    ports:
+      - "127.0.0.1:${TT_API_PUERTO:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  datos-archivos:
+  datos-db:

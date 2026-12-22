@@ -1,0 +1,188 @@
+-- Copia local de las tablas que entrega /sync/pull, con los mismos nombres de columna que PostgreSQL.
+-- Las fechas con hora se guardan en UTC (ISO 8601), para poder ordenarlas como texto.
+-- No hay llaves foráneas: las páginas del pull pueden traer un hijo antes que su padre.
+
+CREATE TABLE empresas (id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL);
+CREATE TABLE usuarios (
+  id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, rol TEXT NOT NULL, activo BOOLEAN NOT NULL DEFAULT 1,
+  correo TEXT, telefono TEXT
+);
+CREATE TABLE vehiculos (
+  id TEXT NOT NULL PRIMARY KEY, tipo TEXT NOT NULL, placa TEXT NOT NULL, marca TEXT, modelo TEXT, anio INTEGER, vin TEXT,
+  configuracion TEXT, km_actual INTEGER NOT NULL DEFAULT 0, activo BOOLEAN NOT NULL DEFAULT 1, conductor_id TEXT,
+  horas_actual INTEGER
+);
+CREATE TABLE acoples (
+  id TEXT NOT NULL PRIMARY KEY, tracto_id TEXT NOT NULL, remolque_id TEXT NOT NULL, desde TEXT NOT NULL, hasta TEXT
+);
+CREATE TABLE posiciones (
+  id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT NOT NULL, codigo TEXT NOT NULL, nombre TEXT NOT NULL, sistema TEXT NOT NULL,
+  tipo TEXT NOT NULL, eje INTEGER, lado TEXT, padre_id TEXT, activo BOOLEAN NOT NULL DEFAULT 1
+);
+CREATE INDEX posiciones_vehiculo ON posiciones (vehiculo_id);
+CREATE TABLE lecturas_km (
+  id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT NOT NULL, km INTEGER NOT NULL, fuente TEXT NOT NULL DEFAULT 'manual',
+  leido_en TEXT NOT NULL, por_revisar BOOLEAN NOT NULL DEFAULT 0, anulado_por TEXT, motivo_anulacion TEXT, creado_por TEXT,
+  horas INTEGER
+);
+CREATE INDEX lecturas_vehiculo ON lecturas_km (vehiculo_id, km);
+CREATE TABLE tipos_pieza (
+  id TEXT NOT NULL PRIMARY KEY, codigo TEXT NOT NULL, nombre TEXT NOT NULL, sistema TEXT NOT NULL, tipo_posicion TEXT,
+  vida_util_km INTEGER, vida_util_dias INTEGER, activo BOOLEAN NOT NULL DEFAULT 1
+);
+CREATE TABLE plantillas_tarea (
+  id TEXT NOT NULL PRIMARY KEY, codigo TEXT NOT NULL, nombre TEXT NOT NULL, sistema TEXT NOT NULL, tipo_posicion TEXT,
+  intervalo_km INTEGER, intervalo_dias INTEGER, intervalo_horas INTEGER, aviso_pct INTEGER NOT NULL DEFAULT 10,
+  disparador TEXT, km_tras_disparo INTEGER, datos_requeridos TEXT NOT NULL DEFAULT '[]', activo BOOLEAN NOT NULL DEFAULT 1
+);
+CREATE TABLE proveedores (id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, nit TEXT);
+CREATE TABLE piezas (
+  id TEXT NOT NULL PRIMARY KEY, tipo_pieza_id TEXT NOT NULL, codigo TEXT, marca TEXT, referencia TEXT, proveedor_id TEXT,
+  lote TEXT, costo_cop REAL, fecha_compra TEXT, estado TEXT NOT NULL DEFAULT 'en_bodega'
+);
+CREATE TABLE instalaciones (
+  id TEXT NOT NULL PRIMARY KEY, pieza_id TEXT NOT NULL, posicion_id TEXT NOT NULL, desde TEXT NOT NULL, km_desde INTEGER NOT NULL,
+  hasta TEXT, km_hasta INTEGER, motivo_retiro TEXT, por_revisar BOOLEAN NOT NULL DEFAULT 0
+);
+CREATE INDEX instalaciones_posicion ON instalaciones (posicion_id);
+CREATE TABLE tareas_programadas (
+  id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT NOT NULL, posicion_id TEXT, plantilla_id TEXT NOT NULL, vence_km INTEGER,
+  vence_fecha TEXT, estado TEXT NOT NULL DEFAULT 'pendiente', asignada_a TEXT, origen_id TEXT, vence_horas INTEGER
+);
+CREATE INDEX tareas_vehiculo ON tareas_programadas (vehiculo_id, estado);
+CREATE TABLE intervenciones (
+  id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT NOT NULL, posicion_id TEXT, tarea_id TEXT, tipo TEXT NOT NULL,
+  pieza_sale_id TEXT, pieza_entra_id TEXT, km INTEGER NOT NULL, realizado_en TEXT NOT NULL, realizado_por TEXT NOT NULL,
+  resultado TEXT, mediciones TEXT NOT NULL DEFAULT '{}', observaciones TEXT, anulado_por TEXT, motivo_anulacion TEXT
+);
+CREATE INDEX intervenciones_posicion ON intervenciones (posicion_id, realizado_en);
+CREATE INDEX intervenciones_vehiculo ON intervenciones (vehiculo_id, realizado_en);
+CREATE TABLE novedades (
+  id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT NOT NULL, posicion_id TEXT, descripcion TEXT NOT NULL, km INTEGER,
+  reportado_en TEXT NOT NULL, reportado_por TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'abierta', cerrada_por_intervencion TEXT
+);
+CREATE TABLE fotos (
+  id TEXT NOT NULL PRIMARY KEY, intervencion_id TEXT, novedad_id TEXT, ruta TEXT NOT NULL, bytes INTEGER,
+  subida BOOLEAN NOT NULL DEFAULT 0, tomada_en TEXT NOT NULL
+);
+
+-- Cola de envío. Los cambios con el mismo grupo se guardaron juntos y viajan en el mismo lote (RN-08).
+CREATE TABLE outbox (
+  n INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, fila_id TEXT NOT NULL, tabla TEXT NOT NULL, operacion TEXT NOT NULL,
+  datos TEXT NOT NULL, hecho_en TEXT NOT NULL, grupo TEXT NOT NULL, titulo TEXT NOT NULL, detalle TEXT NOT NULL,
+  lote_id TEXT, motivo TEXT -- motivo: por qué lo rechazó el servidor; NULL mientras está por enviar
+);
+-- El archivo de cada foto hasta que llega al servidor. Va en esta base, y no en una carpeta, para que quede cifrado y se
+-- guarde en la misma transacción que su registro. error: por qué el servidor no la quiso; NULL mientras está por subir.
+CREATE TABLE fotos_pendientes (id TEXT NOT NULL PRIMARY KEY, jpeg BLOB NOT NULL, error TEXT);
+-- De qué ya se avisó en este celular, para avisar una vez por cambio y no cada vez que se revisa. id '' marca que ya hubo una
+-- primera revisión, que no avisa: al entrar por primera vez todo parecería nuevo.
+CREATE TABLE avisados (id TEXT NOT NULL PRIMARY KEY, estado TEXT NOT NULL);
+-- Una sola fila. dispositivo_id es el celular con el que se hizo la carga inicial.
+CREATE TABLE estado_sync (id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1), cursor INTEGER NOT NULL DEFAULT 0, dispositivo_id TEXT, ultima TEXT);
+
+-- El kilometraje vigente incluye las lecturas que este celular todavía no ha enviado (RN-03).
+flota: SELECT v.id, v.tipo, v.placa, v.marca, v.modelo, v.anio, v.vin, v.configuracion, v.conductor_id,
+    (SELECT u.nombre FROM usuarios u WHERE u.id = v.conductor_id) AS conductor,
+    coalesce(max(v.km_actual, (SELECT max(l.km) FROM lecturas_km l
+      WHERE l.vehiculo_id = v.id AND NOT l.por_revisar AND l.anulado_por IS NULL)), v.km_actual) AS km,
+    nullif(max(coalesce(v.horas_actual, 0), coalesce((SELECT max(l.horas) FROM lecturas_km l
+      WHERE l.vehiculo_id = v.id AND NOT l.por_revisar AND l.anulado_por IS NULL), 0)), 0) AS horas,
+    (SELECT r.placa FROM acoples a INNER JOIN vehiculos r ON r.id = a.remolque_id WHERE a.tracto_id = v.id AND a.hasta IS NULL) AS remolque
+  FROM vehiculos v WHERE v.activo ORDER BY v.placa;
+
+-- Una tarea ya registrada en este celular se da por cerrada (como tt.cerrar_tarea) aunque falte enviarla.
+-- Si el servidor rechaza el registro, la fila se borra y la tarea vuelve a aparecer.
+tareasAbiertas: SELECT t.id, t.vehiculo_id, t.posicion_id, t.vence_km, t.vence_fecha, t.vence_horas, t.asignada_a, p.nombre AS tarea,
+    p.intervalo_km, p.km_tras_disparo, p.intervalo_dias, p.intervalo_horas, p.aviso_pct, p.datos_requeridos, p.sistema,
+    pos.nombre AS posicion, pos.eje, u.nombre AS tecnico
+  FROM tareas_programadas t INNER JOIN plantillas_tarea p ON p.id = t.plantilla_id LEFT JOIN posiciones pos ON pos.id = t.posicion_id
+    LEFT JOIN usuarios u ON u.id = t.asignada_a
+  WHERE t.estado IN ('pendiente', 'asignada') AND NOT EXISTS (SELECT 1 FROM intervenciones i
+    WHERE i.tarea_id = t.id AND i.anulado_por IS NULL AND NOT (i.tipo = 'tarea' AND coalesce(i.resultado, '') = 'rechazado'));
+
+ultimasInspecciones: SELECT x.vehiculo_id, x.posicion_id, x.resultado, pos.nombre AS posicion, pos.eje FROM (
+    SELECT i.vehiculo_id, i.posicion_id, i.resultado, row_number() OVER (PARTITION BY i.posicion_id ORDER BY i.realizado_en DESC) AS orden
+    FROM intervenciones i WHERE i.tipo = 'inspeccion' AND i.anulado_por IS NULL AND i.posicion_id IS NOT NULL
+  ) x INNER JOIN posiciones pos ON pos.id = x.posicion_id AND pos.activo
+  WHERE x.orden = 1 AND x.resultado IN ('rechazado', 'observacion');
+
+-- Quién lleva cada remolque ahora.
+enganches: SELECT a.id, a.tracto_id, a.remolque_id, t.placa AS tracto FROM acoples a INNER JOIN vehiculos t ON t.id = a.tracto_id
+  WHERE a.hasta IS NULL;
+
+porPlaca: SELECT id, activo FROM vehiculos WHERE placa = :placa;
+
+conductores: SELECT id, nombre FROM usuarios WHERE rol = 'conductor' AND activo ORDER BY nombre;
+
+novedadesAbiertas: SELECT n.id, n.descripcion, n.reportado_por, v.placa FROM novedades n INNER JOIN vehiculos v ON v.id = n.vehiculo_id
+  WHERE n.estado = 'abierta';
+
+todosLosUsuarios: SELECT * FROM usuarios ORDER BY activo DESC, nombre;
+
+plantillas: SELECT * FROM plantillas_tarea ORDER BY activo DESC, nombre;
+
+todosLosTipos: SELECT * FROM tipos_pieza ORDER BY activo DESC, nombre;
+
+tecnicos: SELECT id, nombre FROM usuarios WHERE rol = 'tecnico' AND activo ORDER BY nombre;
+
+posicionesDe: SELECT * FROM posiciones WHERE vehiculo_id = :vehiculo AND activo;
+
+piezaInstalada: SELECT i.id AS instalacion, i.pieza_id, p.tipo_pieza_id, tp.nombre AS tipo, p.codigo, p.marca, p.referencia, i.desde, i.km_desde
+  FROM instalaciones i INNER JOIN piezas p ON p.id = i.pieza_id INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id
+  WHERE i.posicion_id = :posicion AND i.hasta IS NULL ORDER BY i.por_revisar, i.desde DESC LIMIT 1;
+
+-- Lo que se puede poner en una posición, según su tipo.
+tiposPara: SELECT * FROM tipos_pieza WHERE activo AND tipo_posicion = :tipo ORDER BY nombre;
+
+-- Todas las piezas de esos tipos, con el lugar donde están si siguen instaladas.
+piezasDeTipo: SELECT p.id, p.tipo_pieza_id, p.codigo, p.marca, p.referencia, p.estado, v.placa, pos.nombre AS posicion,
+    i.id AS instalacion, i.km_desde, v.id AS vehiculo_id, v.km_actual
+  FROM piezas p LEFT JOIN instalaciones i ON i.pieza_id = p.id AND i.hasta IS NULL
+    LEFT JOIN posiciones pos ON pos.id = i.posicion_id LEFT JOIN vehiculos v ON v.id = pos.vehiculo_id
+  WHERE p.tipo_pieza_id IN :tipos AND p.codigo IS NOT NULL GROUP BY p.id ORDER BY p.codigo;
+
+-- El estado sale de las instalaciones: un cambio que no se ha enviado todavía no actualiza piezas.estado.
+buscarPiezas: SELECT p.id, p.codigo, p.marca, p.referencia, tp.nombre AS tipo, v.placa, pos.nombre AS posicion,
+    CASE WHEN i.id IS NOT NULL THEN 'instalada' WHEN p.estado = 'en_bodega' THEN 'en_bodega' ELSE 'retirada' END AS lugar
+  FROM piezas p INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id LEFT JOIN instalaciones i ON i.pieza_id = p.id AND i.hasta IS NULL
+    LEFT JOIN posiciones pos ON pos.id = i.posicion_id LEFT JOIN vehiculos v ON v.id = pos.vehiculo_id
+  WHERE coalesce(p.codigo, '') || ' ' || coalesce(p.marca, '') || ' ' || tp.nombre LIKE '%' || :texto || '%'
+    AND lugar = :lugar GROUP BY p.id ORDER BY p.codigo LIMIT 100;
+
+fichaDePieza: SELECT p.*, tp.nombre AS tipo, pr.nombre AS proveedor
+  FROM piezas p INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id LEFT JOIN proveedores pr ON pr.id = p.proveedor_id WHERE p.id = :id;
+
+instalacionesDe: SELECT i.id, i.desde, i.km_desde, i.hasta, i.km_hasta, i.motivo_retiro, i.por_revisar, v.placa, pos.nombre AS posicion, v.km_actual
+  FROM instalaciones i INNER JOIN posiciones pos ON pos.id = i.posicion_id INNER JOIN vehiculos v ON v.id = pos.vehiculo_id
+  WHERE i.pieza_id = :pieza ORDER BY i.desde DESC;
+
+todosLosProveedores: SELECT id, nombre FROM proveedores ORDER BY nombre;
+
+codigoUsado: SELECT count(*) FROM piezas WHERE upper(codigo) = :codigo;
+
+-- El requinteo que creará el servidor al recibir el cambio (tt.crear_tareas_derivadas).
+derivadasDe: SELECT nombre, km_tras_disparo FROM plantillas_tarea
+  WHERE activo AND disparador = 'cambio:' || :tipo AND km_tras_disparo IS NOT NULL;
+
+trabajosDe: SELECT i.id, i.tipo, i.km, i.realizado_en, i.resultado, i.observaciones, pt.nombre AS tarea, u.nombre AS quien,
+    (SELECT count(*) FROM fotos f WHERE f.intervencion_id = i.id) AS fotos
+  FROM intervenciones i LEFT JOIN tareas_programadas t ON t.id = i.tarea_id LEFT JOIN plantillas_tarea pt ON pt.id = t.plantilla_id
+    LEFT JOIN usuarios u ON u.id = i.realizado_por
+  WHERE i.posicion_id = :posicion AND i.anulado_por IS NULL ORDER BY i.realizado_en DESC LIMIT 10;
+
+novedadesDe: SELECT n.id, n.descripcion, n.reportado_en, u.nombre AS quien, (SELECT count(*) FROM fotos f WHERE f.novedad_id = n.id) AS fotos
+  FROM novedades n LEFT JOIN usuarios u ON u.id = n.reportado_por
+  WHERE n.vehiculo_id = :vehiculo AND n.estado = 'abierta' ORDER BY n.reportado_en DESC;
+
+-- Las fotos de un trabajo o de una novedad. jpeg viene solo si todavía están en este celular.
+fotosDe: SELECT f.id, f.subida, f.tomada_en, p.jpeg FROM fotos f LEFT JOIN fotos_pendientes p ON p.id = f.id
+  WHERE f.intervencion_id = :registro OR f.novedad_id = :registro ORDER BY f.tomada_en;
+
+fotosPorSubir: SELECT id, error FROM fotos_pendientes;
+-- La fila va primero: mientras siga en la cola, el servidor no conoce la foto.
+siguienteFoto: SELECT * FROM fotos_pendientes WHERE error IS NULL AND id NOT IN (SELECT fila_id FROM outbox) LIMIT 1;
+
+cola: SELECT * FROM outbox ORDER BY n;
+porEnviar: SELECT * FROM outbox WHERE motivo IS NULL ORDER BY n;
+leerEstado: SELECT * FROM estado_sync;

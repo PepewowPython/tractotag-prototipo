@@ -1,0 +1,176 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
+import '../../features/auth/sesion.dart';
+import '../../features/cuenta/pantalla_politica.dart';
+import '../platform/cuenta_google.dart';
+
+const urlApi = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000');
+
+/// El celular no pudo hablar con el servidor.
+class SinConexion implements Exception {
+  const SinConexion();
+}
+
+/// Hay que iniciar sesión otra vez para poder enviar.
+class SesionVencida implements Exception {
+  const SesionVencida();
+}
+
+/// El servidor respondió con un error.
+class ErrorApi implements Exception {
+  const ErrorApi(this.estado, [this.detalle]);
+  final int estado;
+  final String? detalle;
+  @override
+  String toString() => 'ErrorApi $estado: $detalle';
+}
+
+/// Lo que el motor de sincronización necesita del servidor.
+abstract interface class ApiSync {
+  Future<Map<String, dynamic>> push(Map<String, Object?> lote);
+  Future<Map<String, dynamic>> pull(int cursor);
+
+  /// La fila de la foto ya debe estar sincronizada. 409: ya se había subido.
+  Future<void> subirFoto(String id, Uint8List jpeg);
+}
+
+class ClienteApi implements ApiSync {
+  ClienteApi(String url, this._sesion)
+    : _dio = Dio(
+        BaseOptions(
+          baseUrl: '$url/v1',
+          connectTimeout: const Duration(seconds: 10),
+          sendTimeout: const Duration(seconds: 60),
+          receiveTimeout: const Duration(seconds: 60),
+          validateStatus: (_) => true,
+        ),
+      );
+
+  final Dio _dio;
+  final AlmacenSesion _sesion;
+  Future<void>? _renovando;
+
+  Future<void> ingresar(String usuario, String clave) async {
+    final dispositivo = await _sesion.dispositivoPara(usuario);
+    await _abrir(await _pedir('POST', '/auth/login', cuerpo: {'usuario': usuario.trim(), 'clave': clave, 'dispositivo_id': dispositivo}), dispositivo);
+  }
+
+  /// registrar: crea la cuenta de quien maneja su propio camión.
+  Future<void> ingresarConGoogle(IdentidadGoogle quien, {bool registrar = false}) async {
+    final dispositivo = await _sesion.dispositivoPara(quien.correo);
+    await _abrir(await _pedir('POST', registrar ? '/auth/google/registro' : '/auth/google', cuerpo: {'id_token': quien.token, 'dispositivo_id': dispositivo}), dispositivo);
+  }
+
+  Future<void> _abrir(Map<String, dynamic> r, String dispositivo) async {
+    final nueva = Sesion.deRespuesta(r, dispositivo);
+    // La casilla de la política es obligatoria para llegar aquí. El servidor guarda qué versión aceptó.
+    await _pedir('POST', '/auth/politica', token: nueva.tokenAcceso, cuerpo: {'version': versionPolitica});
+    await _sesion.guardar(nueva);
+  }
+
+  Future<void> cerrarSesion() => _conSesion('POST', '/auth/logout');
+
+  @override
+  Future<Map<String, dynamic>> push(Map<String, Object?> lote) async {
+    try {
+      return await _conSesion('POST', '/sync/push', cuerpo: lote);
+    } on ErrorApi catch (e) {
+      if (e.estado != 403) rethrow;
+      // El servidor no reconoce este celular para este usuario. Se arregla entrando de nuevo.
+      final s = _sesion.actual;
+      if (s != null) await _sesion.guardar(s.comoVencida());
+      throw const SesionVencida();
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> pull(int cursor) => _conSesion('GET', '/sync/pull?cursor=$cursor&limite=1000');
+
+  @override
+  Future<void> subirFoto(String id, Uint8List jpeg) async {
+    final permiso = await _conSesion('POST', '/fotos/subida', cuerpo: {'foto_id': id, 'bytes': jpeg.length});
+    try {
+      await _pedir('PUT', permiso['url'] as String, cuerpo: jpeg, tipo: 'image/jpeg');
+    } on ErrorApi catch (e) {
+      // La URL dura unos minutos. Si venció a mitad de camino se pide otra en el próximo intento.
+      if (e.estado == 403) throw const ErrorApi(503, 'venció el permiso para subir la foto');
+      rethrow;
+    }
+  }
+
+  Future<void> crearVehiculo(Map<String, Object?> datos) => _conSesion('POST', '/vehiculos', cuerpo: datos);
+
+  Future<void> crearUsuario(Map<String, Object?> datos) => _conSesion('POST', '/usuarios', cuerpo: datos);
+  Future<void> editarUsuario(String id, Map<String, Object?> datos) => _conSesion('PATCH', '/usuarios/$id', cuerpo: datos);
+
+  /// El servidor cierra todas las sesiones al cambiar la clave: se entra otra vez con la nueva.
+  Future<void> cambiarClave(String actual, String nueva) async {
+    final contacto = _sesion.actual!.contacto;
+    await _conSesion('POST', '/auth/clave', cuerpo: {'actual': actual, 'nueva': nueva});
+    await ingresar(contacto, nueva);
+  }
+
+  /// Pide el reporte y espera a que esté listo. Devuelve la dirección temporal para descargarlo.
+  Future<String> reporte(String vehiculo, Map<String, Object?> opciones, {Duration pausa = const Duration(seconds: 1)}) async {
+    final trabajo = (await _conSesion('POST', '/reportes/vehiculo/$vehiculo', cuerpo: opciones))['trabajo_id'] as String;
+    for (var i = 0; i < 120; i++) {
+      final r = await _conSesion('GET', '/reportes/trabajos/$trabajo');
+      if (r['estado'] == 'listo') return r['url'] as String;
+      if (r['estado'] == 'fallido') throw const ErrorApi(500, 'No se pudo generar el reporte. Pruebe con un período más corto.');
+      await Future<void>.delayed(pausa);
+    }
+    throw const ErrorApi(504, 'El reporte se está demorando. Intente de nuevo en unos minutos.');
+  }
+
+  /// Dirección temporal para ver una foto que ya está en el servidor.
+  Future<String> urlFoto(String id) async => (await _conSesion('GET', '/fotos/$id/url'))['url'] as String;
+
+  Future<Map<String, dynamic>> _conSesion(String metodo, String ruta, {Object? cuerpo}) async {
+    final s = _sesion.actual;
+    if (s == null || s.vencida) throw const SesionVencida();
+    try {
+      return await _pedir(metodo, ruta, cuerpo: cuerpo, token: s.tokenAcceso);
+    } on ErrorApi catch (e) {
+      if (e.estado != 401) rethrow;
+    }
+    // Una sola renovación a la vez: usar dos veces el mismo refresh token cierra la sesión.
+    await (_renovando ??= _renovar().whenComplete(() => _renovando = null));
+    final renovada = _sesion.actual;
+    if (renovada == null) throw const SesionVencida();
+    return _pedir(metodo, ruta, cuerpo: cuerpo, token: renovada.tokenAcceso);
+  }
+
+  Future<void> _renovar() async {
+    if (await _sesion.recargar()) return;
+    final s = _sesion.actual;
+    if (s == null) throw const SesionVencida();
+    bool sigueAbierta() => identical(_sesion.actual, s);
+    try {
+      final r = await _pedir('POST', '/auth/refresh', cuerpo: {'refresh_token': s.refreshToken});
+      if (sigueAbierta()) await _sesion.guardar(Sesion.deRespuesta(r, s.dispositivoId));
+    } on ErrorApi catch (e) {
+      if (e.estado != 401) rethrow;
+      if (sigueAbierta()) await _sesion.guardar(s.comoVencida());
+      throw const SesionVencida();
+    }
+  }
+
+  Future<Map<String, dynamic>> _pedir(String metodo, String ruta, {Object? cuerpo, String? token, String? tipo}) async {
+    final Response<dynamic> r;
+    try {
+      r = await _dio.request<dynamic>(
+        ruta,
+        data: cuerpo,
+        options: Options(method: metodo, contentType: tipo, headers: {if (token != null) 'authorization': 'Bearer $token'}),
+      );
+    } on DioException {
+      throw const SinConexion();
+    }
+    final estado = r.statusCode ?? 0;
+    final datos = r.data;
+    if (estado >= 200 && estado < 300) return datos is Map<String, dynamic> ? datos : const {};
+    throw ErrorApi(estado, datos is Map ? datos['detail'] as String? : null);
+  }
+}

@@ -1,0 +1,68 @@
+# Tractotag — Estado de los requerimientos
+
+22 de diciembre de 2026. Compara `docs/matriz-de-requerimientos.md` con lo que existe en el código. Actualizar en cada PR que cambie un estado.
+
+- **Cumple:** se puede hacer desde la app y hay pruebas. Falta comprobarlo en un celular (día 5 de S0).
+- **Falta pantalla:** el servidor lo hace y hay una prueba, pero la app no lo ofrece.
+- **Parcial:** falta una parte del criterio de aceptación.
+
+De los 19 requerimientos funcionales del MVP (18 de la matriz y RF-21): 18 cumplen y 1 está parcial.
+
+## Funcionales del MVP
+
+| ID | Estado | Qué hay y qué falta |
+| --- | --- | --- |
+| RF-01 Vehículos | Cumple | El jefe y el administrador registran, editan, dan de baja y reactivan desde la app (`app-pruebas`, `app-api`). Registrar necesita señal, porque el servidor crea las posiciones y las primeras tareas; lo demás, no |
+| RF-02 Acoples | Cumple | Enganchar, cambiar y soltar sin señal; un remolque nunca queda en dos tractos (`app-pruebas`, `app-api`). El diagrama muestra el remolque |
+| RF-03 Kilometraje | Cumple | En línea rechaza un valor menor; sin señal lo deja por revisar y los vencimientos se recalculan (`api-reglas`, `app-api`) |
+| RF-04 Diagrama | Cumple | Dibuja el 3S2; se toca por eje y abre la pieza instalada y sus trabajos (`app-pruebas`). Falta medir el tiempo (RNF-06) |
+| RF-05 Colores | Cumple | Los mismos colores que `estado_posiciones` (`app-pruebas`, `app-api`) |
+| RF-07 Catálogo | Cumple | El administrador edita y agrega tareas con su intervalo y clases de pieza, sin señal (`app-pruebas`). Una tarea nueva se programa en toda la flota (`api-roles`). Los intervalos son por km, días u horas de motor |
+| RF-08 Piezas | Cumple | Se registran en bodega con marca, proveedor, lote, costo y fecha, o al instalarlas; se buscan por código, marca o clase y tienen ficha (`app-pruebas`, `app-api`) |
+| RF-09 Mover pieza | Cumple | Al cambiar una pieza se puede traer una instalada en otro lado: se retira de allí en el mismo registro. La ficha muestra dónde ha estado y cuánto rodó, con los últimos 12 meses en el celular (`app-pruebas`, `app-api`) |
+| RF-10 Cambio de pieza | Cumple | Sin señal, con motivo y kilometraje; la que sale queda retirada y la que entra, instalada (`app-pruebas`, `app-api`). **Excepto** motor, freno, aire y luces si el catálogo tiene varias clases para esa posición: la base solo admite una pieza instalada por posición |
+| RF-11 Tarea ejecutada | Cumple | Se registra sin señal, exige los datos de la plantilla y programa la siguiente (`app-pruebas`, `api-roles`). El servidor no valida esos datos |
+| RF-12 Fotos | Cumple | En trabajos y novedades; un resultado rechazado exige una (`app-pruebas`, `app-api`). Falta probar la cámara en un celular y pasar los archivos a Cloud Storage |
+| RF-13 Próxima ejecución | Cumple | Por km, fecha u horas de motor, lo primero que se cumpla (`verificar-db`, `api-servidor`, `api-reglas`, `app-pruebas`). Las horas se escriben junto con el kilometraje y son opcionales (ADR 013) |
+| RF-14 Tareas derivadas | Cumple | Al llegar un cambio de llanta o ballesta, el servidor crea el requinteo (`app-api`). Sin señal, la app anuncia a qué kilometraje toca y la tarea aparece al sincronizar |
+| RF-15 Notificaciones | Parcial | El celular avisa al técnico cuando le asignan una tarea o una suya se acerca o vence, y al jefe lo de la flota y las novedades, una vez por cambio y con la app cerrada (`app-pruebas`, `app-emulador`). Lo revisa cerca de una vez por hora; para que llegue al instante hace falta Firebase |
+| RF-16 Asignar tareas | Cumple | El jefe asigna, cambia o quita sin señal y el técnico lo ve en "Mis tareas" al sincronizar (`app-pruebas`, `app-api`, `api-roles`). Se entera por el aviso del celular (RF-15) o al abrir la app |
+| RF-19 Panel | Cumple | La pestaña Tareas del jefe y el administrador filtra por estado, sistema y placa (`app-pruebas`) |
+| RF-21 Reporte PESV | Cumple | El jefe y el administrador lo piden desde el vehículo, en PDF o Excel, con período, fotos y novedades del conductor (`app-pruebas`, `app-api`, `api-servidor`). Necesita señal |
+| RF-22 Usuarios y roles | Cumple | Permisos por rol; el administrador crea, edita y desactiva usuarios y da contraseñas, y cada uno cambia la suya (`app-pruebas`, `app-api`, `api-roles`). Al desactivar a alguien, su acceso termina en 15 minutos como máximo |
+| RF-23 Varias empresas | Cumple | Sin fugas en 50 peticiones simultáneas (`api-aislamiento`). Pentest de aislamiento, fuerza bruta, inyección SQL, tokens y permisos: 43/43 (`api-seguridad`, [pentest](pentest.md)) |
+
+También hay un plan individual para quien maneja su propio camión, con registro por Google (`api-google`, `app-pruebas`, ADR 017). Está apagado hasta configurar `GOOGLE_CLIENT_ID` y falta probarlo con una cuenta real.
+
+La novedad del conductor con foto (historia HU-18) también entró al MVP y se reporta desde la app sin señal, y el técnico o el jefe la marca atendida. También se puede inspeccionar cualquier posición: si no pasa, queda en rojo hasta que otra inspección la apruebe (RN-06).
+
+RF-21 entró al MVP por decisión del consejo. RF-06, RF-17, el checklist de RF-18, RF-20, RF-24 y RF-25 son de la fase Crecimiento y no se han empezado.
+
+## Reglas de negocio
+
+| ID | Estado | Dónde |
+| --- | --- | --- |
+| RN-01, RN-02 | Cumple | Índices únicos de `instalaciones` y `actualizar_estado_pieza` |
+| RN-03 | Cumple | `aplicar_lectura_km` |
+| RN-04 | Cumple | `estado_posiciones`, `cerrar_tarea` y `programar_iniciales`; km, fecha y horas de motor |
+| RN-05 | Cumple | `cerrar_tarea` |
+| RN-06 | Cumple | `estado_posiciones` |
+| RN-07 | Cumple | `crear_tareas_derivadas` |
+| RN-08 | Cumple | `sync_push` |
+| RN-09 | Cumple | `prohibir_borrado` y `bitacora` |
+
+## No funcionales
+
+| ID | Estado | Nota |
+| --- | --- | --- |
+| RNF-01 Sin conexión | Parcial | La app guarda, reenvía el mismo lote y no pierde la cola (`app-pruebas`, `app-api`). En emulador con Android 9 y 15, lo guardado sin señal llegó una sola vez después de cerrar la app y reconectar (`app-emulador`); falta en celulares |
+| RNF-02 Conflictos | Cumple | Por cada campo gana el cambio que se hizo más tarde, según la hora del celular; el otro queda en la bitácora (`db/pruebas-sync.sql`). La app no muestra que un cambio perdió, solo el valor vigente |
+| RNF-03 Menos de 2 minutos | Sin medir | Requiere técnicos usándola |
+| RNF-04 Sol y guantes | Parcial | 48 px y contraste AA en flota y vehículo (`app-pruebas`); falta verla al sol |
+| RNF-05 Android 9 o superior | Parcial | Compila para Android 9. La prueba en emulador pasa en Android 9 y 15 (`app-emulador`); faltan 3 celulares |
+| RNF-06 Diagrama en 2 s | Sin medir | Requiere un celular de gama baja |
+| RNF-07 Fotos de menos de 500 KB | Parcial | La app reduce hasta quedar por debajo (`app-emulador`); falta ver la calidad con fotos reales |
+| RNF-08 Seguridad | Parcial | Contraseñas con Argon2id; HTTPS llega con el despliegue. Límite de intentos y sesiones que se pueden cerrar (`api-servidor`). Pentest sin hallazgos de alto riesgo; un 500 de bajo riesgo corregido ([pentest](pentest.md)) |
+| RNF-09 Trazabilidad | Cumple | Bitácora con usuario, fecha y valor anterior |
+| RNF-10, RNF-11 | Sin medir | Requieren despliegue y prueba de carga |
+| RNF-12 Datos personales | Parcial | La política se lee antes de aceptarla y desde Perfil, y el servidor guarda qué versión aceptó cada usuario (`app-pruebas`, `api-servidor`). El texto es un borrador: falta el abogado, los datos del responsable y poder suprimir los datos de una persona (`docs/revision-legal.md`) |

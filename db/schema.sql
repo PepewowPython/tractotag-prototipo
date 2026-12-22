@@ -1,0 +1,1511 @@
+-- Tractotag: esquema de base de datos (PostgreSQL 16)
+-- Versión 0.5 · 2026-12-20 (conductor por vehículo, sesiones revocables, reportes y carga de 12 meses)
+--
+-- Principios (ver documento de arquitectura):
+--  * Llaves primarias UUIDv7 generadas en el celular (el servidor también puede generarlas).
+--  * Todas las tablas de negocio llevan empresa_id y Row Level Security.
+--  * Los hechos (intervenciones, inspecciones, novedades, lecturas de km) no se borran: se anulan.
+--  * Cada fila lleva seq, una secuencia global del servidor que usa /sync/pull como cursor.
+--  * La aplicación fija la empresa de la sesión con:  SELECT set_config('app.empresa_id', '<uuid>', true);
+
+BEGIN;
+
+CREATE EXTENSION IF NOT EXISTS citext;
+
+CREATE SCHEMA IF NOT EXISTS tt;
+SET search_path = tt, public;
+
+-- ---------------------------------------------------------------------------
+-- Utilidades
+-- ---------------------------------------------------------------------------
+
+CREATE SEQUENCE sync_seq;
+
+-- UUIDv7 en SQL (PostgreSQL 16 no lo trae nativo; PostgreSQL 18 sí: uuidv7()).
+CREATE OR REPLACE FUNCTION uuid_v7() RETURNS uuid
+LANGUAGE plpgsql VOLATILE AS $$
+DECLARE
+  ts_ms bigint := floor(extract(epoch FROM clock_timestamp()) * 1000);
+  b bytea := uuid_send(gen_random_uuid());
+BEGIN
+  b := set_byte(b, 0, ((ts_ms >> 40) & 255)::int);
+  b := set_byte(b, 1, ((ts_ms >> 32) & 255)::int);
+  b := set_byte(b, 2, ((ts_ms >> 24) & 255)::int);
+  b := set_byte(b, 3, ((ts_ms >> 16) & 255)::int);
+  b := set_byte(b, 4, ((ts_ms >> 8) & 255)::int);
+  b := set_byte(b, 5, (ts_ms & 255)::int);
+  b := set_byte(b, 6, (get_byte(b, 6) & 15) | 112);   -- versión 7
+  b := set_byte(b, 8, (get_byte(b, 8) & 63) | 128);   -- variante RFC 4122
+  RETURN encode(b, 'hex')::uuid;
+END $$;
+
+-- Asigna seq y actualizado_en en cada inserción o actualización.
+CREATE OR REPLACE FUNCTION tocar_fila() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.seq := nextval('tt.sync_seq');
+  NEW.actualizado_en := now();
+  RETURN NEW;
+END $$;
+
+-- Empresa de la sesión actual (NULL si no se fijó).
+CREATE OR REPLACE FUNCTION empresa_actual() RETURNS uuid
+LANGUAGE sql STABLE AS $$
+  SELECT nullif(current_setting('app.empresa_id', true), '')::uuid
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Tipos
+-- ---------------------------------------------------------------------------
+
+CREATE TYPE rol_usuario       AS ENUM ('conductor', 'tecnico', 'jefe_taller', 'administrador');
+CREATE TYPE tipo_unidad       AS ENUM ('tractocamion', 'remolque');
+CREATE TYPE estado_pieza      AS ENUM ('en_bodega', 'instalada', 'retirada', 'desechada');
+CREATE TYPE fuente_km         AS ENUM ('manual', 'gps', 'intervencion');
+CREATE TYPE tipo_intervencion AS ENUM ('cambio_pieza', 'tarea', 'inspeccion');
+CREATE TYPE resultado_insp    AS ENUM ('aprobado', 'observacion', 'rechazado');
+CREATE TYPE estado_tarea      AS ENUM ('pendiente', 'asignada', 'cerrada', 'cancelada');
+CREATE TYPE estado_novedad    AS ENUM ('abierta', 'en_proceso', 'cerrada');
+
+-- ---------------------------------------------------------------------------
+-- Organización
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE empresas (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  nombre          text NOT NULL,
+  nit             text UNIQUE,
+  zona_horaria    text NOT NULL DEFAULT 'America/Bogota',
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq')
+);
+
+CREATE TABLE usuarios (
+  id               uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id       uuid NOT NULL REFERENCES empresas(id),
+  nombre           text NOT NULL,
+  correo           citext,
+  telefono         text,
+  rol              rol_usuario NOT NULL,
+  hash_clave       text,                         -- Argon2id; NULL mientras la invitación está pendiente
+  activo           boolean NOT NULL DEFAULT true,
+  acepto_politica  timestamptz,                  -- aceptación de la política de tratamiento de datos
+  creado_en        timestamptz NOT NULL DEFAULT now(),
+  actualizado_en   timestamptz NOT NULL DEFAULT now(),
+  seq              bigint NOT NULL DEFAULT nextval('sync_seq'),
+  UNIQUE (empresa_id, correo),
+  CHECK (correo IS NOT NULL OR telefono IS NOT NULL)
+);
+
+CREATE TABLE dispositivos (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  usuario_id      uuid NOT NULL REFERENCES usuarios(id),
+  token_push      text,                          -- token de Firebase Cloud Messaging
+  plataforma      text NOT NULL DEFAULT 'android',
+  version_app     text,
+  ultimo_pull_seq bigint NOT NULL DEFAULT 0,     -- último cursor sincronizado (diagnóstico)
+  ultimo_contacto timestamptz,
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq')
+);
+
+-- ---------------------------------------------------------------------------
+-- Flota
+-- ---------------------------------------------------------------------------
+
+-- Plantillas de configuración de ejes (globales, no por empresa). La plantilla es el JSON
+-- de /plantillas (por ejemplo 3s2.json): posiciones, coordenadas y jerarquía.
+CREATE TABLE configuraciones (
+  codigo          text PRIMARY KEY,              -- '3S2', '3S3', '2S2'
+  nombre          text NOT NULL,
+  version         int  NOT NULL DEFAULT 1,
+  plantilla       jsonb NOT NULL,
+  actualizado_en  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE vehiculos (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  tipo            tipo_unidad NOT NULL,
+  placa           text NOT NULL,
+  marca           text,
+  modelo          text,
+  anio            int CHECK (anio BETWEEN 1950 AND 2100),
+  vin             text,
+  configuracion   text REFERENCES configuraciones(codigo),
+  km_actual       int NOT NULL DEFAULT 0 CHECK (km_actual >= 0),   -- cache del máximo de lecturas_km
+  activo          boolean NOT NULL DEFAULT true,
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  creado_por      uuid REFERENCES usuarios(id),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq'),
+  UNIQUE (empresa_id, placa)
+);
+
+-- Enganche de un remolque a un tractocamión (RF-02). Abierto mientras hasta IS NULL.
+CREATE TABLE acoples (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  tracto_id       uuid NOT NULL REFERENCES vehiculos(id),
+  remolque_id     uuid NOT NULL REFERENCES vehiculos(id),
+  desde           timestamptz NOT NULL DEFAULT now(),
+  hasta           timestamptz,
+  creado_por      uuid REFERENCES usuarios(id),
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq'),
+  CHECK (hasta IS NULL OR hasta > desde)
+);
+CREATE UNIQUE INDEX acoples_tracto_abierto   ON acoples (tracto_id)   WHERE hasta IS NULL;
+CREATE UNIQUE INDEX acoples_remolque_abierto ON acoples (remolque_id) WHERE hasta IS NULL;
+
+-- Posiciones concretas de cada vehículo, creadas a partir de la plantilla de su configuración.
+CREATE TABLE posiciones (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  vehiculo_id     uuid NOT NULL REFERENCES vehiculos(id),
+  codigo          text NOT NULL,                 -- p. ej. 'T2-I-LLA-EXT', 'R1-D-BAL-GRA'
+  nombre          text NOT NULL,
+  sistema         text NOT NULL,
+  tipo            text NOT NULL,                 -- tipo de posición de la plantilla: LLA, BAL, GRA, FRE, MOT, ...
+  eje             int,
+  lado            char(1) CHECK (lado IN ('I', 'D')),
+  padre_id        uuid REFERENCES posiciones(id),
+  activo          boolean NOT NULL DEFAULT true,
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq'),
+  UNIQUE (vehiculo_id, codigo)
+);
+
+-- Lecturas de kilometraje: solo se agregan. El vigente es el máximo no anulado (RN-03).
+CREATE TABLE lecturas_km (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  vehiculo_id     uuid NOT NULL REFERENCES vehiculos(id),
+  km              int NOT NULL CHECK (km >= 0),
+  fuente          fuente_km NOT NULL DEFAULT 'manual',
+  leido_en        timestamptz NOT NULL,          -- hora del dispositivo
+  por_revisar     boolean NOT NULL DEFAULT false, -- true si es menor que el vigente al recibirla
+  anulado_por     uuid REFERENCES usuarios(id),
+  motivo_anulacion text,
+  creado_por      uuid REFERENCES usuarios(id),
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq')
+);
+
+-- ---------------------------------------------------------------------------
+-- Catálogo y piezas
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE tipos_pieza (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  codigo          text NOT NULL,                 -- 'LLA', 'BAL', 'GRA', 'FIL-ACE', ...
+  nombre          text NOT NULL,
+  sistema         text NOT NULL,
+  tipo_posicion   text,                          -- posiciones.tipo donde se instala (LLA, BAL, GRA, ...)
+  vida_util_km    int CHECK (vida_util_km > 0),  -- referencia para alertas de cambio
+  vida_util_dias  int CHECK (vida_util_dias > 0),
+  activo          boolean NOT NULL DEFAULT true,
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq'),
+  UNIQUE (empresa_id, codigo)
+);
+
+-- Plantillas de tareas recurrentes (requinteo, cambio de aceite, revisión de bujes, ...).
+CREATE TABLE plantillas_tarea (
+  id                 uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id         uuid NOT NULL REFERENCES empresas(id),
+  codigo             text NOT NULL,
+  nombre             text NOT NULL,
+  sistema            text NOT NULL,
+  tipo_posicion      text,                       -- NULL = aplica al vehículo completo
+  intervalo_km       int CHECK (intervalo_km > 0),
+  intervalo_dias     int CHECK (intervalo_dias > 0),
+  intervalo_horas    int CHECK (intervalo_horas > 0),
+  aviso_pct          int NOT NULL DEFAULT 10 CHECK (aviso_pct BETWEEN 0 AND 100), -- umbral amarillo
+  disparador         text,                       -- evento que la crea, p. ej. 'cambio:LLA'
+  km_tras_disparo    int CHECK (km_tras_disparo > 0), -- p. ej. requinteo a los 100 km del cambio
+  datos_requeridos   jsonb NOT NULL DEFAULT '[]', -- [{"clave":"torque_nm","tipo":"numero","min":400}]
+  activo             boolean NOT NULL DEFAULT true,
+  creado_en          timestamptz NOT NULL DEFAULT now(),
+  actualizado_en     timestamptz NOT NULL DEFAULT now(),
+  seq                bigint NOT NULL DEFAULT nextval('sync_seq'),
+  UNIQUE (empresa_id, codigo),
+  CHECK (intervalo_km IS NOT NULL OR intervalo_dias IS NOT NULL OR intervalo_horas IS NOT NULL
+         OR disparador IS NOT NULL)
+);
+
+CREATE TABLE proveedores (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  nombre          text NOT NULL,
+  nit             text,
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq'),
+  UNIQUE (empresa_id, nombre)
+);
+
+CREATE TABLE piezas (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  tipo_pieza_id   uuid NOT NULL REFERENCES tipos_pieza(id),
+  codigo          text,                          -- serial, código interno o QR
+  marca           text,
+  referencia      text,
+  proveedor_id    uuid REFERENCES proveedores(id),
+  lote            text,
+  costo_cop       numeric(14, 2) CHECK (costo_cop >= 0),
+  fecha_compra    date,
+  estado          estado_pieza NOT NULL DEFAULT 'en_bodega',
+  creado_por      uuid REFERENCES usuarios(id),
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq')
+);
+CREATE UNIQUE INDEX piezas_codigo ON piezas (empresa_id, codigo) WHERE codigo IS NOT NULL;
+
+-- Una pieza estuvo en una posición desde/hasta. RN-01 y RN-02: una sola instalación abierta
+-- por posición y por pieza.
+CREATE TABLE instalaciones (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  pieza_id        uuid NOT NULL REFERENCES piezas(id),
+  posicion_id     uuid NOT NULL REFERENCES posiciones(id),
+  desde           timestamptz NOT NULL,
+  km_desde        int NOT NULL CHECK (km_desde >= 0),
+  hasta           timestamptz,
+  km_hasta        int CHECK (km_hasta >= km_desde),
+  motivo_retiro   text,
+  por_revisar     boolean NOT NULL DEFAULT false, -- conflicto de sincronización (dos piezas, una posición)
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq'),
+  CHECK (hasta IS NULL OR hasta >= desde)
+);
+CREATE UNIQUE INDEX instalaciones_posicion_abierta ON instalaciones (posicion_id)
+  WHERE hasta IS NULL AND NOT por_revisar;
+CREATE UNIQUE INDEX instalaciones_pieza_abierta ON instalaciones (pieza_id)
+  WHERE hasta IS NULL AND NOT por_revisar;
+
+-- ---------------------------------------------------------------------------
+-- Mantenimiento
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE tareas_programadas (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  vehiculo_id     uuid NOT NULL REFERENCES vehiculos(id),
+  posicion_id     uuid REFERENCES posiciones(id), -- NULL = vehículo completo (p. ej. aceite de motor)
+  plantilla_id    uuid NOT NULL REFERENCES plantillas_tarea(id),
+  vence_km        int,
+  vence_fecha     date,
+  estado          estado_tarea NOT NULL DEFAULT 'pendiente',
+  asignada_a      uuid REFERENCES usuarios(id),
+  origen_id       uuid,                          -- intervención que la generó (tarea derivada, RN-07)
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq'),
+  CHECK (vence_km IS NOT NULL OR vence_fecha IS NOT NULL)
+);
+CREATE INDEX tareas_vencimiento ON tareas_programadas (empresa_id, vehiculo_id, estado, vence_fecha, vence_km);
+
+-- Hechos: cambios de pieza, tareas ejecutadas e inspecciones. Solo se agregan; se anulan (RN-09).
+CREATE TABLE intervenciones (
+  id                uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id        uuid NOT NULL REFERENCES empresas(id),
+  vehiculo_id       uuid NOT NULL REFERENCES vehiculos(id),
+  posicion_id       uuid REFERENCES posiciones(id),
+  tarea_id          uuid REFERENCES tareas_programadas(id),
+  tipo              tipo_intervencion NOT NULL,
+  pieza_sale_id     uuid REFERENCES piezas(id),
+  pieza_entra_id    uuid REFERENCES piezas(id),
+  km                int NOT NULL CHECK (km >= 0),
+  realizado_en      timestamptz NOT NULL,        -- hora del dispositivo
+  realizado_por     uuid NOT NULL REFERENCES usuarios(id),
+  resultado         resultado_insp,
+  mediciones        jsonb NOT NULL DEFAULT '{}', -- {"torque_nm": 610, "litros": 38}
+  observaciones     text,
+  anulado_por       uuid REFERENCES usuarios(id),
+  motivo_anulacion  text,
+  creado_en         timestamptz NOT NULL DEFAULT now(),
+  actualizado_en    timestamptz NOT NULL DEFAULT now(),
+  seq               bigint NOT NULL DEFAULT nextval('sync_seq'),
+  CHECK (tipo <> 'cambio_pieza' OR pieza_entra_id IS NOT NULL),
+  CHECK (tipo <> 'inspeccion' OR resultado IS NOT NULL),
+  CHECK (anulado_por IS NULL OR motivo_anulacion IS NOT NULL)
+);
+CREATE INDEX intervenciones_vehiculo ON intervenciones (vehiculo_id, realizado_en DESC);
+CREATE INDEX intervenciones_posicion ON intervenciones (posicion_id, realizado_en DESC);
+
+-- Novedades reportadas por conductores u otros usuarios.
+CREATE TABLE novedades (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  vehiculo_id     uuid NOT NULL REFERENCES vehiculos(id),
+  posicion_id     uuid REFERENCES posiciones(id),
+  descripcion     text NOT NULL,
+  km              int CHECK (km >= 0),
+  reportado_en    timestamptz NOT NULL,
+  reportado_por   uuid NOT NULL REFERENCES usuarios(id),
+  estado          estado_novedad NOT NULL DEFAULT 'abierta',
+  cerrada_por_intervencion uuid REFERENCES intervenciones(id),
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq')
+);
+
+-- Fotos de intervenciones o novedades. El archivo vive en el bucket; aquí va su ruta.
+CREATE TABLE fotos (
+  id              uuid PRIMARY KEY DEFAULT uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  intervencion_id uuid REFERENCES intervenciones(id),
+  novedad_id      uuid REFERENCES novedades(id),
+  ruta            text NOT NULL,                 -- '<empresa_id>/<año>/<mes>/<foto_id>.jpg'
+  bytes           int CHECK (bytes > 0),
+  subida          boolean NOT NULL DEFAULT false, -- true cuando el archivo llegó al bucket
+  tomada_en       timestamptz NOT NULL,
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  actualizado_en  timestamptz NOT NULL DEFAULT now(),
+  seq             bigint NOT NULL DEFAULT nextval('sync_seq'),
+  CHECK ((intervencion_id IS NULL) <> (novedad_id IS NULL))
+);
+
+-- ---------------------------------------------------------------------------
+-- Bitácora y sincronización
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE bitacora (
+  id              bigserial PRIMARY KEY,
+  empresa_id      uuid NOT NULL,
+  tabla           text NOT NULL,
+  fila_id         uuid NOT NULL,
+  operacion       text NOT NULL,                 -- INSERT | UPDATE
+  usuario_id      uuid,
+  antes           jsonb,
+  despues         jsonb,
+  en              timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX bitacora_fila ON bitacora (tabla, fila_id, en);
+
+-- Lotes de /sync/push ya aplicados (idempotencia a nivel de lote; cada fila además es idempotente por id).
+CREATE TABLE lotes_sync (
+  id              uuid PRIMARY KEY,
+  empresa_id      uuid NOT NULL REFERENCES empresas(id),
+  dispositivo_id  uuid NOT NULL REFERENCES dispositivos(id),
+  recibido_en     timestamptz NOT NULL DEFAULT now(),
+  cambios         int NOT NULL,
+  rechazados      int NOT NULL DEFAULT 0
+);
+
+CREATE OR REPLACE FUNCTION registrar_bitacora() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO tt.bitacora (empresa_id, tabla, fila_id, operacion, usuario_id, antes, despues)
+  VALUES (NEW.empresa_id, TG_TABLE_NAME, NEW.id, TG_OP,
+          nullif(current_setting('app.usuario_id', true), '')::uuid,
+          CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(OLD) - ARRAY['hash_clave', 'token_push'] END,
+          to_jsonb(NEW) - ARRAY['hash_clave', 'token_push']);
+  RETURN NEW;
+END $$;
+
+-- Los hechos no se borran.
+CREATE OR REPLACE FUNCTION prohibir_borrado() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'Las filas de % no se borran; use anulado_por (RN-09)', TG_TABLE_NAME;
+END $$;
+
+-- Mantiene vehiculos.km_actual y marca lecturas menores para revisión (RN-03).
+CREATE OR REPLACE FUNCTION aplicar_lectura_km() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE v tt.vehiculos;
+BEGIN
+  SELECT * INTO v FROM tt.vehiculos WHERE id = NEW.vehiculo_id FOR UPDATE;
+  IF NEW.horas IS NOT NULL AND v.tipo <> 'tractocamion' THEN
+    RAISE EXCEPTION 'solo un tractocamión tiene horas de motor' USING ERRCODE = 'TT422';
+  END IF;
+  IF NEW.anulado_por IS NULL THEN
+    -- Si uno de los dos números baja, la lectura completa queda por revisar: no se sabe cuál está mal.
+    IF NEW.km < v.km_actual OR NEW.horas < v.horas_actual THEN
+      NEW.por_revisar := true;
+    ELSE
+      UPDATE tt.vehiculos SET km_actual = NEW.km, horas_actual = coalesce(NEW.horas, horas_actual) WHERE id = NEW.vehiculo_id;
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER lecturas_km_aplicar BEFORE INSERT ON lecturas_km
+  FOR EACH ROW EXECUTE FUNCTION aplicar_lectura_km();
+
+-- Triggers comunes por tabla
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['empresas','usuarios','dispositivos','vehiculos','acoples','posiciones',
+                           'lecturas_km','tipos_pieza','plantillas_tarea','proveedores','piezas',
+                           'instalaciones','tareas_programadas','intervenciones','novedades','fotos']
+  LOOP
+    EXECUTE format('CREATE TRIGGER %I_tocar BEFORE UPDATE ON tt.%I FOR EACH ROW EXECUTE FUNCTION tt.tocar_fila()', t, t);
+    IF t <> 'empresas' THEN
+      EXECUTE format('CREATE TRIGGER %I_bitacora AFTER INSERT OR UPDATE ON tt.%I FOR EACH ROW EXECUTE FUNCTION tt.registrar_bitacora()', t, t);
+      EXECUTE format('CREATE INDEX %I_sync ON tt.%I (empresa_id, seq)', t, t);
+    END IF;
+  END LOOP;
+
+  FOREACH t IN ARRAY ARRAY['lecturas_km','intervenciones','novedades','fotos','instalaciones']
+  LOOP
+    EXECUTE format('CREATE TRIGGER %I_sin_borrado BEFORE DELETE ON tt.%I FOR EACH ROW EXECUTE FUNCTION tt.prohibir_borrado()', t, t);
+  END LOOP;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- Row Level Security: cada empresa ve solo sus filas
+-- ---------------------------------------------------------------------------
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['usuarios','dispositivos','vehiculos','acoples','posiciones','lecturas_km',
+                           'tipos_pieza','plantillas_tarea','proveedores','piezas','instalaciones',
+                           'tareas_programadas','intervenciones','novedades','fotos','bitacora','lotes_sync']
+  LOOP
+    EXECUTE format('ALTER TABLE tt.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE tt.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('CREATE POLICY %I_empresa ON tt.%I USING (empresa_id = tt.empresa_actual()) WITH CHECK (empresa_id = tt.empresa_actual())', t, t);
+  END LOOP;
+END $$;
+
+ALTER TABLE empresas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE empresas FORCE ROW LEVEL SECURITY;
+CREATE POLICY empresas_propia ON empresas USING (id = empresa_actual()) WITH CHECK (id = empresa_actual());
+
+-- ---------------------------------------------------------------------------
+-- Crear las posiciones de un vehículo a partir de la plantilla de su configuración.
+-- Un tractocamión toma las posiciones de la unidad 'T'; un remolque, las de la unidad 'R'.
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION instanciar_posiciones(p_vehiculo uuid) RETURNS int
+LANGUAGE plpgsql AS $$
+DECLARE
+  v tt.vehiculos;
+  unidad text;
+  n int;
+BEGIN
+  SELECT * INTO v FROM tt.vehiculos WHERE id = p_vehiculo;
+  IF v.id IS NULL OR v.configuracion IS NULL THEN
+    RAISE EXCEPTION 'Vehículo % no existe o no tiene configuración', p_vehiculo;
+  END IF;
+  unidad := CASE v.tipo WHEN 'tractocamion' THEN 'T' ELSE 'R' END;
+
+  CREATE TEMP TABLE _pos ON COMMIT DROP AS
+  SELECT x->>'codigo' AS codigo, x->>'nombre' AS nombre, x->>'sistema' AS sistema, x->>'tipo' AS tipo,
+         (x->>'eje')::int AS eje, x->>'lado' AS lado, x->>'padre' AS padre
+  FROM tt.configuraciones c, jsonb_array_elements(c.plantilla->'posiciones') x
+  WHERE c.codigo = v.configuracion AND x->>'unidad' = unidad;
+
+  INSERT INTO tt.posiciones (empresa_id, vehiculo_id, codigo, nombre, sistema, tipo, eje, lado)
+  SELECT v.empresa_id, v.id, codigo, nombre, sistema, tipo, eje, lado FROM _pos WHERE padre IS NULL
+  ON CONFLICT (vehiculo_id, codigo) DO NOTHING;
+
+  INSERT INTO tt.posiciones (empresa_id, vehiculo_id, codigo, nombre, sistema, tipo, eje, lado, padre_id)
+  SELECT v.empresa_id, v.id, h.codigo, h.nombre, h.sistema, h.tipo, h.eje, h.lado, p.id
+  FROM _pos h JOIN tt.posiciones p ON p.vehiculo_id = v.id AND p.codigo = h.padre
+  WHERE h.padre IS NOT NULL
+  ON CONFLICT (vehiculo_id, codigo) DO NOTHING;
+
+  SELECT count(*) INTO n FROM tt.posiciones WHERE vehiculo_id = v.id;
+  DROP TABLE _pos;
+  RETURN n;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- Vista de estado por posición (RN-06): rojo, amarillo o verde
+-- ---------------------------------------------------------------------------
+
+-- La vista está al final, en v0.6: usa columnas que se agregan después.
+
+-- ===========================================================================
+-- v0.2 (2026-11-30): inicio de sesión y sincronización. Igual a la migración
+-- 20261130000003_sincronizacion_y_login.sql (los permisos van solo en la migración).
+-- ===========================================================================
+
+-- ---------------------------------------------------------------------------
+-- Orden de la sincronización
+-- ---------------------------------------------------------------------------
+-- /sync/pull usa seq como cursor. Si una transacción toma seq = 5 y confirma después de otra que tomó
+-- seq = 7, un celular que ya leyó hasta 7 nunca vería la fila 5. Para evitarlo, cada escritura toma un
+-- candado compartido de su empresa y recién entonces su seq; /sync/pull toma el mismo candado en modo
+-- exclusivo, así que espera a que terminen las escrituras en curso y lee un estado sin huecos.
+-- Los escritores no se bloquean entre sí; solo esperan mientras un pull está leyendo (milisegundos).
+
+CREATE FUNCTION llave_candado_sync(p_empresa uuid) RETURNS int
+LANGUAGE sql IMMUTABLE AS $$ SELECT hashtext(p_empresa::text) $$;
+
+CREATE FUNCTION ordenar_sync() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE empresa uuid := coalesce(to_jsonb(NEW)->>'empresa_id', to_jsonb(NEW)->>'id')::uuid;
+BEGIN
+  PERFORM pg_advisory_xact_lock_shared(7474, tt.llave_candado_sync(empresa));
+  NEW.seq := nextval('tt.sync_seq');
+  RETURN NEW;
+END $$;
+
+-- Toma el candado compartido al comienzo de la transacción. Todo camino que escriba (sync_push, el
+-- login) debe llamarla ANTES de tocar filas: un UPDATE bloquea la fila antes de correr su trigger, y si
+-- en ese momento hay un pull esperando el candado exclusivo, dos escritores podrían bloquearse entre sí.
+CREATE FUNCTION bloquear_escritura() RETURNS void
+LANGUAGE sql VOLATILE AS $$
+  SELECT pg_advisory_xact_lock_shared(7474, tt.llave_candado_sync(tt.empresa_actual()))
+$$;
+
+DO $$
+DECLARE t text;
+BEGIN
+  -- El nombre empieza por a0_ para que corra antes que los demás triggers BEFORE (van en orden alfabético).
+  FOREACH t IN ARRAY ARRAY['empresas','usuarios','dispositivos','vehiculos','acoples','posiciones',
+                           'lecturas_km','tipos_pieza','plantillas_tarea','proveedores','piezas',
+                           'instalaciones','tareas_programadas','intervenciones','novedades','fotos']
+  LOOP
+    EXECUTE format('CREATE TRIGGER a0_ordenar_sync BEFORE INSERT OR UPDATE ON tt.%I FOR EACH ROW EXECUTE FUNCTION tt.ordenar_sync()', t);
+  END LOOP;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- Sesión
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION usuario_actual() RETURNS uuid
+LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('app.usuario_id', true), '')::uuid $$;
+
+CREATE FUNCTION rol_actual() RETURNS text
+LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('app.rol', true), '') $$;
+
+-- Para el login todavía no se sabe la empresa, así que RLS no deja ver al usuario. Esta función es la
+-- única puerta: corre como el dueño de las tablas (la política usuarios_login solo aplica a él) y
+-- devuelve lo mínimo para verificar la clave. Un correo puede repetirse entre empresas: devuelve todas.
+CREATE POLICY usuarios_login ON usuarios FOR SELECT TO CURRENT_USER USING (true);
+
+CREATE FUNCTION usuario_para_login(p_usuario text)
+RETURNS TABLE (id uuid, empresa_id uuid, nombre text, correo text, telefono text, rol text, hash_clave text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = tt, public, pg_temp AS $$
+  SELECT u.id, u.empresa_id, u.nombre, u.correo::text, u.telefono, u.rol::text, u.hash_clave
+  FROM tt.usuarios u
+  WHERE u.activo AND u.hash_clave IS NOT NULL
+    AND (u.correo = p_usuario::citext OR u.telefono = p_usuario)
+$$;
+
+-- ---------------------------------------------------------------------------
+-- /sync/push
+-- ---------------------------------------------------------------------------
+
+ALTER TABLE lotes_sync ADD COLUMN resultado jsonb;
+
+-- Qué operaciones acepta cada tabla (reglas del contrato) y quién puede escribirla.
+CREATE FUNCTION sync_regla(p_tabla text, p_operacion text, p_rol text) RETURNS text
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE
+    -- Operaciones que admite cada tabla
+    WHEN p_tabla IN ('intervenciones', 'lecturas_km') AND p_operacion NOT IN ('insert', 'anular') THEN
+      'RN-09: los hechos no se modifican, se anulan'
+    WHEN p_tabla IN ('instalaciones', 'acoples') AND p_operacion NOT IN ('insert', 'cerrar') THEN
+      'RN-09: solo se insertan o se cierran'
+    WHEN p_tabla = 'fotos' AND p_operacion <> 'insert'
+      OR p_tabla IN ('novedades', 'vehiculos', 'piezas', 'tareas_programadas', 'proveedores', 'tipos_pieza', 'plantillas_tarea')
+         AND p_operacion NOT IN ('insert', 'update') THEN
+      'operación no soportada para ' || p_tabla
+    -- Permisos por rol (matriz de requerimientos, "Roles y permisos")
+    WHEN p_tabla IN ('lecturas_km', 'fotos') THEN NULL
+    WHEN p_tabla = 'novedades' THEN
+      CASE WHEN p_operacion = 'update' AND p_rol NOT IN ('tecnico', 'jefe_taller') THEN 'solo técnico o jefe de taller'
+           WHEN p_rol IN ('conductor', 'tecnico', 'jefe_taller') THEN NULL ELSE 'tu rol no reporta novedades' END
+    WHEN p_tabla IN ('intervenciones', 'instalaciones') THEN
+      CASE WHEN p_rol IN ('tecnico', 'jefe_taller') THEN NULL ELSE 'solo técnico o jefe de taller' END
+    WHEN p_tabla = 'acoples' THEN
+      CASE WHEN p_rol IN ('tecnico', 'jefe_taller', 'administrador') THEN NULL ELSE 'tu rol no cambia acoples' END
+    WHEN p_tabla IN ('vehiculos', 'piezas', 'proveedores', 'tareas_programadas') THEN
+      CASE WHEN p_rol IN ('jefe_taller', 'administrador') THEN NULL ELSE 'solo jefe de taller o administrador' END
+    WHEN p_tabla IN ('tipos_pieza', 'plantillas_tarea') THEN
+      CASE WHEN p_rol = 'administrador' THEN NULL ELSE 'solo administrador' END
+    ELSE 'tabla no sincronizable: ' || coalesce(p_tabla, '(vacía)')
+  END
+$$;
+
+-- Columnas que el celular no puede fijar: las pone el servidor o una operación específica.
+CREATE FUNCTION sync_columnas_protegidas() RETURNS text[]
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT ARRAY['id', 'empresa_id', 'seq', 'creado_en', 'actualizado_en', 'creado_por', 'por_revisar',
+               'km_actual', 'horas_actual', 'subida', 'acceso_seq', 'anulado_por', 'motivo_anulacion']
+$$;
+
+-- Comprueba que cada llave foránea enviada apunte a una fila visible (de la misma empresa).
+-- Las llaves foráneas de PostgreSQL no pasan por RLS: sin esto, un celular podría colgar una
+-- intervención de un vehículo de otra empresa con solo conocer su id.
+CREATE FUNCTION sync_validar_referencias(p_tabla text, p_datos jsonb) RETURNS text
+LANGUAGE plpgsql STABLE AS $$
+DECLARE r record; existe boolean;
+BEGIN
+  FOR r IN
+    SELECT a.attname AS columna, c.confrelid::regclass AS destino, af.attname AS columna_destino,
+           format_type(af.atttypid, af.atttypmod) AS tipo
+    FROM pg_constraint c
+    JOIN pg_attribute a  ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+    JOIN pg_attribute af ON af.attrelid = c.confrelid AND af.attnum = c.confkey[1]
+    WHERE c.contype = 'f' AND c.conrelid = format('tt.%I', p_tabla)::regclass AND cardinality(c.conkey) = 1
+  LOOP
+    CONTINUE WHEN p_datos->>r.columna IS NULL;
+    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s WHERE %I = CAST($1 AS %s))', r.destino, r.columna_destino, r.tipo)
+      INTO existe USING p_datos->>r.columna;
+    IF NOT existe THEN
+      RETURN format('%s apunta a un registro que no existe o es de otra empresa', r.columna);
+    END IF;
+  END LOOP;
+  RETURN NULL;
+END $$;
+
+-- Aplica un lote de la cola de salida del celular. Idempotente por lote_id y por id de fila.
+-- Devuelve el PushResponse del contrato. Requiere app.empresa_id, app.usuario_id y app.rol.
+CREATE FUNCTION sync_push(p_lote jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE AS $$
+DECLARE
+  empresa uuid := tt.empresa_actual();
+  usuario uuid := tt.usuario_actual();
+  rol text := tt.rol_actual();
+  lote uuid := (p_lote->>'lote_id')::uuid;
+  dispositivo uuid := (p_lote->>'dispositivo_id')::uuid;
+  cambios jsonb := coalesce(p_lote->'cambios', '[]');
+  c jsonb; tabla text; op text; fila uuid; datos jsonb; motivo text; regla text;
+  columnas text[]; desconocidas text[]; lista text; n int; restriccion text;
+  aplicados int := 0; duplicados int := 0;
+  rechazados jsonb := '[]'; conflictos jsonb := '[]';
+  previo jsonb; respuesta jsonb; autor text;
+  hecho timestamptz; superados jsonb;
+BEGIN
+  IF empresa IS NULL OR usuario IS NULL OR rol IS NULL THEN
+    RAISE EXCEPTION 'sesión sin empresa, usuario o rol' USING ERRCODE = 'TT401';
+  END IF;
+  IF jsonb_typeof(cambios) <> 'array' OR jsonb_array_length(cambios) > 500 THEN
+    RAISE EXCEPTION 'el lote debe ser una lista de máximo 500 cambios' USING ERRCODE = 'TT413';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM tt.dispositivos WHERE id = dispositivo AND usuario_id = usuario) THEN
+    RAISE EXCEPTION 'dispositivo % no registrado para este usuario', dispositivo USING ERRCODE = 'TT403';
+  END IF;
+
+  PERFORM tt.bloquear_escritura();
+
+  -- Idempotencia del lote: si otra petición con el mismo lote_id está en curso, esta espera aquí
+  -- (llave primaria) y luego devuelve el mismo resultado.
+  INSERT INTO tt.lotes_sync (id, empresa_id, dispositivo_id, cambios)
+  VALUES (lote, empresa, dispositivo, jsonb_array_length(cambios))
+  ON CONFLICT (id) DO NOTHING;
+  IF NOT FOUND THEN
+    SELECT l.resultado INTO previo FROM tt.lotes_sync l WHERE l.id = lote;
+    IF previo IS NULL THEN
+      RAISE EXCEPTION 'lote_id % ya está en uso', lote USING ERRCODE = 'TT409';
+    END IF;
+    RETURN previo;
+  END IF;
+
+  FOR c IN SELECT x FROM jsonb_array_elements(cambios) x LOOP
+    tabla := c->>'tabla'; op := c->>'operacion'; datos := coalesce(c->'datos', '{}');
+    motivo := NULL; regla := NULL;
+    BEGIN
+      fila := (c->>'id')::uuid;
+      IF fila IS NULL THEN motivo := 'falta el id'; END IF;
+      IF motivo IS NULL AND jsonb_typeof(datos) <> 'object' THEN motivo := 'datos debe ser un objeto'; END IF;
+      IF motivo IS NULL THEN
+        motivo := tt.sync_regla(tabla, op, rol);
+        -- HU-09: el técnico registra la pieza que está instalando. Suelta, en bodega, no.
+        IF tabla = 'piezas' AND op = 'insert' AND rol = 'tecnico' THEN
+          motivo := CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(cambios) i
+                                      WHERE i->>'tabla' = 'instalaciones' AND i->>'operacion' = 'insert'
+                                        AND lower(i->'datos'->>'pieza_id') = fila::text)
+                         THEN NULL ELSE 'el técnico solo registra una pieza junto con su instalación' END;
+        END IF;
+        IF motivo LIKE 'RN-%' THEN regla := split_part(motivo, ':', 1); END IF;
+      END IF;
+
+      IF motivo IS NULL THEN
+        SELECT array_agg(attname::text) INTO columnas FROM pg_attribute
+        WHERE attrelid = format('tt.%I', tabla)::regclass AND attnum > 0 AND NOT attisdropped;
+        SELECT array_agg(k) INTO desconocidas FROM jsonb_object_keys(datos) k WHERE k <> ALL (columnas);
+        IF desconocidas IS NOT NULL THEN
+          motivo := 'campos desconocidos: ' || array_to_string(desconocidas, ', ');
+        END IF;
+      END IF;
+
+      IF motivo IS NULL AND op IN ('insert', 'update') THEN
+        SELECT array_agg(k) INTO desconocidas FROM jsonb_object_keys(datos) k WHERE k = ANY (tt.sync_columnas_protegidas());
+        IF desconocidas IS NOT NULL THEN
+          motivo := 'campos que fija el servidor: ' || array_to_string(desconocidas, ', ');
+        ELSE
+          motivo := tt.sync_validar_referencias(tabla, datos);
+        END IF;
+      END IF;
+
+      -- Autoría: conductor y técnico registran y anulan solo lo propio. El jefe puede hacerlo por otros
+      -- (la bitácora guarda quién lo envió).
+      IF motivo IS NULL AND rol IN ('conductor', 'tecnico') THEN
+        autor := CASE tabla WHEN 'intervenciones' THEN 'realizado_por' WHEN 'novedades' THEN 'reportado_por'
+                            WHEN 'lecturas_km' THEN 'creado_por' END;
+        IF op = 'insert' AND tabla IN ('intervenciones', 'novedades') AND lower(datos->>autor) IS DISTINCT FROM usuario::text THEN
+          motivo := autor || ' debe ser el usuario que envía';
+        ELSIF op = 'anular' THEN
+          EXECUTE format('SELECT count(*) FROM tt.%I WHERE id = $1 AND %I IS DISTINCT FROM $2', tabla, autor)
+            INTO n USING fila, usuario;
+          IF n > 0 THEN motivo := 'solo puedes anular tus propios registros'; END IF;
+        ELSIF tabla = 'fotos' AND rol = 'conductor' AND datos->>'intervencion_id' IS NOT NULL THEN
+          motivo := 'el conductor solo adjunta fotos a novedades';
+        ELSIF tabla = 'fotos' AND rol = 'conductor'
+              AND NOT EXISTS (SELECT 1 FROM tt.novedades v WHERE v.id = (datos->>'novedad_id')::uuid AND v.reportado_por = usuario) THEN
+          motivo := 'el conductor solo adjunta fotos a sus novedades';
+        END IF;
+      END IF;
+      IF motivo IS NULL AND tabla = 'tareas_programadas' AND datos ? 'asignada_a' AND rol <> 'jefe_taller' THEN
+        motivo := 'solo el jefe de taller asigna tareas';
+      END IF;
+
+      -- RN-08: un resultado rechazado exige observación y una foto en el mismo lote. La foto llega
+      -- con id de intervención y se revisa contra todo el lote, no contra la base.
+      IF motivo IS NULL AND op = 'insert' AND tabla = 'intervenciones' AND datos->>'resultado' = 'rechazado' THEN
+        IF coalesce(btrim(datos->>'observaciones'), '') = '' THEN
+          motivo := 'RN-08: un resultado rechazado exige observaciones'; regla := 'RN-08';
+        ELSIF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(cambios) f
+                          WHERE f->>'tabla' = 'fotos' AND f->>'operacion' = 'insert'
+                            AND lower(f->'datos'->>'intervencion_id') = fila::text) THEN
+          motivo := 'RN-08: un resultado rechazado exige una foto en el mismo lote'; regla := 'RN-08';
+        END IF;
+      END IF;
+
+      IF motivo IS NULL AND op = 'insert' THEN
+        datos := datos || jsonb_build_object('id', fila, 'empresa_id', empresa);
+        IF 'creado_por' = ANY (columnas) THEN datos := datos || jsonb_build_object('creado_por', usuario); END IF;
+        SELECT string_agg(format('%I', k), ', ') INTO lista FROM jsonb_object_keys(datos) k;
+        BEGIN
+          EXECUTE format('INSERT INTO tt.%I (%s) SELECT %s FROM jsonb_populate_record(NULL::tt.%I, $1) ON CONFLICT (id) DO NOTHING',
+                         tabla, lista, lista, tabla) USING datos;
+          GET DIAGNOSTICS n = ROW_COUNT;
+        EXCEPTION WHEN unique_violation THEN
+          GET STACKED DIAGNOSTICS restriccion = CONSTRAINT_NAME;
+          IF restriccion NOT IN ('instalaciones_posicion_abierta', 'instalaciones_pieza_abierta') THEN RAISE; END IF;
+          -- Dos piezas en una posición (o una pieza en dos): se acepta y queda para revisión.
+          EXECUTE format('INSERT INTO tt.%I (%s, por_revisar) SELECT %s, true FROM jsonb_populate_record(NULL::tt.%I, $1)',
+                         tabla, lista, lista, tabla) USING datos;
+          n := 1;
+          conflictos := conflictos || jsonb_build_object('id', fila, 'tabla', tabla,
+                          'motivo', 'ya hay una instalación abierta (' || restriccion || ')');
+        END;
+        IF n = 1 THEN
+          aplicados := aplicados + 1;
+        ELSE
+          EXECUTE format('SELECT count(*) FROM tt.%I WHERE id = $1', tabla) INTO n USING fila;
+          IF n = 1 THEN duplicados := duplicados + 1; ELSE motivo := 'el id ya está en uso'; END IF;
+        END IF;
+
+      ELSIF motivo IS NULL AND op = 'update' THEN
+        IF datos = '{}' THEN
+          motivo := 'update sin campos';
+        ELSE
+          -- RNF-02: por cada campo gana el cambio que se hizo más tarde, no el que llegó más tarde. Un reloj adelantado
+          -- cuenta como ahora. La fila se bloquea primero para que dos lotes no comparen a la vez.
+          hecho := least(coalesce((c->>'hecho_en')::timestamptz, now()), now());
+          EXECUTE format('SELECT 1 FROM tt.%I WHERE id = $1 FOR UPDATE', tabla) USING fila;
+          superados := tt.campos_superados(tabla, fila, datos, hecho);
+          datos := datos - ARRAY(SELECT jsonb_object_keys(superados));
+          PERFORM set_config('app.hecho_en', hecho::text, true);
+          IF datos = '{}' THEN
+            -- Nada que cambiar, pero la fila avanza su seq: así el celular que perdió recibe el valor vigente.
+            EXECUTE format('UPDATE tt.%I SET actualizado_en = now() WHERE id = $1', tabla) USING fila;
+          ELSE
+            SELECT string_agg(format('%I', k), ', ') INTO lista FROM jsonb_object_keys(datos) k;
+            EXECUTE format('UPDATE tt.%I SET (%s) = (SELECT %s FROM jsonb_populate_record(NULL::tt.%I, $1)) WHERE id = $2',
+                           tabla, lista, lista, tabla) USING datos, fila;
+          END IF;
+          GET DIAGNOSTICS n = ROW_COUNT;
+          PERFORM set_config('app.hecho_en', '', true);
+          IF n = 1 AND superados <> '{}' THEN
+            INSERT INTO tt.bitacora (empresa_id, tabla, fila_id, operacion, usuario_id, despues)
+            VALUES (empresa, tabla, fila, 'DESCARTADO', usuario, superados);
+            conflictos := conflictos || jsonb_build_object('id', fila, 'tabla', tabla, 'motivo',
+              'hay un cambio más reciente en: ' || (SELECT string_agg(k, ', ' ORDER BY k) FROM jsonb_object_keys(superados) k));
+          END IF;
+          IF n = 1 THEN aplicados := aplicados + 1; ELSE motivo := 'no existe'; END IF;
+        END IF;
+
+      ELSIF motivo IS NULL AND op = 'anular' THEN
+        IF coalesce(datos->>'motivo_anulacion', '') = '' THEN
+          motivo := 'anular requiere motivo_anulacion';
+        ELSE
+          EXECUTE format('UPDATE tt.%I SET anulado_por = $1, motivo_anulacion = $2 WHERE id = $3 AND anulado_por IS NULL', tabla)
+            USING usuario, datos->>'motivo_anulacion', fila;
+          GET DIAGNOSTICS n = ROW_COUNT;
+          IF n = 1 THEN
+            aplicados := aplicados + 1;
+            IF tabla = 'lecturas_km' THEN
+              -- El kilometraje vigente vuelve a ser el mayor de las lecturas válidas.
+              UPDATE tt.vehiculos v
+              SET km_actual = coalesce((SELECT max(l.km) FROM tt.lecturas_km l
+                                        WHERE l.vehiculo_id = v.id AND l.anulado_por IS NULL AND NOT l.por_revisar), 0)
+              WHERE v.id = (SELECT l.vehiculo_id FROM tt.lecturas_km l WHERE l.id = fila);
+            END IF;
+          ELSE
+            EXECUTE format('SELECT count(*) FROM tt.%I WHERE id = $1', tabla) INTO n USING fila;
+            IF n = 1 THEN duplicados := duplicados + 1; ELSE motivo := 'no existe'; END IF;
+          END IF;
+        END IF;
+
+      ELSIF motivo IS NULL AND op = 'cerrar' THEN
+        IF datos->>'hasta' IS NULL OR (tabla = 'instalaciones' AND datos->>'km_hasta' IS NULL) THEN
+          motivo := CASE tabla WHEN 'instalaciones' THEN 'cerrar requiere hasta y km_hasta' ELSE 'cerrar requiere hasta' END;
+        ELSE
+          SELECT string_agg(format('%I', k), ', ') INTO lista FROM jsonb_object_keys(datos) k
+          WHERE k IN ('hasta', 'km_hasta', 'motivo_retiro');
+          EXECUTE format('UPDATE tt.%I SET (%s) = (SELECT %s FROM jsonb_populate_record(NULL::tt.%I, $1)) WHERE id = $2 AND hasta IS NULL',
+                         tabla, lista, lista, tabla) USING datos, fila;
+          GET DIAGNOSTICS n = ROW_COUNT;
+          IF n = 1 THEN
+            aplicados := aplicados + 1;
+          ELSE
+            EXECUTE format('SELECT count(*) FROM tt.%I WHERE id = $1', tabla) INTO n USING fila;
+            IF n = 1 THEN duplicados := duplicados + 1; ELSE motivo := 'no existe'; END IF;
+          END IF;
+        END IF;
+      END IF;
+
+      IF motivo IS NOT NULL THEN
+        -- Fuerza el rollback de lo que alcanzó a hacer este cambio (subtransacción del bloque).
+        RAISE EXCEPTION USING ERRCODE = 'TT422', MESSAGE = motivo;
+      END IF;
+    EXCEPTION
+    -- Fallas pasajeras: se cae el lote completo y la app lo reenvía. Como rechazo se perdería el cambio.
+    WHEN deadlock_detected OR serialization_failure THEN RAISE;
+    WHEN OTHERS THEN
+      rechazados := rechazados || jsonb_strip_nulls(jsonb_build_object(
+        'id', c->>'id', 'motivo', SQLERRM, 'regla', regla));
+    END;
+  END LOOP;
+
+  respuesta := jsonb_build_object(
+    'lote_id', lote, 'aplicados', aplicados, 'duplicados', duplicados,
+    'rechazados', rechazados, 'conflictos', conflictos,
+    'cursor_servidor', pg_sequence_last_value('tt.sync_seq'));
+  UPDATE tt.lotes_sync SET resultado = respuesta, rechazados = jsonb_array_length(respuesta->'rechazados')
+  WHERE id = lote;
+  RETURN respuesta;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- /sync/pull
+-- ---------------------------------------------------------------------------
+
+-- Filas de la empresa con seq > cursor, en orden, agrupadas por tabla (PullResponse del contrato).
+-- No envía hash_clave de usuarios ni dispositivos, lotes_sync o bitácora.
+CREATE FUNCTION sync_pull(p_cursor bigint, p_limite int) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE AS $$
+DECLARE
+  empresa uuid := tt.empresa_actual();
+  v_cambios jsonb; total int; ultimo bigint;
+  -- El conductor no recibe costos, proveedores ni datos de contacto de sus compañeros.
+  conductor boolean := coalesce(tt.rol_actual() = 'conductor', false);
+  ocultas text[] := CASE WHEN tt.rol_actual() = 'conductor'
+                         THEN ARRAY['costo_cop', 'proveedor_id', 'correo', 'telefono'] ELSE '{}' END;
+  mios uuid[];               -- vehículos del conductor y sus remolques
+  dispositivo uuid := nullif(current_setting('app.dispositivo_id', true), '')::uuid;
+  carga bigint := 0;         -- seq del servidor cuando este celular hizo su carga inicial
+  acceso bigint;             -- seq del último cambio en lo que este usuario puede ver
+  corte timestamptz := now() - interval '12 months';
+BEGIN
+  IF empresa IS NULL THEN RAISE EXCEPTION 'sesión sin empresa' USING ERRCODE = 'TT401'; END IF;
+  IF p_cursor IS NULL OR p_cursor < 0 OR p_limite IS NULL OR p_limite NOT BETWEEN 1 AND 2000 THEN
+    RAISE EXCEPTION 'cursor >= 0 y límite entre 1 y 2000' USING ERRCODE = 'TT400';
+  END IF;
+
+  -- Espera a que terminen las escrituras en curso de la empresa (ver ordenar_sync).
+  PERFORM pg_advisory_xact_lock(7474, tt.llave_candado_sync(empresa));
+
+  IF dispositivo IS NOT NULL THEN
+    IF p_cursor = 0 THEN
+      carga := coalesce(pg_sequence_last_value('tt.sync_seq'), 0);
+      UPDATE tt.dispositivos SET carga_seq = carga WHERE id = dispositivo;
+    ELSE
+      SELECT d.carga_seq, u.acceso_seq INTO carga, acceso
+      FROM tt.dispositivos d JOIN tt.usuarios u ON u.id = tt.usuario_actual() WHERE d.id = dispositivo;
+      -- Cambió el rol o el vehículo asignado: hay filas viejas que el cursor ya pasó y otras que sobran.
+      IF acceso > carga THEN
+        RAISE EXCEPTION 'cambió lo que puedes ver; haz una carga inicial con cursor=0' USING ERRCODE = 'TT410';
+      END IF;
+      carga := coalesce(carga, 0);
+    END IF;
+  END IF;
+  IF conductor THEN mios := ARRAY(SELECT tt.vehiculos_de_conductor(tt.usuario_actual())); END IF;
+
+  -- Historial: de lo que ya existía en la carga inicial solo van los últimos 12 meses (lo anterior se
+  -- consulta en línea). Lo que llega después se envía siempre, sin importar su fecha.
+  WITH todas AS (
+              SELECT 'empresas' AS tabla, seq, to_jsonb(x) AS fila FROM tt.empresas x WHERE seq > p_cursor
+    UNION ALL SELECT 'usuarios', seq, to_jsonb(x) - ARRAY['hash_clave', 'acceso_seq'] - ocultas FROM tt.usuarios x WHERE seq > p_cursor
+    UNION ALL SELECT 'vehiculos', seq, to_jsonb(x) FROM tt.vehiculos x WHERE seq > p_cursor AND (NOT conductor OR x.id = ANY (mios))
+    UNION ALL SELECT 'acoples', seq, to_jsonb(x) FROM tt.acoples x WHERE seq > p_cursor AND (NOT conductor OR x.tracto_id = ANY (mios))
+    UNION ALL SELECT 'posiciones', seq, to_jsonb(x) FROM tt.posiciones x WHERE seq > p_cursor AND (NOT conductor OR x.vehiculo_id = ANY (mios))
+    UNION ALL SELECT 'lecturas_km', seq, to_jsonb(x) FROM tt.lecturas_km x WHERE seq > p_cursor AND (NOT conductor OR x.vehiculo_id = ANY (mios))
+                AND (seq > carga OR x.leido_en > corte)
+    UNION ALL SELECT 'tipos_pieza', seq, to_jsonb(x) FROM tt.tipos_pieza x WHERE seq > p_cursor
+    UNION ALL SELECT 'plantillas_tarea', seq, to_jsonb(x) FROM tt.plantillas_tarea x WHERE seq > p_cursor
+    UNION ALL SELECT 'proveedores', seq, to_jsonb(x) FROM tt.proveedores x WHERE seq > p_cursor AND NOT conductor
+    UNION ALL SELECT 'piezas', seq, to_jsonb(x) - ocultas FROM tt.piezas x WHERE seq > p_cursor AND (NOT conductor OR EXISTS (
+                SELECT 1 FROM tt.instalaciones i JOIN tt.posiciones p ON p.id = i.posicion_id
+                WHERE i.pieza_id = x.id AND p.vehiculo_id = ANY (mios)))
+    UNION ALL SELECT 'instalaciones', seq, to_jsonb(x) FROM tt.instalaciones x WHERE seq > p_cursor AND (NOT conductor OR EXISTS (
+                SELECT 1 FROM tt.posiciones p WHERE p.id = x.posicion_id AND p.vehiculo_id = ANY (mios)))
+                AND (seq > carga OR x.hasta IS NULL OR x.hasta > corte)
+    UNION ALL SELECT 'tareas_programadas', seq, to_jsonb(x) FROM tt.tareas_programadas x WHERE seq > p_cursor AND (NOT conductor OR x.vehiculo_id = ANY (mios))
+                AND (seq > carga OR x.estado IN ('pendiente', 'asignada') OR x.creado_en > corte)
+    UNION ALL SELECT 'intervenciones', seq, to_jsonb(x) FROM tt.intervenciones x WHERE seq > p_cursor AND (NOT conductor OR x.vehiculo_id = ANY (mios))
+                AND (seq > carga OR x.realizado_en > corte)
+    UNION ALL SELECT 'novedades', seq, to_jsonb(x) FROM tt.novedades x WHERE seq > p_cursor AND (NOT conductor OR x.vehiculo_id = ANY (mios))
+                AND (seq > carga OR x.estado <> 'cerrada' OR x.reportado_en > corte)
+    UNION ALL SELECT 'fotos', seq, to_jsonb(x) FROM tt.fotos x WHERE seq > p_cursor AND (NOT conductor OR EXISTS (
+                SELECT 1 FROM tt.intervenciones i WHERE i.id = x.intervencion_id AND i.vehiculo_id = ANY (mios)
+                UNION ALL SELECT 1 FROM tt.novedades n WHERE n.id = x.novedad_id AND n.vehiculo_id = ANY (mios)))
+                AND (seq > carga OR x.tomada_en > corte)
+    ORDER BY seq
+    LIMIT p_limite + 1
+  ), numeradas AS (
+    SELECT tabla, seq, fila, row_number() OVER (ORDER BY seq) AS n FROM todas
+  ), pagina AS (
+    SELECT * FROM numeradas WHERE n <= p_limite
+  ), por_tabla AS (
+    SELECT tabla, jsonb_agg(fila ORDER BY seq) AS filas FROM pagina GROUP BY tabla
+  )
+  SELECT (SELECT coalesce(jsonb_object_agg(tabla, filas), '{}') FROM por_tabla),
+         (SELECT count(*) FROM numeradas),
+         (SELECT max(seq) FROM pagina)
+  INTO v_cambios, total, ultimo;
+
+  RETURN jsonb_build_object('cambios', v_cambios,
+                            'siguiente_cursor', coalesce(ultimo, p_cursor),
+                            'hay_mas', total > p_limite);
+END $$;
+
+-- v0.3 (fase 1): tareas derivadas (RN-07)
+-- S0 fase 1: RN-07. Un cambio de llanta o de ballesta crea la tarea de requinteo.
+--
+-- La regla no depende de la app: al insertar un cambio de pieza (intervención), se buscan las plantillas
+-- de la empresa cuyo disparador coincide con el tipo de posición de la pieza que entra ("cambio:LLA").
+-- Cada plantilla genera una tarea programada desde el kilometraje y la fecha reales del cambio (RN-05).
+-- Corre dentro de la misma transacción que el hecho, así que si el cambio se aplica, la tarea también.
+
+CREATE FUNCTION tt.crear_tareas_derivadas() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE tipo text;
+BEGIN
+  SELECT tp.tipo_posicion INTO tipo
+  FROM tt.piezas p JOIN tt.tipos_pieza tp ON tp.id = p.tipo_pieza_id
+  WHERE p.id = NEW.pieza_entra_id;
+
+  IF tipo IS NOT NULL THEN
+    INSERT INTO tt.tareas_programadas
+      (empresa_id, vehiculo_id, posicion_id, plantilla_id, vence_km, vence_fecha, origen_id)
+    SELECT NEW.empresa_id, NEW.vehiculo_id, NEW.posicion_id, pl.id,
+           CASE WHEN pl.km_tras_disparo IS NOT NULL THEN NEW.km + pl.km_tras_disparo END,
+           CASE WHEN pl.intervalo_dias IS NOT NULL THEN (NEW.realizado_en::date + pl.intervalo_dias) END,
+           NEW.id
+    FROM tt.plantillas_tarea pl
+    WHERE pl.empresa_id = NEW.empresa_id
+      AND pl.activo
+      AND pl.disparador = 'cambio:' || tipo
+      AND (pl.km_tras_disparo IS NOT NULL OR pl.intervalo_dias IS NOT NULL);
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER intervenciones_tareas_derivadas
+  AFTER INSERT ON tt.intervenciones
+  FOR EACH ROW
+  WHEN (NEW.tipo = 'cambio_pieza' AND NEW.posicion_id IS NOT NULL AND NEW.pieza_entra_id IS NOT NULL)
+  EXECUTE FUNCTION tt.crear_tareas_derivadas();
+
+-- v0.4: cierre de tareas, anulaciones y estado de piezas (RF-10, RF-11, RN-05)
+-- RF-11 y RN-05: registrar el trabajo de una tarea la cierra y programa la siguiente desde el kilometraje
+-- y la fecha reales. Si dos técnicos registran la misma tarea sin señal, quedan los dos hechos, pero solo
+-- el primero la cierra y programa la siguiente. Un trabajo "rechazado" no cuenta como hecho.
+CREATE FUNCTION tt.cerrar_tarea() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE t tt.tareas_programadas;
+BEGIN
+  SELECT * INTO t FROM tt.tareas_programadas WHERE id = NEW.tarea_id FOR UPDATE;
+  IF t.vehiculo_id <> NEW.vehiculo_id THEN
+    RAISE EXCEPTION 'tarea_id es de otro vehículo' USING ERRCODE = 'TT422';
+  END IF;
+  IF t.estado NOT IN ('pendiente', 'asignada') THEN RETURN NEW; END IF;
+
+  UPDATE tt.tareas_programadas SET estado = 'cerrada' WHERE id = t.id;
+  -- Las horas se cuentan desde la última lectura del vehículo: el trabajo no las trae (ADR 013).
+  -- Las plantillas sin intervalo (requinteos) no se repiten.
+  INSERT INTO tt.tareas_programadas (empresa_id, vehiculo_id, posicion_id, plantilla_id, vence_km, vence_fecha, vence_horas, origen_id)
+  SELECT t.empresa_id, t.vehiculo_id, t.posicion_id, p.id, NEW.km + p.intervalo_km,
+         NEW.realizado_en::date + p.intervalo_dias, v.horas_actual + p.intervalo_horas, NEW.id
+  FROM tt.plantillas_tarea p JOIN tt.vehiculos v ON v.id = t.vehiculo_id
+  WHERE p.id = t.plantilla_id AND p.activo
+    AND (p.intervalo_km IS NOT NULL OR p.intervalo_dias IS NOT NULL OR v.horas_actual + p.intervalo_horas IS NOT NULL);
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER intervenciones_cerrar_tarea
+  AFTER INSERT ON tt.intervenciones
+  FOR EACH ROW
+  WHEN (NEW.tarea_id IS NOT NULL AND NOT (NEW.tipo = 'tarea' AND NEW.resultado IS NOT DISTINCT FROM 'rechazado'))
+  EXECUTE FUNCTION tt.cerrar_tarea();
+
+-- RN-09: anular un trabajo deshace sus efectos: cancela las tareas que generó y reabre la que cerró.
+-- Si otro registro válido respalda la misma tarea, esta sigue cerrada y conserva su siguiente ejecución.
+CREATE FUNCTION tt.revertir_tareas() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE respaldada boolean; plantilla uuid;
+BEGIN
+  SELECT t.plantilla_id INTO plantilla FROM tt.tareas_programadas t WHERE t.id = NEW.tarea_id FOR UPDATE;
+  respaldada := EXISTS (SELECT 1 FROM tt.intervenciones i
+                        WHERE i.tarea_id = NEW.tarea_id AND i.id <> NEW.id AND i.anulado_por IS NULL
+                          AND NOT (i.tipo = 'tarea' AND i.resultado IS NOT DISTINCT FROM 'rechazado'));
+
+  UPDATE tt.tareas_programadas SET estado = 'cancelada'
+  WHERE origen_id = NEW.id AND estado IN ('pendiente', 'asignada')
+    AND NOT (respaldada AND plantilla_id = plantilla);
+
+  -- Si la siguiente ejecución ya se hizo, reabrir la anterior no tendría sentido.
+  IF NEW.tarea_id IS NOT NULL AND NOT respaldada
+     AND NOT EXISTS (SELECT 1 FROM tt.tareas_programadas
+                     WHERE origen_id = NEW.id AND plantilla_id = plantilla AND estado = 'cerrada') THEN
+    UPDATE tt.tareas_programadas
+    SET estado = CASE WHEN asignada_a IS NULL THEN 'pendiente' ELSE 'asignada' END::tt.estado_tarea
+    WHERE id = NEW.tarea_id AND estado = 'cerrada';
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER intervenciones_revertir_tareas
+  AFTER UPDATE ON tt.intervenciones
+  FOR EACH ROW
+  WHEN (OLD.anulado_por IS NULL AND NEW.anulado_por IS NOT NULL)
+  EXECUTE FUNCTION tt.revertir_tareas();
+
+-- RF-10 y RN-02: el estado de la pieza sale de sus instalaciones, no de lo que diga el celular.
+-- Una instalación por revisar no lo cambia hasta que se resuelva.
+CREATE FUNCTION tt.actualizar_estado_pieza() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.hasta IS NULL AND NOT NEW.por_revisar THEN
+    -- Se actualiza aunque ya diga instalada: avanza su seq y así la recibe el conductor del vehículo.
+    UPDATE tt.piezas SET estado = 'instalada' WHERE id = NEW.pieza_id;
+  ELSIF NEW.hasta IS NOT NULL THEN
+    UPDATE tt.piezas SET estado = 'retirada'
+    WHERE id = NEW.pieza_id AND estado IN ('instalada', 'en_bodega')
+      AND NOT EXISTS (SELECT 1 FROM tt.instalaciones i WHERE i.pieza_id = NEW.pieza_id AND i.hasta IS NULL AND NOT i.por_revisar);
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER instalaciones_estado_pieza
+  AFTER INSERT OR UPDATE ON tt.instalaciones
+  FOR EACH ROW EXECUTE FUNCTION tt.actualizar_estado_pieza();
+
+-- v0.5: conductor por vehículo, sesiones, reportes y primeras tareas
+ALTER TABLE tt.vehiculos ADD COLUMN conductor_id uuid REFERENCES tt.usuarios(id);
+ALTER TABLE tt.usuarios ADD COLUMN acceso_seq bigint NOT NULL DEFAULT 0;
+ALTER TABLE tt.dispositivos ADD COLUMN carga_seq bigint NOT NULL DEFAULT 0;
+CREATE INDEX vehiculos_conductor ON tt.vehiculos (conductor_id) WHERE conductor_id IS NOT NULL;
+CREATE UNIQUE INDEX usuarios_telefono ON tt.usuarios (empresa_id, telefono) WHERE telefono IS NOT NULL;
+
+-- Refresh tokens emitidos. La familia une los que salieron del mismo inicio de sesión: si alguien
+-- reutiliza uno ya cambiado, se revoca la familia completa.
+CREATE TABLE tt.refresh_tokens (
+  id              uuid PRIMARY KEY,
+  empresa_id      uuid NOT NULL REFERENCES tt.empresas(id),
+  usuario_id      uuid NOT NULL REFERENCES tt.usuarios(id),
+  dispositivo_id  uuid REFERENCES tt.dispositivos(id),
+  familia         uuid NOT NULL,
+  vence_en        timestamptz NOT NULL,
+  usado_en        timestamptz,
+  revocado_en     timestamptz,
+  creado_en       timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX refresh_tokens_familia ON tt.refresh_tokens (familia);
+CREATE INDEX refresh_tokens_usuario ON tt.refresh_tokens (usuario_id, dispositivo_id) WHERE revocado_en IS NULL;
+
+-- Reportes del historial de un vehículo (RF-21).
+CREATE TABLE tt.reportes (
+  id              uuid PRIMARY KEY DEFAULT tt.uuid_v7(),
+  empresa_id      uuid NOT NULL REFERENCES tt.empresas(id),
+  vehiculo_id     uuid NOT NULL REFERENCES tt.vehiculos(id),
+  formato         text NOT NULL CHECK (formato IN ('pdf', 'xlsx')),
+  desde           date,
+  hasta           date,
+  incluir_fotos   boolean NOT NULL DEFAULT false,
+  estado          text NOT NULL DEFAULT 'en_cola' CHECK (estado IN ('en_cola', 'procesando', 'listo', 'fallido')),
+  pedido_por      uuid NOT NULL REFERENCES tt.usuarios(id),
+  creado_en       timestamptz NOT NULL DEFAULT now(),
+  terminado_en    timestamptz
+);
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['refresh_tokens','reportes'] LOOP
+    EXECUTE format('ALTER TABLE tt.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE tt.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('CREATE POLICY %I_empresa ON tt.%I USING (empresa_id = tt.empresa_actual()) WITH CHECK (empresa_id = tt.empresa_actual())', t, t);
+  END LOOP;
+END $$;
+
+-- Lo que ve un conductor: sus vehículos y los remolques que llevan enganchados.
+CREATE FUNCTION tt.vehiculos_de_conductor(p_usuario uuid) RETURNS SETOF uuid
+LANGUAGE sql STABLE AS $$
+  SELECT v.id FROM tt.vehiculos v WHERE v.conductor_id = p_usuario
+  UNION
+  SELECT a.remolque_id FROM tt.acoples a JOIN tt.vehiculos v ON v.id = a.tracto_id
+  WHERE v.conductor_id = p_usuario AND a.hasta IS NULL
+$$;
+
+-- Cuando cambia lo que un usuario puede ver, su siguiente pull responde 410 y la app recarga.
+CREATE FUNCTION tt.cambio_conductor() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE previo uuid;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN previo := OLD.conductor_id; END IF;
+  IF NEW.conductor_id IS NOT DISTINCT FROM previo THEN RETURN NEW; END IF;
+  IF NEW.conductor_id IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM tt.usuarios u WHERE u.id = NEW.conductor_id AND u.empresa_id = NEW.empresa_id
+                                     AND u.rol = 'conductor' AND u.activo) THEN
+    RAISE EXCEPTION 'conductor_id debe ser un conductor activo de la empresa' USING ERRCODE = 'TT400';
+  END IF;
+  UPDATE tt.usuarios SET acceso_seq = nextval('tt.sync_seq') WHERE id IN (previo, NEW.conductor_id);
+  RETURN NEW;
+END $$;
+CREATE TRIGGER vehiculos_conductor AFTER INSERT OR UPDATE ON tt.vehiculos
+  FOR EACH ROW EXECUTE FUNCTION tt.cambio_conductor();
+
+CREATE FUNCTION tt.cambio_acople() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE tt.usuarios SET acceso_seq = nextval('tt.sync_seq')
+  WHERE id = (SELECT v.conductor_id FROM tt.vehiculos v WHERE v.id = NEW.tracto_id);
+  RETURN NEW;
+END $$;
+CREATE TRIGGER acoples_conductor AFTER INSERT OR UPDATE ON tt.acoples
+  FOR EACH ROW EXECUTE FUNCTION tt.cambio_acople();
+
+CREATE FUNCTION tt.cambio_rol() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.acceso_seq := nextval('tt.sync_seq');
+  RETURN NEW;
+END $$;
+CREATE TRIGGER usuarios_cambio_rol BEFORE UPDATE ON tt.usuarios
+  FOR EACH ROW WHEN (OLD.rol IS DISTINCT FROM NEW.rol) EXECUTE FUNCTION tt.cambio_rol();
+
+-- RF-13: al registrar un vehículo quedan programadas sus tareas recurrentes desde el kilometraje de hoy.
+-- Las que nacen de un cambio de pieza (disparador) no se programan aquí.
+CREATE FUNCTION tt.programar_iniciales(p_vehiculo uuid, p_solo_horas boolean DEFAULT false) RETURNS int
+LANGUAGE plpgsql AS $$
+DECLARE n int;
+BEGIN
+  INSERT INTO tt.tareas_programadas (empresa_id, vehiculo_id, posicion_id, plantilla_id, vence_km, vence_fecha, vence_horas)
+  SELECT v.empresa_id, v.id, pos.id, p.id, v.km_actual + p.intervalo_km, current_date + p.intervalo_dias,
+         v.horas_actual + p.intervalo_horas
+  FROM tt.vehiculos v
+  JOIN tt.plantillas_tarea p ON p.empresa_id = v.empresa_id AND p.activo AND p.disparador IS NULL
+                            AND (p.intervalo_km IS NOT NULL OR p.intervalo_dias IS NOT NULL
+                                 OR v.horas_actual + p.intervalo_horas IS NOT NULL)
+                            AND (NOT p_solo_horas OR p.intervalo_horas IS NOT NULL)
+  LEFT JOIN tt.posiciones pos ON pos.vehiculo_id = v.id AND pos.tipo = p.tipo_posicion AND pos.activo
+  WHERE v.id = p_vehiculo AND (p.tipo_posicion IS NULL OR pos.id IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM tt.tareas_programadas t
+                    WHERE t.vehiculo_id = v.id AND t.plantilla_id = p.id AND t.posicion_id IS NOT DISTINCT FROM pos.id
+                      AND t.estado IN ('pendiente', 'asignada'));
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN n;
+END $$;
+
+
+-- RF-16: quién puede recibir una tarea y en qué estado queda.
+CREATE FUNCTION tt.validar_asignacion() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.asignada_a IS NOT DISTINCT FROM OLD.asignada_a THEN RETURN NEW; END IF;
+    IF OLD.estado NOT IN ('pendiente', 'asignada') THEN
+      RAISE EXCEPTION 'la tarea ya está cerrada' USING ERRCODE = 'TT422';
+    END IF;
+  ELSIF NEW.asignada_a IS NULL THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.asignada_a IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM tt.usuarios WHERE id = NEW.asignada_a AND rol = 'tecnico' AND activo) THEN
+    RAISE EXCEPTION 'solo se asignan tareas a técnicos activos' USING ERRCODE = 'TT422';
+  END IF;
+  IF NEW.estado IN ('pendiente', 'asignada') THEN
+    NEW.estado := CASE WHEN NEW.asignada_a IS NULL THEN 'pendiente' ELSE 'asignada' END;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER tareas_validar_asignacion
+  BEFORE INSERT OR UPDATE ON tt.tareas_programadas
+  FOR EACH ROW EXECUTE FUNCTION tt.validar_asignacion();
+
+-- RN-09: de una novedad solo cambia su estado. Lo que reportó el conductor queda como lo escribió.
+CREATE FUNCTION tt.proteger_novedad() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF to_jsonb(NEW) - ARRAY['estado', 'cerrada_por_intervencion', 'actualizado_en', 'seq']
+     IS DISTINCT FROM to_jsonb(OLD) - ARRAY['estado', 'cerrada_por_intervencion', 'actualizado_en', 'seq'] THEN
+    RAISE EXCEPTION 'RN-09: de una novedad solo se cambia el estado' USING ERRCODE = 'TT422';
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER novedades_proteger
+  BEFORE UPDATE ON tt.novedades
+  FOR EACH ROW EXECUTE FUNCTION tt.proteger_novedad();
+
+-- RF-07: una tarea nueva del catálogo se programa en los vehículos que ya existen. Antes solo la recibían los que se
+-- registraran después. Solo cuando la crea una persona: las semillas y las migraciones arman sus propias tareas.
+CREATE FUNCTION tt.programar_plantilla() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF tt.usuario_actual() IS NOT NULL AND NEW.activo AND (TG_OP = 'INSERT' OR NOT OLD.activo) THEN
+    PERFORM tt.programar_iniciales(v.id) FROM tt.vehiculos v WHERE v.empresa_id = NEW.empresa_id AND v.activo;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER plantillas_programar
+  AFTER INSERT OR UPDATE ON tt.plantillas_tarea
+  FOR EACH ROW EXECUTE FUNCTION tt.programar_plantilla();
+
+-- v0.6: horas de motor
+-- RF-13 y RN-04: vencimiento por horas de motor. Las horas llegan en la misma lectura que el kilometraje.
+ALTER TABLE tt.lecturas_km ADD COLUMN horas int CHECK (horas >= 0);
+ALTER TABLE tt.vehiculos ADD COLUMN horas_actual int CHECK (horas_actual >= 0); -- NULL: nunca se han leído
+ALTER TABLE tt.tareas_programadas ADD COLUMN vence_horas int;
+ALTER TABLE tt.tareas_programadas DROP CONSTRAINT tareas_programadas_check;
+ALTER TABLE tt.tareas_programadas ADD CONSTRAINT tareas_programadas_check
+  CHECK (vence_km IS NOT NULL OR vence_fecha IS NOT NULL OR vence_horas IS NOT NULL);
+
+-- La primera lectura de horas de un vehículo pone en marcha sus tareas por horas: completa las abiertas y crea las que
+-- solo dependen de las horas, que antes no se podían programar.
+CREATE FUNCTION tt.iniciar_horas() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE tt.tareas_programadas t SET vence_horas = NEW.horas_actual + p.intervalo_horas
+  FROM tt.plantillas_tarea p
+  WHERE p.id = t.plantilla_id AND p.disparador IS NULL AND p.intervalo_horas IS NOT NULL
+    AND t.vehiculo_id = NEW.id AND t.estado IN ('pendiente', 'asignada') AND t.vence_horas IS NULL;
+  PERFORM tt.programar_iniciales(NEW.id, true);
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER vehiculos_iniciar_horas
+  AFTER UPDATE ON tt.vehiculos
+  FOR EACH ROW WHEN (OLD.horas_actual IS NULL AND NEW.horas_actual IS NOT NULL)
+  EXECUTE FUNCTION tt.iniciar_horas();
+
+-- RN-09: al anular una lectura, las horas vigentes vuelven a ser las mayores de las válidas. El kilometraje lo corrige sync_push.
+CREATE FUNCTION tt.anular_horas() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE tt.vehiculos v
+  SET horas_actual = (SELECT max(l.horas) FROM tt.lecturas_km l
+                      WHERE l.vehiculo_id = v.id AND l.anulado_por IS NULL AND NOT l.por_revisar)
+  WHERE v.id = NEW.vehiculo_id;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER lecturas_km_anular_horas
+  AFTER UPDATE ON tt.lecturas_km
+  FOR EACH ROW WHEN (OLD.anulado_por IS NULL AND NEW.anulado_por IS NOT NULL AND NEW.horas IS NOT NULL)
+  EXECUTE FUNCTION tt.anular_horas();
+
+-- RN-06: rojo, amarillo o verde por posición.
+CREATE OR REPLACE VIEW tt.estado_posiciones WITH (security_invoker = true) AS
+WITH tareas AS (
+  SELECT t.posicion_id, t.vehiculo_id,
+         bool_or((t.vence_km IS NOT NULL AND v.km_actual >= t.vence_km)
+              OR (t.vence_fecha IS NOT NULL AND current_date >= t.vence_fecha)
+              OR (t.vence_horas IS NOT NULL AND v.horas_actual >= t.vence_horas)) AS vencida,
+         bool_or((t.vence_km IS NOT NULL AND coalesce(p.intervalo_km, p.km_tras_disparo) IS NOT NULL
+                   AND v.km_actual >= t.vence_km - coalesce(p.intervalo_km, p.km_tras_disparo) * p.aviso_pct / 100)
+              OR (t.vence_fecha IS NOT NULL AND p.intervalo_dias IS NOT NULL
+                   AND current_date >= t.vence_fecha - (p.intervalo_dias * p.aviso_pct / 100))
+              OR (t.vence_horas IS NOT NULL AND p.intervalo_horas IS NOT NULL
+                   AND v.horas_actual >= t.vence_horas - p.intervalo_horas * p.aviso_pct / 100)) AS proxima
+  FROM tt.tareas_programadas t
+  JOIN tt.vehiculos v ON v.id = t.vehiculo_id
+  JOIN tt.plantillas_tarea p ON p.id = t.plantilla_id
+  WHERE t.estado IN ('pendiente', 'asignada') AND t.posicion_id IS NOT NULL
+  GROUP BY t.posicion_id, t.vehiculo_id
+),
+ultima_insp AS (
+  SELECT DISTINCT ON (i.posicion_id) i.posicion_id, i.resultado
+  FROM tt.intervenciones i
+  WHERE i.tipo = 'inspeccion' AND i.anulado_por IS NULL AND i.posicion_id IS NOT NULL
+  ORDER BY i.posicion_id, i.realizado_en DESC
+)
+SELECT pos.id AS posicion_id, pos.vehiculo_id, pos.codigo,
+       CASE
+         WHEN coalesce(t.vencida, false) OR u.resultado = 'rechazado' THEN 'rojo'
+         WHEN coalesce(t.proxima, false) OR u.resultado = 'observacion' THEN 'amarillo'
+         ELSE 'verde'
+       END AS estado
+FROM tt.posiciones pos
+LEFT JOIN tareas t ON t.posicion_id = pos.id
+LEFT JOIN ultima_insp u ON u.posicion_id = pos.id
+WHERE pos.activo;
+
+-- v0.7: conflictos de edición por la hora del cambio
+-- RNF-02: cuándo se hizo el último cambio de cada campo editable, para comparar con los que llegan tarde.
+CREATE TABLE tt.ediciones_campo (
+  empresa_id  uuid NOT NULL REFERENCES tt.empresas(id),
+  tabla       text NOT NULL,
+  fila_id     uuid NOT NULL,
+  campo       text NOT NULL,
+  hecho_en    timestamptz NOT NULL,
+  PRIMARY KEY (tabla, fila_id, campo)
+);
+ALTER TABLE tt.ediciones_campo ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tt.ediciones_campo FORCE ROW LEVEL SECURITY;
+CREATE POLICY ediciones_campo_empresa ON tt.ediciones_campo
+  USING (empresa_id = tt.empresa_actual()) WITH CHECK (empresa_id = tt.empresa_actual());
+
+-- Anota los campos que cambiaron. app.hecho_en la fija sync_push con la hora del celular; en línea vale la de ahora.
+CREATE FUNCTION tt.anotar_ediciones() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO tt.ediciones_campo (empresa_id, tabla, fila_id, campo, hecho_en)
+  SELECT NEW.empresa_id, TG_TABLE_NAME, NEW.id, x.key,
+         coalesce(nullif(current_setting('app.hecho_en', true), '')::timestamptz, now())
+  FROM jsonb_each(to_jsonb(NEW)) x
+  WHERE x.value IS DISTINCT FROM to_jsonb(OLD)->x.key
+    AND x.key <> ALL (tt.sync_columnas_protegidas())
+  ON CONFLICT (tabla, fila_id, campo) DO UPDATE SET hecho_en = excluded.hecho_en;
+  RETURN NEW;
+END $$;
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['vehiculos','piezas','proveedores','tareas_programadas','tipos_pieza','plantillas_tarea'] LOOP
+    EXECUTE format('CREATE TRIGGER %I_ediciones AFTER UPDATE ON tt.%I FOR EACH ROW EXECUTE FUNCTION tt.anotar_ediciones()', t, t);
+  END LOOP;
+END $$;
+
+-- De los campos que llegan, los que ya tienen un cambio hecho después.
+CREATE FUNCTION tt.campos_superados(p_tabla text, p_fila uuid, p_datos jsonb, p_hecho timestamptz) RETURNS jsonb
+LANGUAGE sql STABLE AS $$
+  SELECT coalesce(jsonb_object_agg(x.key, x.value), '{}')
+  FROM jsonb_each(p_datos) x
+  JOIN tt.ediciones_campo e ON e.tabla = p_tabla AND e.fila_id = p_fila AND e.campo = x.key
+  WHERE e.hecho_en > p_hecho
+$$;
+
+-- v0.8: qué texto de la política aceptó cada usuario
+ALTER TABLE tt.usuarios ADD COLUMN politica_version text;
+
+-- v0.9: plan individual (una empresa de una sola persona, dueña de su camión)
+ALTER TABLE tt.empresas ADD COLUMN plan text NOT NULL DEFAULT 'empresa' CHECK (plan IN ('empresa', 'individual'));
+
+CREATE FUNCTION tt.es_individual() RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM tt.empresas WHERE id = tt.empresa_actual() AND plan = 'individual')
+$$;
+
+-- El dueño no tiene administrador: edita su propio catálogo.
+CREATE OR REPLACE FUNCTION tt.sync_regla(p_tabla text, p_operacion text, p_rol text) RETURNS text
+LANGUAGE sql STABLE AS $$
+  SELECT CASE
+    -- Operaciones que admite cada tabla
+    WHEN p_tabla IN ('intervenciones', 'lecturas_km') AND p_operacion NOT IN ('insert', 'anular') THEN
+      'RN-09: los hechos no se modifican, se anulan'
+    WHEN p_tabla IN ('instalaciones', 'acoples') AND p_operacion NOT IN ('insert', 'cerrar') THEN
+      'RN-09: solo se insertan o se cierran'
+    WHEN p_tabla = 'fotos' AND p_operacion <> 'insert'
+      OR p_tabla IN ('novedades', 'vehiculos', 'piezas', 'tareas_programadas', 'proveedores', 'tipos_pieza', 'plantillas_tarea')
+         AND p_operacion NOT IN ('insert', 'update') THEN
+      'operación no soportada para ' || p_tabla
+    -- Permisos por rol (matriz de requerimientos, "Roles y permisos")
+    WHEN p_tabla IN ('lecturas_km', 'fotos') THEN NULL
+    WHEN p_tabla = 'novedades' THEN
+      CASE WHEN p_operacion = 'update' AND p_rol NOT IN ('tecnico', 'jefe_taller') THEN 'solo técnico o jefe de taller'
+           WHEN p_rol IN ('conductor', 'tecnico', 'jefe_taller') THEN NULL ELSE 'tu rol no reporta novedades' END
+    WHEN p_tabla IN ('intervenciones', 'instalaciones') THEN
+      CASE WHEN p_rol IN ('tecnico', 'jefe_taller') THEN NULL ELSE 'solo técnico o jefe de taller' END
+    WHEN p_tabla = 'acoples' THEN
+      CASE WHEN p_rol IN ('tecnico', 'jefe_taller', 'administrador') THEN NULL ELSE 'tu rol no cambia acoples' END
+    WHEN p_tabla IN ('vehiculos', 'piezas', 'proveedores', 'tareas_programadas') THEN
+      CASE WHEN p_rol IN ('jefe_taller', 'administrador') THEN NULL ELSE 'solo jefe de taller o administrador' END
+    WHEN p_tabla IN ('tipos_pieza', 'plantillas_tarea') THEN
+      CASE WHEN p_rol = 'administrador' OR p_rol = 'jefe_taller' AND tt.es_individual() THEN NULL ELSE 'solo administrador' END
+    ELSE 'tabla no sincronizable: ' || coalesce(p_tabla, '(vacía)')
+  END
+$$;
+
+-- Un tractocamión activo por plan individual. Los remolques no cuentan.
+CREATE FUNCTION tt.limitar_plan() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  -- Bloquear la empresa evita que dos registros a la vez pasen el límite.
+  PERFORM 1 FROM tt.empresas WHERE id = NEW.empresa_id AND plan = 'individual' FOR UPDATE;
+  IF FOUND AND EXISTS (SELECT 1 FROM tt.vehiculos
+                       WHERE empresa_id = NEW.empresa_id AND tipo = 'tractocamion' AND activo AND id <> NEW.id) THEN
+    RAISE EXCEPTION 'el plan individual es para un solo tractocamión; dé de baja el otro o pase al plan de empresa'
+      USING ERRCODE = 'TT422';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER vehiculos_limitar_plan
+  BEFORE INSERT OR UPDATE OF activo, tipo ON tt.vehiculos
+  FOR EACH ROW WHEN (NEW.activo AND NEW.tipo = 'tractocamion') EXECUTE FUNCTION tt.limitar_plan();
+
+-- Catálogo con el que empieza una cuenta. Es un subconjunto de "planeacion/Tractotag - Catalogo, backlog y precios.xlsx".
+-- Pendiente: validar los intervalos con un taller real antes del piloto (compuerta del consejo).
+CREATE FUNCTION tt.catalogo_inicial(p_empresa uuid) RETURNS void
+LANGUAGE sql AS $$
+  INSERT INTO tt.tipos_pieza (empresa_id, codigo, nombre, sistema, tipo_posicion)
+  SELECT p_empresa, x.codigo, x.nombre, x.sistema, x.tipo_posicion
+  FROM (VALUES ('LLA', 'Llanta', 'ruedas', 'LLA'),
+             ('BAL', 'Ballesta (paquete de hojas)', 'suspension', 'BAL'),
+             ('GRA', 'Grapas en U (juego)', 'suspension', 'GRA'),
+             ('BUJ', 'Bujes de ballesta', 'suspension', 'BUJ'),
+             ('FIL-ACE', 'Filtro de aceite', 'motor', 'MOT'),
+             ('FIL-COM', 'Filtro de combustible', 'motor', 'MOT'),
+             ('FIL-AIR', 'Filtro de aire', 'motor', 'MOT'),
+             ('PLU', 'Plumilla', 'cabina', 'PLU')) AS x(codigo, nombre, sistema, tipo_posicion)
+  ON CONFLICT (empresa_id, codigo) DO NOTHING;
+
+  INSERT INTO tt.plantillas_tarea (empresa_id, codigo, nombre, sistema, tipo_posicion, intervalo_km, intervalo_dias,
+                                   disparador, km_tras_disparo, aviso_pct, datos_requeridos)
+  SELECT p_empresa, x.codigo, x.nombre, x.sistema, x.tipo_posicion, x.km, x.dias, x.disparador, x.tras, x.aviso, x.datos::jsonb
+  FROM (VALUES
+       ('T-ACE-MOT', 'Cambio de aceite de motor y filtro', 'motor', 'MOT', 25000, 180, NULL, NULL, 10,
+        '[{"clave":"litros","tipo":"numero","min":1},{"clave":"referencia_aceite","tipo":"texto"}]'),
+       ('T-REQ-TUE', 'Requinteo de tuercas de rueda', 'ruedas', 'LLA', NULL, NULL, 'cambio:LLA', 100, 20,
+        '[{"clave":"torque_nm","tipo":"numero","min":400}]'),
+       ('T-REQ-GRA', 'Requinteo de grapas en U', 'suspension', 'GRA', NULL, NULL, 'cambio:BAL', 800, 20,
+        '[{"clave":"torque_nm","tipo":"numero","min":300}]'),
+       ('T-INS-BAL', 'Inspección de ballestas (hojas rotas, flecha)', 'suspension', 'BAL', 10000, 30, NULL, NULL, 10,
+        '[{"clave":"flecha_mm","tipo":"numero"}]'),
+       ('T-PRE-LLA', 'Revisión de presión de llantas', 'ruedas', 'LLA', NULL, 7, NULL, NULL, 0,
+        '[{"clave":"presion_psi","tipo":"numero","min":0}]')
+     ) AS x(codigo, nombre, sistema, tipo_posicion, km, dias, disparador, tras, aviso, datos)
+  ON CONFLICT (empresa_id, codigo) DO NOTHING;
+$$;
+
+COMMIT;

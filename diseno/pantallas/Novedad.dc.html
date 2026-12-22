@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Reportar novedad</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{opacity:.92}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F5F2; font-family: Inter, system-ui, sans-serif; color: #1B1F1D; display: flex; flex-direction: column; overflow: hidden">
+  <header style="padding: 16px 20px 8px; display: flex; flex-direction: column; gap: 6px">
+    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 6px; font-size: 14px; color: #56605B; min-height: 48px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Cancelar</a>
+    <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700">Reportar una novedad</h1>
+    <span style="font-size: 13px; color: #56605B">TTA 001 · conductor: [Nombre]</span>
+  </header>
+
+  <form style="flex: 1; padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 16px">
+    <button type="button" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 168px; border: 1.5px dashed #7A837D; border-radius: 16px; background: #FFFFFF; font: inherit; color: #1B1F1D">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <span style="font-size: 16px; font-weight: 600">Tomar foto</span>
+      <span style="font-size: 12px; color: #56605B">De la pieza o la zona con el problema</span>
+    </button>
+
+    <fieldset style="border: 0; margin: 0; padding: 0">
+      <legend style="font-size: 13px; font-weight: 600; margin-bottom: 8px">¿Dónde es?</legend>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <button type="button" aria-pressed="false" style="height: 48px; border: 1px solid #7A837D; border-radius: 12px; background: #FFFFFF; font: inherit; font-size: 14px">Llantas</button>
+        <button type="button" aria-pressed="true" style="height: 48px; border: 2px solid #1B1F1D; border-radius: 12px; background: #E3E6E3; font: inherit; font-size: 14px; font-weight: 600">Suspensión</button>
+        <button type="button" aria-pressed="false" style="height: 48px; border: 1px solid #7A837D; border-radius: 12px; background: #FFFFFF; font: inherit; font-size: 14px">Frenos</button>
+        <button type="button" aria-pressed="false" style="height: 48px; border: 1px solid #7A837D; border-radius: 12px; background: #FFFFFF; font: inherit; font-size: 14px">Motor</button>
+        <button type="button" aria-pressed="false" style="height: 48px; border: 1px solid #7A837D; border-radius: 12px; background: #FFFFFF; font: inherit; font-size: 14px">Luces</button>
+        <button type="button" aria-pressed="false" style="height: 48px; border: 1px solid #7A837D; border-radius: 12px; background: #FFFFFF; font: inherit; font-size: 14px">Otro</button>
+      </div>
+    </fieldset>
+
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">¿Qué pasa?
+      <textarea rows="3" style="border: 1px solid #7A837D; border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 15px; background: #FFFFFF; resize: none">Grapa floja en la ballesta trasera derecha del remolque</textarea>
+    </label>
+
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Kilometraje actual
+      <input type="number" inputmode="numeric" value="152140" style="height: 52px; border: 1px solid #7A837D; border-radius: 12px; padding: 0 14px; font: inherit; font-size: 20px; font-weight: 600; background: #FFFFFF">
+    </label>
+
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+      <a href="Main.dc.html" style="display: flex; justify-content: center; align-items: center; height: 56px; border-radius: 14px; background: #1B1F1D; color: #FFFFFF; font-size: 16px; font-weight: 600">Guardar novedad</a>
+      <span style="font-size: 12px; color: #56605B; text-align: center">El reporte queda con su nombre, fecha y hora, y no se puede borrar.</span>
+    </div>
+  </form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

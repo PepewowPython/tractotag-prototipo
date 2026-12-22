@@ -1,0 +1,74 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart' as sql;
+import 'package:tractotag/core/db/base_local.dart';
+
+void main() {
+  test('la base queda cifrada y solo abre con su llave', () async {
+    final dir = Directory.systemTemp.createTempSync('tractotag');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final archivo = File('${dir.path}/a.db');
+    final llave = 'ab' * 32;
+    var base = BaseLocal.cifrada(archivo, llave);
+    await base.aplicarPagina(
+      {
+        'empresas': [
+          {'id': 'e1', 'nombre': 'Secretos del Norte', 'seq': 1},
+        ],
+      },
+      1,
+      ultima: true,
+      dispositivoId: 'd',
+    );
+    await base.close();
+
+    expect(String.fromCharCodes(archivo.readAsBytesSync()), isNot(contains('Secretos')));
+    final sinLlave = sql.sqlite3.open(archivo.path);
+    expect(() => sinLlave.select('SELECT * FROM sqlite_master'), throwsA(isA<sql.SqliteException>()));
+    sinLlave.close();
+    final otra = BaseLocal.cifrada(archivo, 'cd' * 32);
+    await expectLater(otra.select(otra.empresas).get(), throwsA(anything));
+    await otra.close();
+
+    base = BaseLocal.cifrada(archivo, llave);
+    expect((await base.select(base.empresas).getSingle()).nombre, 'Secretos del Norte');
+    await base.close();
+  });
+
+  test('un celular con la primera versión de la base pasa a la actual sin perder la cola', () async {
+    final dir = Directory.systemTemp.createTempSync('tractotag');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final archivo = File('${dir.path}/a.db');
+    final llave = 'ab' * 32;
+    var base = BaseLocal.cifrada(archivo, llave);
+    await base.guardar(
+      [
+        const CambioLocal('lecturas_km', 'insert', 'k1', {'vehiculo_id': 'v1', 'km': 10, 'leido_en': '2026-12-20T10:00:00Z'}),
+      ],
+      titulo: 't',
+      detalle: 'd',
+    );
+    for (final sql in [
+      'DROP TABLE avisados',
+      'ALTER TABLE vehiculos DROP COLUMN horas_actual',
+      'ALTER TABLE lecturas_km DROP COLUMN horas',
+      'ALTER TABLE tareas_programadas DROP COLUMN vence_horas',
+      'PRAGMA user_version = 1',
+    ]) {
+      await base.customStatement(sql);
+    }
+    await base.close();
+
+    base = BaseLocal.cifrada(archivo, llave);
+    expect(await base.porEnviar().get(), hasLength(1));
+    expect((await base.select(base.lecturasKm).getSingle()).horas, isNull);
+    expect(await base.select(base.avisados).get(), isEmpty);
+    expect(await base.flota().get(), isEmpty);
+    await base.close();
+  });
+
+  test('una llave con otro formato no llega al SQL', () {
+    expect(() => BaseLocal.cifrada(File('x'), "'; DROP"), throwsArgumentError);
+  });
+}

@@ -1,0 +1,78 @@
+# Tractotag — Modelo de datos
+
+Guía corta del esquema `tt` en PostgreSQL 16. La fuente son las migraciones de `db/migrations/`; `db/schema.sql` es la copia de referencia que CI compara.
+
+## Relaciones principales
+
+```mermaid
+erDiagram
+  empresas ||--o{ usuarios : tiene
+  empresas ||--o{ vehiculos : tiene
+  usuarios |o--o{ vehiculos : conduce
+  usuarios ||--o{ refresh_tokens : "inicia sesión"
+  vehiculos ||--o{ reportes : resume
+  usuarios ||--o{ dispositivos : usa
+  configuraciones ||--o{ vehiculos : define
+  vehiculos ||--o{ posiciones : tiene
+  posiciones ||--o{ posiciones : contiene
+  vehiculos ||--o{ acoples : engancha
+  vehiculos ||--o{ lecturas_km : registra
+  tipos_pieza ||--o{ piezas : clasifica
+  proveedores ||--o{ piezas : vende
+  piezas ||--o{ instalaciones : "se monta en"
+  posiciones ||--o{ instalaciones : recibe
+  plantillas_tarea ||--o{ tareas_programadas : genera
+  vehiculos ||--o{ tareas_programadas : tiene
+  tareas_programadas |o--o{ intervenciones : "se cumple con"
+  vehiculos ||--o{ intervenciones : recibe
+  vehiculos ||--o{ novedades : reporta
+  intervenciones |o--o{ fotos : adjunta
+  novedades |o--o{ fotos : adjunta
+```
+
+## Tablas
+
+| Grupo | Tabla | Qué guarda |
+| --- | --- | --- |
+| Organización | `empresas`, `usuarios`, `dispositivos` | Cada empresa, su gente con rol y sus celulares |
+| Flota | `configuraciones` | Plantillas de ejes (3S2). Global, sin empresa |
+| | `vehiculos`, `posiciones` | Tractos y remolques con su conductor, y cada lugar donde va una pieza |
+| | `acoples` | Qué remolque lleva cada tracto y desde cuándo |
+| | `lecturas_km` | Kilometrajes y, si el tablero las muestra, horas de motor; lo vigente queda en `vehiculos.km_actual` y `horas_actual` |
+| Catálogo | `tipos_pieza`, `plantillas_tarea`, `proveedores` | Qué se instala, cada cuánto se revisa y quién lo vende |
+| Piezas | `piezas`, `instalaciones` | Cada pieza física y dónde ha estado |
+| Mantenimiento | `tareas_programadas` | Lo que hay que hacer, con vencimiento por km o fecha |
+| | `intervenciones` | Lo que se hizo. Es un hecho: no se edita, se anula |
+| | `novedades`, `fotos` | Reportes y evidencias (la foto guarda solo la ruta) |
+| Control | `bitacora` | Valor anterior y nuevo de cada cambio, y quién lo hizo |
+| | `lotes_sync` | Lotes ya recibidos, para no aplicarlos dos veces |
+| | `ediciones_campo` | Cuándo se hizo el último cambio de cada campo editable, para resolver conflictos (RNF-02) |
+| | `refresh_tokens` | Sesiones abiertas, para poder cerrarlas |
+| | `reportes` | Reportes pedidos y su estado |
+
+La vista `estado_posiciones` calcula el color de cada posición (RN-06).
+
+## Lo que hace la base sola
+
+| Función | Cuándo corre | Efecto |
+| --- | --- | --- |
+| `aplicar_lectura_km` | Nueva lectura | Sube el kilometraje vigente; si es menor, la deja `por_revisar` (RN-03) |
+| `crear_tareas_derivadas` | Cambio de pieza | Programa el requinteo (RN-07) |
+| `cerrar_tarea` | Intervención con `tarea_id` | Cierra la tarea y programa la siguiente (RN-05) |
+| `revertir_tareas` | Se anula una intervención | Reabre la tarea y cancela lo que generó |
+| `actualizar_estado_pieza` | Se abre o cierra una instalación | Pieza `instalada` o `retirada` (RN-02) |
+| `programar_iniciales` | La API registra un vehículo | Programa sus tareas recurrentes (RF-13) |
+| `cambio_conductor`, `cambio_acople`, `cambio_rol` | Cambia lo que alguien puede ver | Su siguiente pull responde 410 |
+| `limitar_plan` | Activar un tractocamión | En el plan individual solo permite uno |
+| `anotar_ediciones` | Editar datos maestros y tareas | Anota la hora en que se cambió cada campo (RNF-02) |
+| `registrar_bitacora` | Todo cambio | Guarda el antes y el después, sin claves (RNF-09) |
+| `prohibir_borrado` | Intento de borrar un hecho | Lo impide (RN-09) |
+| `ordenar_sync` | Toda escritura | Asigna `seq`, el cursor de la sincronización |
+
+## Reglas para quien escriba código
+
+1. **La empresa la pone la sesión.** Row Level Security filtra por `app.empresa_id`, que sale del token. Sin empresa fijada no se ve nada.
+2. **Las llaves foráneas no pasan por RLS.** Si se recibe un id del cliente, hay que comprobar que sea visible, como hace `sync_validar_referencias`.
+3. **Antes de escribir, el candado.** En la API se usa `DbService.escribir`, que llama a `tt.bloquear_escritura()`. Sin él puede haber un bloqueo mutuo con `/sync/pull`.
+4. **Un cambio de esquema son dos archivos:** una migración nueva con su `migrate:down` y el mismo cambio en `db/schema.sql`. Una migración ya fusionada no se edita.
+5. **Los id son UUIDv7** y los puede generar el celular.

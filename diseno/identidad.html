@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tractotag: identidad visual</title>
+<link rel="icon" href="logo/simbolo.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#F4F5F2;color:#1B1F1D;font:16px/1.5 Inter,system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:32px 20px 48px}h1,h2,h3{font-family:'Space Grotesk',system-ui,sans-serif;font-weight:700;line-height:1.2;margin:0}
+h1{font-size:48px}h2{font-size:24px;margin:40px 0 12px}p{margin:8px 0;max-width:65ch}ul{list-style:none;margin:0;padding:0}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.sw li{display:grid;grid-template-columns:48px 1fr;column-gap:12px;align-items:center}
+.m{grid-row:span 2;width:48px;height:48px;border-radius:12px;border:1px solid #7A837D}code{font-size:14px;color:#56605B}
+.estados{display:grid;gap:8px}.estados li{display:flex;gap:12px;align-items:center;border:1px solid;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.4}
+svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tipo{display:grid;gap:12px}.pal{display:flex;flex-wrap:wrap;gap:24px}figure{margin:0;width:min(340px,100%)}figcaption{font-size:14px;margin-top:12px;color:#3A423E}
+.tel{border-radius:16px;padding:20px;border:1px solid #D7DBD8}.tel h3{font-size:24px}.tel .sub{margin:0;font-size:14px}.tel .estados{margin:16px 0 4px}
+.lk{font-weight:600;font-size:14px;min-height:48px;display:flex;align-items:center;margin:0}.btn{display:flex;height:56px;border-radius:14px;align-items:center;justify-content:center;font-weight:600}
+.a{background:#FFF}.a .sub{color:#56605B}.a .lk{color:#1F4FD1}.a .btn{background:#1B1F1D;color:#FFF}
+.logos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:24px 0}.logos div{background:#FFF;min-height:160px;display:flex;gap:20px;align-items:center;justify-content:center;border-radius:16px}.logos .osc{background:#1B1F1D}.ico{border-radius:24px}a{color:#1F4FD1}
+</style></head><body><main>
+<h1><img src="logo/logo.svg" alt="Tractotag" width="420" style="max-width:100%"></h1>
+<p>Un eje visto desde arriba, como en el diagrama de la app. Las llantas y el chasis forman la T; la llanta con ojal es la pieza marcada.</p>
+<div class="logos"><div><img src="logo/simbolo.svg" alt="Símbolo" width="120"></div><div><img src="logo/logo-una-tinta.svg" alt="Logo a una tinta" width="220"></div>
+<div class="osc"><img src="logo/logo-negativo.svg" alt="Logo en negativo" width="220"></div><div><img class="ico" src="logo/icono-app.svg" alt="Ícono de la app" width="96"><img src="logo/simbolo.svg" alt="" width="32"><img src="logo/simbolo.svg" alt="" width="20"></div></div>
+<p>Las reglas completas están en docs/identidad-visual.md. <a href="index.html">Ver las 14 pantallas</a></p>
+<h2>Neutros y marca</h2><ul class="sw"><li><span class="m" style="background:#1B1F1D"></span><b>tinta</b><code>#1B1F1D</code></li><li><span class="m" style="background:#3A423E"></span><b>tintaSuave</b><code>#3A423E</code></li><li><span class="m" style="background:#56605B"></span><b>textoSecundario</b><code>#56605B</code></li><li><span class="m" style="background:#7A837D"></span><b>bordeCampo</b><code>#7A837D</code></li><li><span class="m" style="background:#D7DBD8"></span><b>borde</b><code>#D7DBD8</code></li><li><span class="m" style="background:#F4F5F2"></span><b>fondo</b><code>#F4F5F2</code></li><li><span class="m" style="background:#FFFFFF"></span><b>superficie</b><code>#FFFFFF</code></li><li><span class="m" style="background:#1F4FD1"></span><b>marca</b><code>#1F4FD1</code></li><li><span class="m" style="background:#E3E6E3"></span><b>seleccion</b><code>#E3E6E3</code></li><li><span class="m" style="background:#8FB0FF"></span><b>marcaClara</b><code>#8FB0FF</code></li></ul>
+<h2>Tipografía</h2><div class="tipo"><h3 style="font-size:28px">Space Grotesk 700: títulos, placas y cifras</h3><p style="margin:0">Inter 400: texto, campos y datos. <b>Inter 600: botones y estados.</b></p><code>T2-I-LLA-EXT: códigos de posición</code></div>
+<h2>Estados y componentes</h2><p>Verde, amarillo y rojo solo dicen cómo está una pieza, siempre con ícono y texto.</p><div class="pal"><figure><div class="tel a"><p class="sub">Flota</p><h3>TTA 001</h3><p class="sub">3S2 · 152.140 km</p>
+<ul class="estados"><li style="background:#E6F4EA;color:#1F5C30;border-color:#2F7D43"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span><b>Al día</b><br>Sin tareas pendientes</span></li><li style="background:#FFF4CC;color:#7A4F0A;border-color:#B7791F"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 3M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"/></svg><span><b>Próxima</b><br>Inspección en 800 km</span></li><li style="background:#FDE2DD;color:#9A3412;border-color:#C2410C"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.5"/></svg><span><b>Vencida</b><br>Requinteo vencido hace 40 km</span></li></ul><p class="lk">Actualizar km</p><span class="btn">Registrar requinteo</span></div></figure></div>
+</main></body></html>
