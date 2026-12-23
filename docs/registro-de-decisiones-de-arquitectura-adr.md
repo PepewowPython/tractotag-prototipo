@@ -250,3 +250,21 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 **Alternativas descartadas.** Un rol nuevo `propietario`: obliga a revisar cada permiso de la base, la API y la app para terminar con casi los mismos del jefe. Registro con teléfono y contraseña: sin administrador ni SMS pagados, quien olvide la clave pierde el acceso, y cualquiera podría registrar un número ajeno.
 
 **Consecuencias.** Hereda el aislamiento entre empresas ya probado. Pasar a plan de empresa es cambiar `plan` y nombrar un administrador; hoy se hace a mano en la base. No hay cobro: el precio y el período de prueba están por decidir. Solo existe el diagrama 3S2, así que otros camiones todavía no caben. En este plan Tractotag trata directamente los datos de la persona, sin una empresa cliente en medio: el abogado debe revisarlo. Borrar la cuenta desde la app pasa a ser obligatorio en Google Play y todavía falta.
+
+## ADR 018 — La demo es otra versión de la misma app, no un plan
+
+**Estado.** Decidida por el dueño del proyecto el 23 de diciembre de 2026.
+
+**Contexto.** Hay que mostrarle la app a clientes sin tener un servidor publicado (ADR 011). La app completa no pasa del ingreso sin él.
+
+**Decisión.**
+
+- `--dart-define=DEMO=true` arma una versión sin servidor: se elige un papel, trae una flota ficticia y guarda todo cifrado en el celular.
+- `lib/demo/demo.dart` imita lo que hace la base: cerrar una tarea y programar la siguiente, crear el requinteo y mover el estado de las piezas.
+- Se instala con otro nombre e identificador, al lado de la app completa, y dice en pantalla que los datos son ficticios.
+- El código está en los dos repositorios. El APK y la página de descarga se publican solo desde el público.
+- No es un plan de suscripción. Los planes son `empresas.plan`, dentro de la app completa (ADR 017).
+
+**Alternativas descartadas.** Publicar el servidor para mostrarla: tiene costo y no hay carta de intención. Mantener la demo como una app aparte: cada cambio se haría dos veces.
+
+**Consecuencias.** Si cambia una de las reglas que imita, hay que cambiarla también ahí; `test/demo_test.dart` comprueba las principales. No hay forma de pasar los datos de una demo a una cuenta real.

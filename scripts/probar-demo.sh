@@ -8,7 +8,7 @@ ADB=(adb -e)
 SALIDA=emulador
 mkdir -p "$SALIDA"
 
-pantalla() { "${ADB[@]}" shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 && "${ADB[@]}" shell cat /sdcard/u.xml | tr '>' '>\n' > "$SALIDA/pantalla.xml"; }
+pantalla() { "${ADB[@]}" shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 && "${ADB[@]}" shell cat /sdcard/u.xml | sed 's:>:>\n:g' > "$SALIDA/pantalla.xml"; }
 foto() { "${ADB[@]}" exec-out screencap -p > "$SALIDA/$1.png"; }
 fallar() { echo "FALLA: $1"; foto falla || true; grep -o 'content-desc="[^"]\+"\|text="[^"]\+"' "$SALIDA/pantalla.xml" | head -40; "${ADB[@]}" logcat -d | grep -a 'FATAL\|AndroidRuntime\|flutter ' | tail -40; exit 1; }
 ver() { # texto
