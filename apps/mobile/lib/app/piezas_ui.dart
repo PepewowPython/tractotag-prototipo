@@ -195,6 +195,7 @@ class BotonSync extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(demoProvider)) return Text('Demostración, datos ficticios', style: Theme.of(context).textTheme.bodySmall);
     final motor = ref.watch(espacioProvider).value?.motor;
     if (motor == null) return const SizedBox.shrink();
     final (:porEnviar, :porCorregir, :fotos) = ref.watch(pendienteDeEnvioProvider);

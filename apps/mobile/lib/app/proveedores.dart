@@ -17,10 +17,14 @@ import '../core/platform/camara.dart';
 import '../core/platform/cuenta_google.dart';
 import '../core/sync/espacio.dart';
 import '../core/sync/motor_sync.dart';
+import '../demo/demo.dart';
 import '../features/auth/sesion.dart';
 import '../features/flota/resumen.dart';
 
 export '../core/sync/espacio.dart';
+
+/// Si la app corre como demostración, sin servidor. Es fijo en cada versión; las pruebas lo cambian.
+final demoProvider = Provider<bool>((ref) => modoDemo);
 
 final bovedaProvider = Provider<Boveda>((ref) => BovedaSegura());
 
@@ -44,8 +48,16 @@ final espacioProvider = FutureProvider<Espacio>((ref) async {
   ref.onDispose(() => descartado = true);
 
   final boveda = ref.watch(bovedaProvider);
-  final base = BaseLocal.cifrada(await archivoDeBase(usuarioId), await boveda.llaveDeBase(usuarioId));
-  final espacio = Espacio(base, MotorSync(base, ref.read(apiProvider), dispositivoId: dispositivoId));
+  final demo = ref.watch(demoProvider);
+  // En la demostración todos comparten una base: lo que hace uno lo ve el siguiente.
+  final dueno = demo ? 'demo' : usuarioId;
+  final base = BaseLocal.cifrada(await archivoDeBase(dueno), await boveda.llaveDeBase(dueno));
+  final espacio = Espacio(
+    base,
+    demo
+        ? MotorSync(base, ApiDemo(base, _datosDemo), dispositivoId: dispositivoId, subeFotos: false)
+        : MotorSync(base, ref.read(apiProvider), dispositivoId: dispositivoId),
+  );
   if (descartado) {
     await espacio.cerrar();
     throw StateError('la sesión cambió');
@@ -53,6 +65,10 @@ final espacioProvider = FutureProvider<Espacio>((ref) async {
   ref.onDispose(espacio.cerrar);
 
   final motor = espacio.motor;
+  if (demo) {
+    await motor.sincronizar(); // la primera vez carga la flota
+    return espacio;
+  }
   final red = Connectivity().onConnectivityChanged.listen((r) {
     if (!r.contains(ConnectivityResult.none)) unawaited(motor.sincronizar());
   });
@@ -75,6 +91,11 @@ final espacioProvider = FutureProvider<Espacio>((ref) async {
   unawaited(motor.sincronizar());
   return espacio;
 }, retry: (_, _) => null);
+
+Future<Map<String, Object?>> _datosDemo() async {
+  final b = await rootBundle.load('assets/demo/datos.json.gz');
+  return datosDemo(b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes), DateTime.now());
+}
 
 StreamProvider<T> _consulta<T>(Stream<T> Function(BaseLocal) f) => StreamProvider<T>((ref) async* {
   yield* f((await ref.watch(espacioProvider.future)).base);
@@ -105,7 +126,7 @@ final pendienteDeEnvioProvider = Provider<({int porEnviar, int porCorregir, int 
   return (
     porEnviar: porEnviar,
     porCorregir: cola.length - porEnviar + fotos.where((f) => f.error != null).length,
-    fotos: fotos.where((f) => f.error == null && !enCola.contains(f.id)).length,
+    fotos: ref.watch(demoProvider) ? 0 : fotos.where((f) => f.error == null && !enCola.contains(f.id)).length,
   );
 });
 
@@ -129,7 +150,9 @@ class EnLinea {
   Future<bool> abrir(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 }
 
-final enLineaProvider = Provider<EnLinea>((ref) => EnLinea(ref.watch(apiProvider)));
+final enLineaProvider = Provider<EnLinea>(
+  (ref) => ref.watch(demoProvider) ? EnLineaDemo(() => ref.read(espacioProvider.future)) : EnLinea(ref.watch(apiProvider)),
+);
 
 /// Qué decirle a la persona cuando algo en línea falla. null si no falló.
 Future<String?> intentar(Future<void> Function() accion) async {
@@ -212,8 +235,38 @@ final flotaProvider = Provider<AsyncValue<List<VehiculoConEstado>>>((ref) {
     if (x.hasError) return AsyncError(x.error!, x.stackTrace!);
   }
   if (!v.hasValue || !t.hasValue || !i.hasValue) return const AsyncLoading();
-  return AsyncData(resumirFlota(v.requireValue, t.requireValue, i.requireValue, DateTime.now()));
+  var vehiculos = v.requireValue;
+  // El servidor le manda al conductor solo lo suyo. En la demostración la base es de todos y se separa aquí.
+  if (ref.watch(demoProvider) && (ref.watch(sesionProvider)?.esConductor ?? false)) {
+    final yo = ref.watch(sesionProvider)!.usuarioId;
+    final mios = {
+      for (final x in vehiculos)
+        if (x.conductorId == yo) ...[x.placa, ?x.remolque],
+    };
+    vehiculos = [
+      for (final x in vehiculos)
+        if (mios.contains(x.placa)) x,
+    ];
+  }
+  return AsyncData(resumirFlota(vehiculos, t.requireValue, i.requireValue, DateTime.now()));
 });
+
+/// Vuelve a la pantalla de elegir persona. Con [reiniciar], además borra lo registrado y la flota empieza de nuevo.
+Future<void> salirDeDemo(WidgetRef ref, {bool reiniciar = false}) async {
+  final almacen = ref.read(almacenSesionProvider);
+  final espacio = await ref.read(espacioProvider.future);
+  await almacen.borrar();
+  await espacio.cerrar();
+  if (reiniciar) await _borrarBase('demo');
+}
+
+Future<void> _borrarBase(String dueno) async {
+  final archivo = await archivoDeBase(dueno);
+  for (final sufijo in ['', '-wal', '-shm']) {
+    final f = File('${archivo.path}$sufijo');
+    if (f.existsSync()) await f.delete();
+  }
+}
 
 /// Cierra la sesión y borra de este celular la base del usuario y su llave.
 Future<void> cerrarSesion(WidgetRef ref) async {
@@ -228,10 +281,6 @@ Future<void> cerrarSesion(WidgetRef ref) async {
   }
   await almacen.borrar();
   await espacio.cerrar();
-  final archivo = await archivoDeBase(usuarioId);
-  for (final sufijo in ['', '-wal', '-shm']) {
-    final f = File('${archivo.path}$sufijo');
-    if (f.existsSync()) await f.delete();
-  }
+  await _borrarBase(usuarioId);
   await boveda.borrar('llave_$usuarioId');
 }

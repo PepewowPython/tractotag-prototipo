@@ -95,7 +95,7 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              const _Portada(),
+              const Portada(),
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 440),
@@ -190,8 +190,8 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
 }
 
 /// El símbolo ampliado y recortado: un eje con su pieza marcada.
-class _Portada extends StatelessWidget {
-  const _Portada();
+class Portada extends StatelessWidget {
+  const Portada({super.key});
 
   @override
   Widget build(BuildContext context) => Container(

@@ -18,7 +18,7 @@ class AvanceSync {
 
 /// Envía la cola, trae los cambios y sube las fotos, en ese orden y nunca dos veces a la vez. Ver docs/sincronizacion.md.
 class MotorSync {
-  MotorSync(this._base, this._api, {required this.dispositivoId, this.primeraEspera = const Duration(seconds: 30)});
+  MotorSync(this._base, this._api, {required this.dispositivoId, this.primeraEspera = const Duration(seconds: 30), this.subeFotos = true});
 
   static const _maxPorLote = 500;
   static const _maxEspera = Duration(minutes: 30);
@@ -27,6 +27,9 @@ class MotorSync {
   final ApiSync _api;
   final String dispositivoId;
   final Duration primeraEspera;
+
+  /// false en la demostración: sin servidor, las fotos se quedan en el celular.
+  final bool subeFotos;
 
   final ValueNotifier<AvanceSync> avance = ValueNotifier(const AvanceSync());
   Future<void>? _ciclo;
@@ -61,7 +64,7 @@ class MotorSync {
       try {
         await _enviar();
         await _traer();
-        await _subirFotos();
+        if (subeFotos) await _subirFotos();
       } on SinConexion {
         problema = Problema.sinConexion;
       } on SesionVencida {

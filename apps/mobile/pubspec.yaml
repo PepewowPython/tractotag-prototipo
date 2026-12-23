@@ -41,6 +41,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/demo/datos.json.gz
     - assets/plantillas/3s2.json
     - assets/politica.txt
     - assets/SQLCipher-LICENSE.txt

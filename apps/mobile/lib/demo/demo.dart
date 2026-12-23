@@ -1,0 +1,303 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show BooleanExpressionOperators;
+import 'package:flutter/services.dart';
+import 'package:uuid/uuid.dart';
+
+import '../app/proveedores.dart';
+import '../core/db/base_local.dart';
+import '../core/network/cliente_api.dart';
+import '../features/auth/sesion.dart';
+
+/// La versión para mostrar la app sin servidor: `--dart-define=DEMO=true`. Trae una flota ficticia y todo queda en el celular.
+/// Lo que normalmente hace la base del servidor (cerrar una tarea, programar la siguiente) lo imita [ApiDemo].
+const modoDemo = bool.fromEnvironment('DEMO');
+
+/// Con quién se puede entrar. Todos ven la misma base: lo que asigna la jefa le aparece al técnico.
+const personasDemo = [
+  (
+    Sesion(
+      usuarioId: '00000000-0000-7000-8000-000000000101',
+      nombre: 'Patricia Vega',
+      rol: 'jefe_taller',
+      dispositivoId: 'demo',
+      tokenAcceso: '',
+      refreshToken: '',
+    ),
+    'Jefa de taller',
+    'Ve toda la flota, asigna tareas y registra vehículos',
+  ),
+  (
+    Sesion(
+      usuarioId: '00000000-0000-7000-8001-000000000101',
+      nombre: 'Camila Rojas',
+      rol: 'tecnico',
+      dispositivoId: 'demo',
+      tokenAcceso: '',
+      refreshToken: '',
+    ),
+    'Técnica',
+    'Tiene tareas asignadas, cambia piezas e inspecciona',
+  ),
+  (
+    Sesion(
+      usuarioId: '00000000-0000-7000-8001-000000000103',
+      nombre: 'Hernán Díaz',
+      rol: 'conductor',
+      dispositivoId: 'demo',
+      tokenAcceso: '',
+      refreshToken: '',
+    ),
+    'Conductor',
+    'Ve solo su camión, anota el kilometraje y reporta novedades',
+  ),
+  (
+    Sesion(
+      usuarioId: '00000000-0000-7000-8000-000000000104',
+      nombre: 'Laura Gil',
+      rol: 'administrador',
+      dispositivoId: 'demo',
+      tokenAcceso: '',
+      refreshToken: '',
+    ),
+    'Administradora',
+    'Maneja los usuarios y el catálogo',
+  ),
+];
+
+typedef Registro = Map<String, Object?>;
+
+/// Un id que siempre sale igual para lo mismo: si algo se procesa dos veces, no se duplica.
+String _id(String de) => const Uuid().v5(Namespace.url.value, 'tractotag-demo/$de');
+
+String _dia(DateTime d) => d.toIso8601String().substring(0, 10);
+
+/// La flota del paquete, con las fechas corridas para que hoy sea el día en que se sacó.
+Map<String, Object?> datosDemo(Uint8List comprimido, DateTime hoy) {
+  final j = jsonDecode(utf8.decode(gzip.decode(comprimido))) as Map<String, dynamic>;
+  DateTime dia(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+  final corrimiento = dia(hoy).difference(dia(DateTime.parse(j['capturado'] as String).toLocal()));
+  final fecha = RegExp(r'^\d{4}-\d\d-\d\d(T.*)?$');
+  Object? correr(Object? v) => switch (v) {
+    final String s when fecha.hasMatch(s) =>
+      s.length == 10
+          ? _dia(DateTime.parse('${s}T12:00:00Z').add(corrimiento))
+          : DateTime.parse(s).toUtc().add(corrimiento).toIso8601String(),
+    _ => v,
+  };
+  return {
+    for (final MapEntry(key: tabla, value: filas) in (j['datos'] as Map<String, dynamic>).entries)
+      tabla: [
+        for (final f in filas as List) {for (final MapEntry(:key, :value) in (f as Map<String, dynamic>).entries) key: correr(value)},
+      ],
+  };
+}
+
+/// Hace de servidor dentro del celular.
+class ApiDemo implements ApiSync {
+  ApiDemo(this._base, this._datos);
+  final BaseLocal _base;
+  final Future<Map<String, Object?>> Function() _datos;
+
+  @override
+  Future<Map<String, dynamic>> pull(int cursor) async => {
+    'cambios': cursor == 0 ? await _datos() : <String, Object?>{},
+    'siguiente_cursor': cursor == 0 ? 1 : cursor,
+    'hay_mas': false,
+  };
+
+  @override
+  Future<Map<String, dynamic>> push(Map<String, Object?> lote) async {
+    final efectos = <String, List<Registro>>{};
+    for (final c in (lote['cambios']! as List).cast<Map<String, Object?>>()) {
+      final id = c['id']! as String;
+      final d = (c['datos']! as Map).cast<String, Object?>();
+      switch ((c['tabla'], c['operacion'])) {
+        case ('intervenciones', 'insert'):
+          (efectos['tareas_programadas'] ??= []).addAll([...await _alCerrar(id, d), ...await _alCambiarPieza(id, d)]);
+        case ('instalaciones', _):
+          (efectos['piezas'] ??= []).add(await _estadoDePieza(id));
+        case ('plantillas_tarea', 'insert'):
+          (efectos['tareas_programadas'] ??= []).addAll(await _enLaFlota(id));
+      }
+    }
+    if (efectos.values.any((f) => f.isNotEmpty)) await escribir(efectos);
+    return {'rechazados': <Object>[], 'conflictos': <Object>[]};
+  }
+
+  Future<void> escribir(Map<String, List<Registro>> filas) => _base.aplicarPagina(filas, 1, ultima: true, dispositivoId: 'demo');
+
+  // En la demostración la foto se queda en el celular (ver MotorSync.subeFotos).
+  @override
+  Future<void> subirFoto(String id, Uint8List jpeg) async {}
+
+  Registro _tarea(String origen, PlantillasTareaData p, String vehiculo, String? posicion, {int? km, int? horas, DateTime? fecha}) => {
+    'id': _id('$origen/${p.id}/${posicion ?? ''}'),
+    'vehiculo_id': vehiculo,
+    'posicion_id': posicion,
+    'plantilla_id': p.id,
+    'vence_km': km,
+    'vence_fecha': fecha == null ? null : _dia(fecha),
+    'vence_horas': horas,
+    'estado': 'pendiente',
+    'origen_id': origen,
+  };
+
+  /// Como tt.cerrar_tarea: cierra la tarea y programa la siguiente desde lo que se registró.
+  Future<List<Registro>> _alCerrar(String id, Registro d) async {
+    if (d['tarea_id'] == null || d['resultado'] == 'rechazado') return const [];
+    final t = await (_base.select(_base.tareasProgramadas)..where((x) => x.id.equals(d['tarea_id']! as String))).getSingleOrNull();
+    if (t == null || t.estado == 'cerrada') return const [];
+    final p = await (_base.select(_base.plantillasTarea)..where((x) => x.id.equals(t.plantillaId))).getSingle();
+    final hecho = DateTime.parse(d['realizado_en']! as String).toLocal();
+    final horas = (await _base.flota().get()).where((v) => v.id == t.vehiculoId).firstOrNull?.horas;
+    return [
+      {
+        'id': t.id,
+        'vehiculo_id': t.vehiculoId,
+        'posicion_id': t.posicionId,
+        'plantilla_id': t.plantillaId,
+        'vence_km': t.venceKm,
+        'vence_fecha': t.venceFecha,
+        'vence_horas': t.venceHoras,
+        'estado': 'cerrada',
+        'asignada_a': t.asignadaA,
+      },
+      if (p.activo && (p.intervaloKm != null || p.intervaloDias != null))
+        _tarea(
+          id,
+          p,
+          t.vehiculoId,
+          t.posicionId,
+          km: p.intervaloKm == null ? null : (d['km']! as int) + p.intervaloKm!,
+          fecha: p.intervaloDias == null ? null : hecho.add(Duration(days: p.intervaloDias!)),
+          horas: p.intervaloHoras == null || horas == null ? null : horas + p.intervaloHoras!,
+        ),
+    ];
+  }
+
+  /// Como tt.crear_tareas_derivadas: el requinteo después de cambiar una llanta o una ballesta.
+  Future<List<Registro>> _alCambiarPieza(String id, Registro d) async {
+    if (d['tipo'] != 'cambio_pieza' || d['posicion_id'] == null) return const [];
+    final pieza = await (_base.select(_base.piezas)..where((x) => x.id.equals(d['pieza_entra_id']! as String))).getSingle();
+    final tipo = await (_base.select(_base.tiposPieza)..where((x) => x.id.equals(pieza.tipoPiezaId))).getSingle();
+    return [
+      for (final p in await _base.select(_base.plantillasTarea).get())
+        if (p.activo && p.disparador == 'cambio:${tipo.tipoPosicion}' && p.kmTrasDisparo != null)
+          _tarea(id, p, d['vehiculo_id']! as String, d['posicion_id']! as String, km: (d['km']! as int) + p.kmTrasDisparo!),
+    ];
+  }
+
+  Future<Registro> _estadoDePieza(String instalacion) async {
+    final i = await (_base.select(_base.instalaciones)..where((x) => x.id.equals(instalacion))).getSingle();
+    final abierta = await (_base.select(_base.instalaciones)..where((x) => x.piezaId.equals(i.piezaId) & x.hasta.isNull())).get();
+    final p = await (_base.select(_base.piezas)..where((x) => x.id.equals(i.piezaId))).getSingle();
+    return {'id': p.id, 'tipo_pieza_id': p.tipoPiezaId, 'estado': abierta.isEmpty ? 'retirada' : 'instalada'};
+  }
+
+  Future<List<Registro>> _enLaFlota(String plantilla) async => [
+    for (final v in await _base.flota().get()) ...await primerasTareas(v.id, v.km, solo: plantilla),
+  ];
+
+  /// Como tt.programar_iniciales: las tareas que se repiten, desde el kilometraje de hoy.
+  Future<List<Registro>> primerasTareas(String vehiculo, int km, {String? solo, List<Registro>? posiciones}) async {
+    final lugares =
+        posiciones?.map((p) => (p['id']! as String, p['tipo']! as String)).toList() ??
+        [for (final p in await _base.posicionesDe(vehiculo).get()) (p.id, p.tipo)];
+    final hoy = DateTime.now();
+    return [
+      for (final p in await _base.select(_base.plantillasTarea).get())
+        if (p.activo && p.disparador == null && (solo == null || p.id == solo) && (p.intervaloKm != null || p.intervaloDias != null))
+          for (final posicion
+              in p.tipoPosicion == null
+                  ? [null]
+                  : [
+                      for (final (id, tipo) in lugares)
+                        if (tipo == p.tipoPosicion) id,
+                    ])
+            _tarea(
+              vehiculo,
+              p,
+              vehiculo,
+              posicion,
+              km: p.intervaloKm == null ? null : km + p.intervaloKm!,
+              fecha: p.intervaloDias == null ? null : hoy.add(Duration(days: p.intervaloDias!)),
+            ),
+    ];
+  }
+}
+
+/// Lo que en la app normal exige señal.
+class EnLineaDemo implements EnLinea {
+  EnLineaDemo(this._espacio);
+  final Future<Espacio> Function() _espacio;
+
+  Future<void> _escribir(Map<String, List<Registro>> filas) async =>
+      (await _espacio()).base.aplicarPagina(filas, 1, ultima: true, dispositivoId: 'demo');
+
+  @override
+  Future<void> crearVehiculo(Map<String, Object?> d) async {
+    final id = d['id']! as String;
+    final km = d['km_inicial'] as int? ?? 0;
+    final unidad = d['tipo'] == 'remolque' ? 'R' : 'T';
+    final plantilla = jsonDecode(await rootBundle.loadString('assets/plantillas/3s2.json')) as Map<String, dynamic>;
+    final posiciones = [
+      for (final p in (plantilla['posiciones'] as List).cast<Map<String, dynamic>>())
+        if (p['unidad'] == unidad)
+          <String, Object?>{
+            for (final c in ['codigo', 'nombre', 'sistema', 'tipo', 'eje', 'lado']) c: p[c],
+            'id': _id('$id/${p['codigo']}'),
+            'vehiculo_id': id,
+            'padre_id': p['padre'] == null ? null : _id('$id/${p['padre']}'),
+            'activo': true,
+          },
+    ];
+    final tareas = await ApiDemo((await _espacio()).base, () async => const {}).primerasTareas(id, km, posiciones: posiciones);
+    await _escribir({
+      'vehiculos': [
+        {
+          for (final c in ['id', 'tipo', 'placa', 'configuracion', 'marca', 'modelo', 'anio', 'vin']) c: d[c],
+          'km_actual': km,
+          'activo': true,
+        },
+      ],
+      'posiciones': posiciones,
+      'tareas_programadas': tareas,
+    });
+  }
+
+  @override
+  Future<void> crearUsuario(Map<String, Object?> d) => _escribir({
+    'usuarios': [
+      {...d..remove('clave'), 'activo': true},
+    ],
+  });
+
+  @override
+  Future<void> editarUsuario(String id, Map<String, Object?> d) async {
+    final base = (await _espacio()).base;
+    final u = await (base.select(base.usuarios)..where((x) => x.id.equals(id))).getSingle();
+    await _escribir({
+      'usuarios': [
+        {
+          'id': id,
+          'nombre': u.nombre,
+          'rol': u.rol,
+          'activo': u.activo,
+          ...{...d}..remove('clave'),
+        },
+      ],
+    });
+  }
+
+  @override
+  Future<void> cambiarClave(String actual, String nueva) async => throw const ErrorApi(400, 'En la demostración no hay contraseñas.');
+
+  @override
+  Future<String> reporte(String vehiculo, Map<String, Object?> opciones) async =>
+      throw const ErrorApi(400, 'El reporte lo arma el servidor, y esta demostración funciona sin él.');
+
+  @override
+  Future<bool> abrir(String url) async => false;
+}

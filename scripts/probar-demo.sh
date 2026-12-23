@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Comprueba el APK de la demostración, el mismo que se descarga, en el emulador conectado: sin red, elige una persona, anota un
+# kilometraje, cierra la app y revisa que siga ahí. Maneja la app desde afuera, como lo haría una persona.
+# Uso: ./scripts/probar-demo.sh ruta/al.apk
+set -euo pipefail
+APP=co.tractotag.tractotag.demo
+ADB=(adb -e)
+SALIDA=emulador
+mkdir -p "$SALIDA"
+
+pantalla() { "${ADB[@]}" shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 && "${ADB[@]}" shell cat /sdcard/u.xml | tr '>' '>\n' > "$SALIDA/pantalla.xml"; }
+foto() { "${ADB[@]}" exec-out screencap -p > "$SALIDA/$1.png"; }
+fallar() { echo "FALLA: $1"; foto falla || true; grep -o 'content-desc="[^"]\+"\|text="[^"]\+"' "$SALIDA/pantalla.xml" | head -40; "${ADB[@]}" logcat -d | grep -a 'FATAL\|AndroidRuntime\|flutter ' | tail -40; exit 1; }
+ver() { # texto
+  for _ in $(seq 40); do pantalla && grep -q "$1" "$SALIDA/pantalla.xml" && return; sleep 1; done
+  fallar "no apareció \"$1\""
+}
+tocar() { # texto
+  ver "$1"
+  sleep 1; pantalla || true
+  local b; b=$(grep "$1" "$SALIDA/pantalla.xml" | grep -o 'bounds="[^"]*"' | tail -1 | grep -o '[0-9]\+' | tr '\n' ' ')
+  read -r x1 y1 x2 y2 <<< "$b"
+  "${ADB[@]}" shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+}
+abrir() { "${ADB[@]}" shell am start -W -n "$APP/co.tractotag.tractotag.MainActivity" >/dev/null; }
+
+"${ADB[@]}" uninstall "$APP" >/dev/null 2>&1 || true
+"${ADB[@]}" install -g "$1"
+"${ADB[@]}" shell svc wifi disable; "${ADB[@]}" shell svc data disable
+"${ADB[@]}" logcat -c || true
+abrir
+ver 'Jefa de taller'; foto 1-elegir
+tocar 'Jefa de taller'
+ver 'TDM 101'; foto 2-flota
+tocar 'TDM 101'
+ver 'Actualizar kilometraje'; foto 3-vehiculo
+tocar 'Actualizar kilometraje'
+ver 'Escriba lo que marca el tablero'
+sleep 2
+"${ADB[@]}" shell input text 412500
+sleep 1
+tocar 'content-desc="Guardar"'
+ver '412.500 km'; foto 4-guardado
+"${ADB[@]}" shell am force-stop "$APP"
+sleep 1
+abrir
+ver '412.500 km'; foto 5-otra-vez
+echo "Todo pasó."

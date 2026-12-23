@@ -10,6 +10,7 @@ import 'core/avisos/segundo_plano.dart';
 import 'core/network/cliente_api.dart';
 import 'core/platform/boveda.dart';
 import 'core/platform/camara.dart';
+import 'demo/demo.dart';
 import 'features/auth/sesion.dart';
 
 Future<void> main() => iniciar();
@@ -17,7 +18,7 @@ Future<void> main() => iniciar();
 /// [camara] la cambia la prueba en el emulador, que no puede manejar la app de cámara.
 Future<void> iniciar({Camara? camara}) async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (kReleaseMode && !urlApi.startsWith('https://')) {
+  if (kReleaseMode && !modoDemo && !urlApi.startsWith('https://')) {
     throw StateError('Una versión de entrega necesita --dart-define=API_URL=https://...');
   }
   LicenseRegistry.addLicense(() async* {
@@ -28,7 +29,7 @@ Future<void> iniciar({Camara? camara}) async {
   });
   final boveda = BovedaSegura();
   final almacen = await AlmacenSesion.abrir(boveda);
-  await prepararSegundoPlano();
+  if (!modoDemo) await prepararSegundoPlano();
   runApp(
     ProviderScope(
       overrides: [

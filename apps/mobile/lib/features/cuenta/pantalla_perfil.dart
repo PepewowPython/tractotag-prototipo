@@ -33,11 +33,27 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
     await cerrarSesion(ref);
   }
 
+  Future<void> _salirDeDemo({bool reiniciar = false}) async {
+    if (reiniciar &&
+        !await confirmar(
+          context,
+          '¿Reiniciar la demostración?',
+          'Se borra lo que registró y la flota vuelve a como estaba.',
+          'Reiniciar',
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _saliendo = true);
+    await salirDeDemo(ref, reiniciar: reiniciar);
+  }
+
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
     final s = ref.watch(sesionProvider);
     if (s == null) return const SizedBox.shrink();
+    final demo = ref.watch(demoProvider);
     final empresa = ref.watch(empresaProvider).value ?? '';
     final ultima = ref.watch(ultimaSyncProvider).value;
     final cola = ref.watch(colaProvider).value;
@@ -56,39 +72,45 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
                 children: [
                   Text(s.nombre, style: textos.headlineLarge),
                   const SizedBox(height: 6),
-                  Text(s.individual ? 'Dueño, plan individual' : [_roles[s.rol] ?? s.rol, if (empresa.isNotEmpty) empresa].join(', '), style: textos.bodySmall),
+                  Text(
+                    s.individual ? 'Dueño, plan individual' : [_roles[s.rol] ?? s.rol, if (empresa.isNotEmpty) empresa].join(', '),
+                    style: textos.bodySmall,
+                  ),
                 ],
               ),
             ),
             const Divider(thickness: 8, height: 8, color: Colores.fondo),
-            Fila(
-              alTocar: () => context.push('/por-enviar'),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Por enviar', style: textos.titleSmall),
-                        const SizedBox(height: 2),
-                        Text(
-                          porEnviar + rechazados + fotos == 0
-                              ? 'Todo está enviado'
-                              : [
-                                  if (porEnviar > 0) '$porEnviar por enviar',
-                                  if (rechazados > 0) '$rechazados por corregir',
-                                  if (fotos > 0) '${contarFotos(fotos)} por subir',
-                                ].join(', '),
-                          style: textos.bodyMedium,
-                        ),
-                        if (ultima != null) Text('Última conexión: ${cuando(ultima)}', style: textos.bodySmall),
-                      ],
+            if (demo)
+              const Fila(child: _Dato('Demostración', 'La flota es ficticia y lo que registre queda solo en este celular'))
+            else
+              Fila(
+                alTocar: () => context.push('/por-enviar'),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Por enviar', style: textos.titleSmall),
+                          const SizedBox(height: 2),
+                          Text(
+                            porEnviar + rechazados + fotos == 0
+                                ? 'Todo está enviado'
+                                : [
+                                    if (porEnviar > 0) '$porEnviar por enviar',
+                                    if (rechazados > 0) '$rechazados por corregir',
+                                    if (fotos > 0) '${contarFotos(fotos)} por subir',
+                                  ].join(', '),
+                            style: textos.bodyMedium,
+                          ),
+                          if (ultima != null) Text('Última conexión: ${cuando(ultima)}', style: textos.bodySmall),
+                        ],
+                      ),
                     ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
               ),
-            ),
             if (s.contacto.isNotEmpty) Fila(child: _Dato(s.contacto.contains('@') ? 'Correo' : 'Teléfono', s.contacto)),
             if (!s.esConductor)
               Fila(alTocar: () => context.push('/piezas'), child: const _Enlace('Piezas', 'Bodega, instaladas y su historial')),
@@ -97,8 +119,9 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
             if (s.editaCatalogo)
               Fila(alTocar: () => context.push('/catalogo'), child: const _Enlace('Catálogo', 'Tareas, intervalos y clases de pieza')),
             // Quien se registró con Google no tiene una contraseña de Tractotag.
-            if (!s.individual) Fila(alTocar: () => context.push('/clave'), child: const _Enlace('Contraseña', 'Cambiarla')),
-            Fila(alTocar: () => context.push('/politica'), child: const _Enlace('Política de datos', 'Qué se guarda y sus derechos')),
+            if (!s.individual && !demo) Fila(alTocar: () => context.push('/clave'), child: const _Enlace('Contraseña', 'Cambiarla')),
+            if (!demo)
+              Fila(alTocar: () => context.push('/politica'), child: const _Enlace('Política de datos', 'Qué se guarda y sus derechos')),
             Fila(
               alTocar: () => showLicensePage(context: context, applicationName: 'Tractotag', applicationVersion: versionApp),
               child: const Row(
@@ -111,18 +134,27 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
             Padding(
               padding: const EdgeInsets.all(Medidas.margen),
               child: Column(
-                children: [
-                  if (falta > 0) ...[
-                    Aviso(
-                      'Tiene ${porEnviar > 0 ? (porEnviar == 1 ? '1 registro' : '$porEnviar registros') : contarFotos(fotos)} sin enviar. Espere a tener señal antes de cerrar la sesión.',
-                    ),
-                    const SizedBox(height: Medidas.separacion),
-                  ],
-                  OutlinedButton(
-                    onPressed: cola == null || !fotosListas || falta > 0 || _saliendo ? null : () => _salir(rechazados),
-                    child: Text(_saliendo ? 'Cerrando…' : 'Cerrar sesión'),
-                  ),
-                ],
+                children: demo
+                    ? [
+                        OutlinedButton(onPressed: _saliendo ? null : () => _salirDeDemo(), child: const Text('Entrar como otra persona')),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: _saliendo ? null : () => _salirDeDemo(reiniciar: true),
+                          child: const Text('Reiniciar la demostración'),
+                        ),
+                      ]
+                    : [
+                        if (falta > 0) ...[
+                          Aviso(
+                            'Tiene ${porEnviar > 0 ? (porEnviar == 1 ? '1 registro' : '$porEnviar registros') : contarFotos(fotos)} sin enviar. Espere a tener señal antes de cerrar la sesión.',
+                          ),
+                          const SizedBox(height: Medidas.separacion),
+                        ],
+                        OutlinedButton(
+                          onPressed: cola == null || !fotosListas || falta > 0 || _saliendo ? null : () => _salir(rechazados),
+                          child: Text(_saliendo ? 'Cerrando…' : 'Cerrar sesión'),
+                        ),
+                      ],
               ),
             ),
           ],

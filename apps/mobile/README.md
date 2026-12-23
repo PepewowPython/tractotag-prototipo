@@ -18,6 +18,14 @@ make app
 En el emulador sirve `flutter run`: la dirección por defecto es `http://10.0.2.2:3000`. Los usuarios ficticios están en
 `apps/api/README.md`. La versión de entrega exige una dirección `https://` en `--dart-define=API_URL=...`.
 
+## Demostración sin servidor
+
+`--dart-define=DEMO=true` arma una versión que no necesita servidor ni cuenta: se elige con qué papel entrar, trae una flota ficticia y guarda
+todo cifrado en el celular. `lib/demo/demo.dart` imita lo que hace la base del servidor (cerrar una tarea y programar la siguiente, crear el
+requinteo). Si cambia una de esas reglas, cambia ahí también. El reporte PESV no está, porque lo arma el servidor.
+
+Los datos salen de `node tools/generar_demo.mjs`. El flujo `demo.yml` arma el APK, lo prueba en emulador sin red y lo publica en Releases.
+
 ## Pruebas
 
 | Comando | Qué comprueba |

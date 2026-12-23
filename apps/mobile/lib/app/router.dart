@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../demo/pantalla_demo.dart';
 import '../features/admin/catalogo.dart';
 import '../features/admin/usuarios.dart';
 import '../features/auth/pantalla_ingreso.dart';
@@ -37,7 +38,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       return enIngreso && !s.vencida ? '/flota' : null;
     },
     routes: [
-      GoRoute(path: '/login', builder: (_, _) => const PantallaIngreso()),
+      GoRoute(path: '/login', builder: (_, _) => ref.read(demoProvider) ? const PantallaDemo() : const PantallaIngreso()),
       GoRoute(path: '/politica', builder: (_, _) => const PantallaPolitica()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, marco) => _Marco(marco),

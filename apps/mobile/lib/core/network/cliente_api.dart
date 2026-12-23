@@ -54,13 +54,23 @@ class ClienteApi implements ApiSync {
 
   Future<void> ingresar(String usuario, String clave) async {
     final dispositivo = await _sesion.dispositivoPara(usuario);
-    await _abrir(await _pedir('POST', '/auth/login', cuerpo: {'usuario': usuario.trim(), 'clave': clave, 'dispositivo_id': dispositivo}), dispositivo);
+    await _abrir(
+      await _pedir('POST', '/auth/login', cuerpo: {'usuario': usuario.trim(), 'clave': clave, 'dispositivo_id': dispositivo}),
+      dispositivo,
+    );
   }
 
   /// registrar: crea la cuenta de quien maneja su propio camión.
   Future<void> ingresarConGoogle(IdentidadGoogle quien, {bool registrar = false}) async {
     final dispositivo = await _sesion.dispositivoPara(quien.correo);
-    await _abrir(await _pedir('POST', registrar ? '/auth/google/registro' : '/auth/google', cuerpo: {'id_token': quien.token, 'dispositivo_id': dispositivo}), dispositivo);
+    await _abrir(
+      await _pedir(
+        'POST',
+        registrar ? '/auth/google/registro' : '/auth/google',
+        cuerpo: {'id_token': quien.token, 'dispositivo_id': dispositivo},
+      ),
+      dispositivo,
+    );
   }
 
   Future<void> _abrir(Map<String, dynamic> r, String dispositivo) async {

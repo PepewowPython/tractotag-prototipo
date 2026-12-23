@@ -202,7 +202,11 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
               ),
             ),
             Text(
-              [if (ficha.isNotEmpty) ficha, if (d.horas != null) '${miles(d.horas!)} horas de motor', if (d.remolque != null) 'con remolque ${placa(d.remolque!)}'].join(', '),
+              [
+                if (ficha.isNotEmpty) ficha,
+                if (d.horas != null) '${miles(d.horas!)} horas de motor',
+                if (d.remolque != null) 'con remolque ${placa(d.remolque!)}',
+              ].join(', '),
               style: textos.bodySmall,
             ),
             const SizedBox(height: 16),

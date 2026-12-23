@@ -32,7 +32,16 @@ class PantallaFlota extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        Expanded(child: Text(individual ? 'Mi camión' : conductor ? 'Mis vehículos' : 'Flota', style: textos.headlineLarge)),
+                        Expanded(
+                          child: Text(
+                            individual
+                                ? 'Mi camión'
+                                : conductor
+                                ? 'Mis vehículos'
+                                : 'Flota',
+                            style: textos.headlineLarge,
+                          ),
+                        ),
                         if (ref.watch(sesionProvider)?.editaFlota ?? false)
                           IconButton.filled(
                             tooltip: 'Registrar vehículo',

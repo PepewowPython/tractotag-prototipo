@@ -18,7 +18,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "co.tractotag.tractotag"
+        // La demostración se instala al lado de la app normal, con otro nombre.
+        val demo = System.getenv("TRACTOTAG_DEMO") == "1"
+        applicationId = if (demo) "co.tractotag.tractotag.demo" else "co.tractotag.tractotag"
+        manifestPlaceholders["nombreApp"] = if (demo) "Tractotag demo" else "Tractotag"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 28 // Android 9 (RNF-05)
