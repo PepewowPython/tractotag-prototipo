@@ -26,6 +26,8 @@ abrir() { "${ADB[@]}" shell am start -W -n "$APP/co.tractotag.tractotag.MainActi
 
 "${ADB[@]}" uninstall "$APP" >/dev/null 2>&1 || true
 "${ADB[@]}" install -g "$1"
+# El teclado del emulador pide ver los contactos la primera vez que se escribe y tapa la app.
+"${ADB[@]}" shell pm grant com.android.inputmethod.latin android.permission.READ_CONTACTS || true
 "${ADB[@]}" shell svc wifi disable; "${ADB[@]}" shell svc data disable
 "${ADB[@]}" logcat -c || true
 abrir
