@@ -1,6 +1,7 @@
 name: Página de descarga
 
 # Publica diseno/descarga en GitHub Pages cada vez que cambia.
+# Una sola vez hay que activarlo: Settings, Pages, Source: GitHub Actions.
 on:
   push:
     branches: [main]
@@ -25,8 +26,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: diseno/descarga
