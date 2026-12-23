@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21 # con 17 falla lintVitalAnalyzeRelease: usa List.removeLast()
       - name: Instalar Flutter
         run: |
           git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"

@@ -213,11 +213,28 @@ void main() {
     expect(find.text('Demostración, datos ficticios'), findsOneWidget);
     expect(find.text('Todos 15'), findsOneWidget);
     await captura('demo-flota');
+    await t.tap(find.text('TFA 210'));
+    await asentar();
+    expect(find.text('Actualizar kilometraje'), findsOneWidget);
+    await captura('demo-vehiculo');
+    await t.tap(find.byTooltip('Volver'));
+    await asentar();
+    await t.tap(find.text('Tareas'));
+    await asentar();
+    expect(find.text('Asignar técnico'), findsWidgets);
+    await captura('demo-tareas');
     await t.tap(find.text('Perfil'));
     await asentar();
     expect(find.text('Por enviar'), findsNothing);
     expect(find.text('Contraseña'), findsNothing);
     await captura('demo-perfil');
+
+    await t.runAsync(() => almacen.guardar(personasDemo[1].$1));
+    await asentar();
+    await t.tap(find.text('Tareas').last);
+    await asentar();
+    expect(find.text('Mías 0'), findsNothing);
+    await captura('demo-tecnica');
 
     await t.runAsync(() => almacen.guardar(personasDemo[2].$1));
     await asentar();
