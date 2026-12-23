@@ -68,9 +68,12 @@ comprobar '412300 0 pendiente 0 0'
 # Con la app cerrada: al volver la señal, Android la despierta, envía la cola y avisa de lo que le asignaron.
 # am kill y no force-stop: detenerla a la fuerza también cancela sus trabajos pendientes.
 "${ADB[@]}" shell input keyevent KEYCODE_HOME
-sleep 3
-"${ADB[@]}" shell am kill "$APP"
-sleep 2
+# Android ignora la orden mientras no considere que la app pasó a segundo plano; en un emulador lento eso tarda.
+for _ in $(seq 30); do
+  "${ADB[@]}" shell am kill "$APP"
+  sleep 2
+  "${ADB[@]}" shell pidof "$APP" >/dev/null || break
+done
 if "${ADB[@]}" shell pidof "$APP" >/dev/null; then echo "FALLA: la app sigue viva y no probaría nada"; exit 1; fi
 docker compose exec -T db psql -q -U postgres -d tractotag -c \
   "UPDATE tt.tareas_programadas SET asignada_a = '00000000-0000-7000-8000-000000000102' WHERE id = '00000000-0000-7000-8000-000000005002'"

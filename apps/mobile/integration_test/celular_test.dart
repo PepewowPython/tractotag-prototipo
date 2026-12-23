@@ -20,6 +20,7 @@ const _kmNuevo = '412345';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  WidgetController.hitTestWarningShouldBeFatal = true; // un toque que no llega es una falla, no una advertencia
 
   testWidgets('en el celular', (t) async {
     await app.iniciar(camara: _CamaraDibujada());
@@ -175,9 +176,19 @@ Future<void> _captura(WidgetTester t, String nombre) async {
 Future<void> _ver(WidgetTester t, String texto) => _esperar(t, () => find.text(texto).evaluate().isNotEmpty, 'no apareció "$texto"');
 
 Future<void> _tocar(WidgetTester t, Finder f) async {
-  await t.pump(const Duration(milliseconds: 600)); // que el teclado y las transiciones terminen
-  await t.ensureVisible(f);
-  await t.pump(const Duration(milliseconds: 300));
+  // En un celular lento, el teclado y las transiciones siguen moviendo la pantalla un buen rato. Se toca cuando el elemento
+  // lleva dos revisiones en el mismo sitio y nada lo tapa; si no, el toque cae en otro lado sin que se note.
+  final limite = DateTime.now().add(const Duration(seconds: 20));
+  Rect? antes;
+  while (true) {
+    await t.pump(const Duration(milliseconds: 300));
+    await t.ensureVisible(f);
+    await t.pump(const Duration(milliseconds: 300));
+    final ahora = t.getRect(f);
+    if (ahora == antes && f.hitTestable().evaluate().isNotEmpty) break;
+    if (DateTime.now().isAfter(limite)) fail('no se pudo tocar $f: sigue moviéndose o algo lo tapa');
+    antes = ahora;
+  }
   await t.tap(f);
   await t.pump(const Duration(milliseconds: 300));
 }

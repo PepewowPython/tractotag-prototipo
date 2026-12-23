@@ -4,31 +4,32 @@
 
 App móvil (Android, APK) para controlar las piezas reemplazables y las tareas de mantenimiento sencillo de tractocamiones: requinteo de tuercas y grapas, aceite y filtros, frenos, bujes, llantas. Cada vehículo se ve como un diagrama 2D por configuración de ejes, con cada posición en verde, amarillo o rojo, y la app funciona sin señal.
 
-**Estado:** semana S0 en curso (prototipo técnico, sin datos reales y a costo cero). El servidor tiene login, sincronización con permisos por rol, reglas de mantenimiento y CRUD de flota, piezas y catálogo. La app Flutter no está empezada. El detalle está en `docs/estado-de-requerimientos.md` y `docs/s0.md`.
+**Estado:** prototipo funcional, solo con datos ficticios. La app y el servidor cubren 18 de los 19 requerimientos del MVP; el que falta está parcial, porque los avisos salen del propio celular y pueden tardar una hora o más. La CI prueba la app en emuladores con Android 9 y 15; todavía falta probarla en celulares reales. El detalle está en `docs/estado-de-requerimientos.md`.
+
+| Flota | Vehículo | Requinteo | Reportar novedad |
+| --- | --- | --- | --- |
+| <img src="diseno/capturas/flota.png" alt="Lista de la flota con lo vencido primero" width="180"> | <img src="diseno/capturas/vehiculo.png" alt="Diagrama del tractocamión con una llanta vencida" width="180"> | <img src="diseno/capturas/requinteo.png" alt="Registro de un requinteo con el torque aplicado" width="180"> | <img src="diseno/capturas/novedad.png" alt="Reporte de una novedad con foto" width="180"> |
 
 ## Contenido
 
 | Carpeta | Qué hay |
 | --- | --- |
-| `apps/api/`, `apps/mobile/` | API NestJS y app Flutter (base lista; ver `apps/mobile/README.md`) |
+| `apps/api/`, `apps/mobile/` | API NestJS y app Flutter (ver sus README) |
 | `docs/` | Propuesta, matriz de requerimientos, arquitectura v1.0, ADRs, kit de validación comercial, plan del piloto, borrador legal, seguimiento de S0 |
 | `docs/estado-de-requerimientos.md` | Qué se cumple, qué falta y qué prueba lo comprueba |
 | `docs/modelo-de-datos.md` | Tablas, relaciones, triggers y reglas para cambiar el esquema |
 | `docs/sincronizacion.md` | Lo que la app debe enviar, recibir y manejar |
 | `docs/identidad-visual.md`, `diseno/identidad.html` | Manual de identidad y su muestra visual |
-| `diseno/index.html`, `diseno/logo/` | Las 14 pantallas de la app en un solo lugar, y el logo |
-| `graphify-out/` | Grafo del repositorio: `graph.html` para explorarlo y `GRAPH_REPORT.md` con el resumen |
+| `diseno/capturas/`, `diseno/logo/` | Pantallas actuales de la app y el logo |
 | `db/migrations/` | Migraciones dbmate: la fuente del esquema desde S0 |
 | `db/semillas/` | Configuración 3S2 y una flota ficticia para desarrollo |
 | `docs/word/` | Los mismos documentos en Word (.docx) |
-| `docs/consejo/` | Dos sesiones del consejo asesor: posiciones, verificación y recomendaciones (empezar por `RECOMMENDATION.md`) |
 | `contracts/openapi.yaml` | Contrato de la API REST (OpenAPI 3.1), incluida la sincronización |
 | `db/schema.sql` | Esquema de referencia; CI comprueba que las migraciones den lo mismo |
 | `db/pruebas*.sql` | Reglas de negocio (7 pruebas), permisos del rol de la app y semillas |
 | `scripts/verificar-db.sh` | Verificación completa de la base; la misma que corre CI |
 | `plantillas/3s2.json` | Plantilla del diagrama 3S2: 80 posiciones con coordenadas |
-| `tools/` | Generadores de la plantilla 3S2 y de la hoja de planeación |
-| `planeacion/` | Hoja Excel con catálogo de piezas y tareas, backlog de historias y modelo de precios |
+| `tools/` | Generadores de la plantilla 3S2 |
 | `diseno/pantallas/` | Pantallas del MVP (formato del editor de diseño de Claude) |
 
 ## Stack
@@ -42,6 +43,7 @@ Requiere Docker con Compose v2. No cuesta nada: todo corre en tu computador.
 ```bash
 make setup          # crea .env con claves aleatorias (solo la primera vez; .env no se versiona)
 make db             # PostgreSQL 16 en localhost:5432, migrado y con la flota ficticia
+make demo           # 11 vehículos ficticios más, con historial y vencimientos
 make psql           # consola como la API (usuario tt_api, pasa por Row Level Security)
 make verificar-db   # la misma verificación que corre CI
 make db-reiniciar   # borra todo y vuelve a empezar
@@ -53,7 +55,6 @@ make api-servidor      # conductor por vehículo, sesiones, usuarios, fotos, his
 make api-pruebas       # todas las anteriores
 make api-mantenimiento # asignación y panel de vencimientos
 make api-reglas        # kilometraje en línea y rechazos con foto
-python3 tools/actualizar_grafo.py  # rehace graphify-out/ (grafo y reporte de cumplimiento de S0)
 ```
 
 Dentro de `make psql`, fija la empresa antes de consultar; sin eso no se ve nada:
@@ -75,7 +76,6 @@ Un cambio al esquema se hace con una migración nueva en `db/migrations/` (`dbma
 
 ```bash
 python3 tools/gen_3s2.py plantillas/3s2.json
-python3 tools/build_xlsx.py "planeacion/Tractotag - Catalogo, backlog y precios.xlsx"
 ```
 
 ## Pendientes antes del sprint S1
