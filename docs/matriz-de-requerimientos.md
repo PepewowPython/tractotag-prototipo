@@ -43,7 +43,7 @@ Son 38 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 1
 | RF-31 | Novedades | Reportar una novedad con foto y marcarla atendida (historia HU-18) | Debe | MVP | El conductor la reporta sin señal; el técnico o el jefe la cierra y queda en el reporte |
 | RF-32 | Intervenciones | Inspeccionar cualquier posición y dejarla aprobada, con observación o rechazada | Debe | MVP | Una inspección rechazada pone la posición en rojo hasta que otra la apruebe |
 | RF-33 | Costos | Ver los repuestos con su precio: por lugar, por vehículo, los que no tienen precio y cuánto dura cada marca | Debe | MVP | El administrador y el jefe ven el total y el precio de cada repuesto sin abrir su ficha |
-| RF-34 | Usuarios | Plan individual para quien maneja su propio camión, con ingreso por Google | Podría | Crecimiento | Una cuenta tiene un solo tractocamión activo y una sola persona |
+| RF-34 | Usuarios | Plan individual para quien maneja su propio camión, con ingreso por Google | Podría | Crecimiento | Una cuenta tiene un solo vehículo con motor activo y una sola persona |
 | RF-35 | Flota | Registrar horas de motor junto con el kilometraje | Debería | MVP | Una tarea por horas vence con la lectura; las horas son opcionales |
 | RF-36 | Plataforma | Versión de demostración sin servidor, con datos ficticios | Debería | MVP | Se instala al lado de la app, funciona sin señal y avisa que los datos son ficticios |
 | RF-37 | Flota | Gestionar camiones y buses además de tractocamiones: sus ejes, frenos, piezas y tareas propias | Debe | MVP | Un camión de 2 ejes con frenos hidráulicos y un bus de 3 ejes muestran su diagrama, sin quinta rueda ni remolque, y reciben solo las tareas de su tipo |

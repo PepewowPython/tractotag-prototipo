@@ -80,7 +80,9 @@ try {
   const nuevo = (tipo, placa) => de('POST', '/vehiculos', { tipo, placa, configuracion: '3S2', km_inicial: 1000 });
   ok((await nuevo('tractocamion', 'IND101')).status === 201, 'registra su tractocamión');
   const otro = await nuevo('tractocamion', 'IND102');
-  ok(otro.status === 400 && otro.json.detail.includes('un solo tractocamión'), 'un segundo se rechaza y dice por qué');
+  ok(otro.status === 400 && otro.json.detail.includes('un solo vehículo con motor'), 'un segundo se rechaza y dice por qué');
+  const bus = await de('POST', '/vehiculos', { tipo: 'bus', placa: 'IND103', configuracion: 'B2', km_inicial: 1000 });
+  ok(bus.status === 400 && bus.json.detail.includes('un solo vehículo con motor'), 'un bus tampoco: cuenta cualquier vehículo con motor');
   ok((await nuevo('remolque', 'IND103')).status === 201, 'y un remolque');
   const { json: { cambios } } = await de('GET', '/sync/pull?cursor=0&limite=2000');
   ok(cambios.vehiculos.length === 2 && cambios.usuarios.length === 1 && cambios.tareas_programadas.length > 0, 'recibe solo lo suyo, con sus primeras tareas');
