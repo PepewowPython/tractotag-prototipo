@@ -1,5 +1,5 @@
 # Imagen de la API. Se compila con tsc y en la imagen final quedan solo las dependencias de producción.
-FROM node:20-alpine AS compilar
+FROM node:24-alpine AS compilar
 WORKDIR /app
 COPY package*.json ./
 # Con package-lock.json (commitearlo tras el primer npm install) la instalación es reproducible.
@@ -8,7 +8,7 @@ COPY tsconfig*.json ./
 COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
-FROM node:20-alpine
+FROM node:24-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=compilar /app/node_modules ./node_modules

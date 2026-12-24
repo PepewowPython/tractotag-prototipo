@@ -107,7 +107,7 @@ class _PantallaTareasState extends ConsumerState<PantallaTareas> {
                   ],
                 ),
               ),
-              if (!tecnico && todas.length > 8)
+              if (!tecnico && (todas.length > 8 || _placa.isNotEmpty))
                 Padding(
                   padding: const EdgeInsets.fromLTRB(Medidas.margen, 0, Medidas.margen, 8),
                   child: CampoPlaca(alCambiar: (p) => setState(() => _placa = p)),

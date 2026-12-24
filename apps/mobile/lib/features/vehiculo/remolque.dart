@@ -18,11 +18,21 @@ Future<void> cambiarRemolque(BuildContext context, FlotaResult tracto) => showMo
   builder: (_) => _ElegirRemolque(tracto),
 );
 
-class _ElegirRemolque extends ConsumerWidget {
+class _ElegirRemolque extends ConsumerStatefulWidget {
   const _ElegirRemolque(this.tracto);
   final FlotaResult tracto;
 
-  Future<void> _cambiar(BuildContext context, WidgetRef ref, List<EnganchesResult> abiertos, FlotaResult? remolque) async {
+  @override
+  ConsumerState<_ElegirRemolque> createState() => _ElegirRemolqueState();
+}
+
+class _ElegirRemolqueState extends ConsumerState<_ElegirRemolque> {
+  FlotaResult get tracto => widget.tracto;
+  bool _guardando = false;
+
+  Future<void> _cambiar(List<EnganchesResult> abiertos, FlotaResult? remolque) async {
+    if (_guardando) return;
+    _guardando = true;
     final mensajes = ScaffoldMessenger.of(context);
     final hoja = Navigator.of(context);
     final espacio = await ref.read(espacioProvider.future);
@@ -46,7 +56,7 @@ class _ElegirRemolque extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
     final abiertos = ref.watch(enganchesProvider).value;
     final remolques = [
@@ -70,7 +80,7 @@ class _ElegirRemolque extends ConsumerWidget {
           ),
         for (final r in remolques)
           Fila(
-            alTocar: r.id == actual?.remolqueId ? null : () => _cambiar(context, ref, abiertos, r),
+            alTocar: r.id == actual?.remolqueId ? null : () => _cambiar(abiertos, r),
             child: Row(
               children: [
                 Expanded(
@@ -93,7 +103,7 @@ class _ElegirRemolque extends ConsumerWidget {
         if (actual != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 0),
-            child: OutlinedButton(onPressed: () => _cambiar(context, ref, abiertos, null), child: const Text('Soltar remolque')),
+            child: OutlinedButton(onPressed: () => _cambiar(abiertos, null), child: const Text('Soltar remolque')),
           ),
       ],
     );

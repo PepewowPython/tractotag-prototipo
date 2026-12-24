@@ -1,6 +1,6 @@
 # Tractotag — Registro de decisiones de arquitectura (ADR)
 
-28 de noviembre de 2026 · actualizado el 20 de diciembre de 2026 (ADR 012)
+28 de noviembre de 2026 · actualizado el 24 de diciembre de 2026 (ADR 023)
 
 Cada decisión técnica importante queda aquí con su contexto, lo que se descartó y lo que implica. Una decisión no se borra: si cambia, se marca como reemplazada y se agrega una nueva.
 
@@ -22,6 +22,17 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 | 010 | Google Cloud, sin Redis, cuando haya un cliente | Aceptada (región pendiente) |
 | 011 | Semana S0 y desarrollo a costo cero hasta la primera carta de intención | Aceptada |
 | 012 | Las reglas y los permisos de la sincronización viven en PostgreSQL | Propuesta |
+| 013 | Las horas de motor viajan en la lectura de kilometraje | Propuesta |
+| 014 | Los avisos salen del celular, no de Firebase, mientras no haya nube | Propuesta |
+| 015 | En una edición simultánea gana, por campo, el cambio que se hizo más tarde | Propuesta |
+| 016 | Google confirma quién es la persona, pero no decide su empresa | Propuesta |
+| 017 | El plan individual es una empresa de una sola persona | Propuesta |
+| 018 | La demo es otra versión de la misma app, no un plan | Aceptada |
+| 019 | El equipo del vehículo decide sus posiciones | Aceptada |
+| 020 | El desgaste se guarda siempre y se comparte solo con permiso | En exploración |
+| 021 | La app avisa que hay una versión nueva; Android la instala | Aceptada |
+| 022 | Camiones y buses con el mismo modelo | Aceptada |
+| 023 | Torques y compatibilidad con fuente, o no se muestran | Aceptada |
 
 ## ADR 001 — La app móvil se hace en Flutter
 
@@ -249,7 +260,7 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 **Alternativas descartadas.** Un rol nuevo `propietario`: obliga a revisar cada permiso de la base, la API y la app para terminar con casi los mismos del jefe. Registro con teléfono y contraseña: sin administrador ni SMS pagados, quien olvide la clave pierde el acceso, y cualquiera podría registrar un número ajeno.
 
-**Consecuencias.** Hereda el aislamiento entre empresas ya probado. Pasar a plan de empresa es cambiar `plan` y nombrar un administrador; hoy se hace a mano en la base. No hay cobro: el precio y el período de prueba están por decidir. Solo existe el diagrama 3S2, así que otros camiones todavía no caben. En este plan Tractotag trata directamente los datos de la persona, sin una empresa cliente en medio: el abogado debe revisarlo. Borrar la cuenta desde la app pasa a ser obligatorio en Google Play y todavía falta.
+**Consecuencias.** Hereda el aislamiento entre empresas ya probado. Pasar a plan de empresa es cambiar `plan` y nombrar un administrador; hoy se hace a mano en la base. No hay cobro: el precio y el período de prueba están por decidir. Desde la ADR 022 el vehículo también puede ser un camión o un bus. En este plan Tractotag trata directamente los datos de la persona, sin una empresa cliente en medio: el abogado debe revisarlo. Borrar la cuenta desde la app pasa a ser obligatorio en Google Play y todavía falta.
 
 ## ADR 018 — La demo es otra versión de la misma app, no un plan
 
@@ -301,7 +312,7 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 **Alternativas descartadas.** Descargar e instalar desde la app: exige el permiso de instalar paquetes, que Google Play restringe.
 
-**Consecuencias.** Android solo instala encima si las dos versiones tienen la misma firma. La llave va en los secretos de GitHub y la crea el dueño; mientras falte, el aviso explica que hay que desinstalar primero.
+**Consecuencias.** Android solo instala encima si las dos versiones tienen la misma firma. La llave va en los secretos de GitHub y la crea el dueño con `scripts/crear-llave-demo.sh`; mientras falte, el aviso explica que hay que desinstalar primero.
 
 ## ADR 022 — Camiones y buses con el mismo modelo
 

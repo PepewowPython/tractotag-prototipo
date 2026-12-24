@@ -205,6 +205,93 @@ Con fuente, la app sugiere la suspensión, el combustible o los frenos. "Por con
 | Camión | Kenworth | T800 | Por confirmar |  |  |  |
 | Camión | Kenworth | T880 | Por confirmar |  |  |  |
 
+## Luces del tablero
+
+Lo que la app dice cuando alguien reporta una luz (RF-39). El manual del vehículo manda.
+
+| Luz | Urgencia | Qué hacer | Fuente |
+| --- | --- | --- | --- |
+| Parar motor (roja) | No siga | Detenga el vehículo en cuanto sea seguro y no siga: pida servicio. Si titila, el motor puede apagarse solo en 30 segundos. | [cummins.com](https://www.cummins.com/sites/default/files/files/brochures/Cummins%20Driver%20Lamp%20Identification%20Card%204971518.pdf) |
+| Presión de aceite | No siga | Detenga el vehículo en un sitio seguro y apague el motor. No lo encienda hasta encontrar y corregir la causa. | [rvtechlibrary.com](https://rvtechlibrary.com/chassis/fliner2007_XC_owners_manual.pdf) |
+| Temperatura del motor | No siga | Detenga el vehículo en un sitio seguro y busque la causa antes de seguir. | [rvtechlibrary.com](https://rvtechlibrary.com/chassis/fliner2007_XC_owners_manual.pdf) |
+| Baja presión de aire | No siga | Detenga el vehículo de inmediato en un sitio seguro. No espere a que el freno se aplique solo ni siga hasta corregir la fuga. | [rvtechlibrary.com](https://rvtechlibrary.com/chassis/fliner2007_XC_owners_manual.pdf) |
+| Revisar motor (ámbar) | Atiéndala pronto | Puede terminar el turno. Llévelo al taller en la primera oportunidad. | [cummins.com](https://www.cummins.com/sites/default/files/files/brochures/Cummins%20Driver%20Lamp%20Identification%20Card%204971518.pdf) |
+| Emisiones del motor (MIL) | Atiéndala pronto | Programe pronto la revisión. | [cummins.com](https://www.cummins.com/sites/default/files/files/brochures/Cummins%20Driver%20Lamp%20Identification%20Card%204971518.pdf) |
+| ABS | Atiéndala pronto | Hágalo reparar de inmediato: sin ABS hay más riesgo de accidente. | [rvtechlibrary.com](https://rvtechlibrary.com/chassis/fliner2007_XC_owners_manual.pdf) |
+| Filtro de partículas (DPF) | Atiéndala pronto | Pide limpieza. Maneje a velocidad de carretera al menos 20 minutos o haga la regeneración con el vehículo parqueado. Si titila, el motor puede perder fuerza. | [cummins.com](https://www.cummins.com/sites/default/files/files/brochures/Cummins%20Driver%20Lamp%20Identification%20Card%204971518.pdf) |
+| Urea (DEF) | Atiéndala pronto | Llene el tanque con la urea correcta lo antes posible. Si la luz sigue, pida servicio. Si titila, el motor pierde mucha fuerza. | [cummins.com](https://www.cummins.com/sites/default/files/files/brochures/Cummins%20Driver%20Lamp%20Identification%20Card%204971518.pdf) |
+| Batería o carga | Atiéndala pronto | Si no se apaga, haga revisar las baterías y el sistema de carga. | [rvtechlibrary.com](https://rvtechlibrary.com/chassis/fliner2007_XC_owners_manual.pdf) |
+| Escape caliente | Tenga en cuenta | Suele salir durante la limpieza del filtro. No deje la salida del escape hacia algo que se pueda quemar. | [cummins.com](https://www.cummins.com/sites/default/files/files/brochures/Cummins%20Driver%20Lamp%20Identification%20Card%204971518.pdf) |
+
+## Códigos de falla del motor
+
+El SPN dice qué parte es y el FMI qué le pasa. Con otro número, la app lo guarda sin significado.
+
+| SPN | Parte | Fuente |
+| --- | --- | --- |
+| 27 | Posición de la válvula EGR | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 84 | Velocidad del vehículo | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 91 | Posición del pedal del acelerador | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 97 | Agua en el combustible | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 100 | Presión de aceite del motor | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 102 | Presión del múltiple de admisión | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 103 | Velocidad del turbo | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 105 | Temperatura del múltiple de admisión | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 110 | Temperatura del refrigerante | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 111 | Nivel del refrigerante | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 157 | Presión del riel de inyectores | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 168 | Voltaje de la batería | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 175 | Temperatura del aceite del motor | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 190 | Velocidad y posición del cigüeñal | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 191 | Velocidad del eje de salida de la transmisión | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 411 | Presión diferencial de la EGR | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 412 | Temperatura de la EGR | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 629 | Computador del motor (ECM) | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 641 | Actuador del turbo de geometría variable | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 651 | Inyector del cilindro 1 | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 652 | Inyector del cilindro 2 | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 653 | Inyector del cilindro 3 | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 654 | Inyector del cilindro 4 | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 655 | Inyector del cilindro 5 | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 656 | Inyector del cilindro 6 | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 1569 | Reducción de fuerza para proteger el motor | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 1761 | Nivel del tanque de urea | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 3031 | Temperatura del tanque de urea | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 3216 | Sensor de NOx a la entrada | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 3226 | Sensor de NOx a la salida | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 3251 | Presión diferencial del filtro de partículas | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 3364 | Calidad de la urea | [repair.diesellaptops.com](https://repair.diesellaptops.com/cummins-isx15-2013-2018-fault-codes-list/) |
+| 4364 | Eficiencia del catalizador SCR | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+| 5246 | Restricción por falla del sistema de urea | [rvtechlibrary.com](https://www.rvtechlibrary.com/engine/Cummins_Faultcodes.pdf) |
+
+| FMI | Qué le pasa |
+| --- | --- |
+| 0 | por encima de lo normal, nivel más grave |
+| 1 | por debajo de lo normal, nivel más grave |
+| 2 | dato errático o incorrecto |
+| 3 | voltaje alto o corto a positivo |
+| 4 | voltaje bajo o corto a negativo |
+| 5 | corriente baja o circuito abierto |
+| 6 | corriente alta o circuito a tierra |
+| 7 | el mecanismo no responde o está desajustado |
+| 8 | frecuencia anormal |
+| 9 | se actualiza a un ritmo anormal |
+| 10 | cambia a un ritmo anormal |
+| 11 | causa desconocida |
+| 12 | dispositivo dañado |
+| 13 | descalibrado |
+| 14 | instrucciones especiales del fabricante |
+| 15 | por encima de lo normal, nivel leve |
+| 16 | por encima de lo normal, nivel moderado |
+| 17 | por debajo de lo normal, nivel leve |
+| 18 | por debajo de lo normal, nivel moderado |
+| 19 | error en los datos de la red |
+| 20 | dato desviado hacia arriba |
+| 21 | dato desviado hacia abajo |
+| 31 | la condición existe |
+
+Los FMI salen de [content.helpme-codesys.com](https://content.helpme-codesys.com/en/libs/IoDrvJ1939/Current/API/Diagnosis/DMx/DTC/FMI.html).
+
 ## Suspensión
 
 - **Ballesta:** las hojas de acero cargan el peso. Se revisan hojas, grapas en U, bujes y pasadores.

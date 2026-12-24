@@ -217,6 +217,9 @@ async function main() {
   ok((await pedir('POST', '/v1/vehiculos', { token: adminA.token_acceso, cuerpo: '[]', raw: true })).status === 400, 'rechaza un cuerpo que no es objeto');
 
   // ───────────────────────── 7. Fuga de información en errores ─────────────────────────
+  const formulario = await pedir('POST', '/v1/auth/login', { cuerpo: `usuario=jefe%40demo.tractotag.test&clave=${CLAVE}`, raw: true, tipo: 'application/x-www-form-urlencoded' });
+  ok(formulario.status === 415, 'solo se acepta JSON: un formulario web responde 415', `dio ${formulario.status}`);
+
   console.log('\n7. Los errores no filtran detalles internos');
   {
     const r = await pedir('GET', `/v1/vehiculos/no-es-un-uuid`, { token: A.token_acceso });

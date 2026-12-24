@@ -189,10 +189,7 @@ class _FormularioUsuarioState extends ConsumerState<FormularioUsuario> {
     if (widget.id != null && _antes == null) {
       final u = ref.watch(usuariosProvider).value?.where((x) => x.id == widget.id).firstOrNull;
       if (u == null) {
-        return Scaffold(
-          appBar: AppBar(),
-          body: const Center(child: CircularProgressIndicator()),
-        );
+        return SinDatos(ref.watch(usuariosProvider).value == null ? null : 'Este usuario ya no está.');
       }
       _antes = u;
       _rol = u.rol;

@@ -32,7 +32,6 @@ Los archivos salen de `python3 tools/generar_logo.py`. El nombre está dibujado,
 1. **El color informa, no decora.** Verde, amarillo y rojo se reservan para el estado de mantenimiento.
 2. **Se lee al sol y se toca con guantes** (RNF-04): contraste AA y botones de 48 px o más.
 3. **El estado nunca va solo en color.** Siempre lleva texto o ícono, para quien no distingue rojo y verde.
-
 4. **El camión es el mapa.** Como en las apps de transporte, lo que se mira llena la pantalla y un panel que se desliza muestra lo que se tocó.
 5. **Una acción principal por pantalla**, en negro, a lo ancho. Lo secundario va en gris.
 6. **Listas, no tarjetas.** Las filas van de borde a borde y las separa una línea. Un fondo de color significa que algo está pendiente.
@@ -97,7 +96,6 @@ Nada por debajo de 12. Las dos fuentes tienen licencia libre (SIL OFL) y **van i
 - Primero qué pasa y luego qué hacer: "Requinteo de tuercas · vencido hace 40 km".
 - Los mensajes sin señal tranquilizan: "Se guarda en el celular y se envía después".
 - Kilometraje con punto de miles (`152.140 km`), dinero en pesos (`$ 850.000`), placa con espacio (`TTA 001`) aunque se guarde sin él.
-
 - Los botones dicen lo que hacen: "Guardar requinteo", "Asignar técnico". No "Aceptar" ni "Enviar".
 - Títulos y etiquetas en minúscula normal, sin mayúsculas sostenidas.
 
@@ -124,15 +122,3 @@ Nada por debajo de 12. Las dos fuentes tienen licencia libre (SIL OFL) y **van i
 5. **La política de datos se acepta a mano:** la casilla nunca viene marcada.
 6. **Pantalla vacía:** dice qué hacer. "No tiene tareas asignadas. El jefe de taller se las asigna."
 7. **Carga inicial:** muestra el avance y permite salir. Con un 410 se repite sola, sin mensaje de error.
-
-### Revisión del 20 de diciembre
-
-| Qué se encontró | Cómo quedó |
-| --- | --- |
-| Piezas del diagrama imposibles de tocar | Franjas por eje de unos 50 px o más y pantalla nueva por eje |
-| Estado solo por color en el diagrama | Marca dentro de la pieza |
-| Áreas de toque de 40 y 44 px | 48 px como mínimo |
-| Bordes de campos casi invisibles (1,6:1) | `bordeCampo` (3,9:1) |
-| Punto amarillo de 2,4:1 | `#B7791F` (3,6:1) |
-| Faltaban pantallas para conductor, jefe, sesión y envío | 9 pantallas nuevas |
-| "¿Dónde es?" de la novedad no tiene campo en la base | La app lo escribe al comienzo de la descripción ("Suspensión: ...") |

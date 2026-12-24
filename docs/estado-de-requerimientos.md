@@ -2,11 +2,10 @@
 
 24 de diciembre de 2026. Compara `docs/matriz-de-requerimientos.md` con lo que existe en el código. Actualizar en cada PR que cambie un estado.
 
-- **Cumple:** se puede hacer desde la app y hay pruebas. Falta comprobarlo en un celular (día 5 de S0).
-- **Falta pantalla:** el servidor lo hace y hay una prueba, pero la app no lo ofrece.
+- **Cumple:** se puede hacer desde la app y hay pruebas. Falta comprobarlo en un celular.
 - **Parcial:** falta una parte del criterio de aceptación.
 
-De los 30 requerimientos funcionales del MVP (los 18 iniciales, RF-21 y 11 agregados en diciembre): 27 cumplen y 3 están parciales, RF-15, RF-30 y RF-38. "Cumple" es según las pruebas automáticas; ninguno se ha comprobado en un taller.
+De los 31 requerimientos funcionales del MVP (los 18 iniciales, RF-21 y 12 agregados en diciembre): 28 cumplen y 3 están parciales, RF-15, RF-30 y RF-38. "Cumple" es según las pruebas automáticas; ninguno se ha comprobado en un taller.
 
 ## Funcionales del MVP
 
@@ -39,14 +38,14 @@ De los 30 requerimientos funcionales del MVP (los 18 iniciales, RF-21 y 11 agreg
 | RF-32 Inspecciones | Cumple | Cualquier posición; rechazada queda en rojo hasta que otra la apruebe (`app-pruebas`) |
 | RF-33 Precios | Cumple | Pestaña Repuestos con total, precio por fila y filtro de los que no tienen; repuestos por vehículo y duración por marca (`app-pruebas`). Avisa cuando un repuesto pasa del 80 % de lo que suele durar, y el reporte PDF y Excel lo incluye. Adelanta parte de RF-20 |
 | RF-35 Horas de motor | Cumple | Ver RF-13 |
+| RF-36 Demostración | Cumple | Probada en emulador con Android 9 y 15, sin red (`demo.yml`) |
 | RF-37 Camiones y buses | Cumple | Siete configuraciones, frenos de aire o hidráulicos, gasolina y tareas por tipo (`verificar-db`, `api-crud`, `app-pruebas`). No hay eléctricos ni articulados |
 | RF-38 Ficha técnica | Parcial | Torque del modelo al requintar, intervalos de 5 motores, repuestos compatibles y duración esperada (`app-pruebas`). Faltan torques importantes: las grapas de Kenworth, Volvo e International y todo lo de Hino, JAC, Foton, Scania y Mercedes-Benz ([lista](repuestos-y-modelos.md)) |
-| RF-36 Demostración | Cumple | Probada en emulador con Android 9 y 15, sin red (`demo.yml`) |
+| RF-39 Luces y códigos | Cumple | 11 luces y 34 códigos con fuente ([lista](repuestos-y-modelos.md)), sin señal (`app-pruebas`). La persona los escribe: la app no se conecta al motor. Vienen de Cummins y Freightliner; otras marcas pueden cambiar |
 
 RF-29 (datos de desgaste) está en exploración: la base guarda la duración y el administrador da o retira el permiso, pero no se vende nada ni hay a quién.
 
 También hay un plan individual (RF-34) para quien maneja su propio camión, con registro por Google (`api-google`, `app-pruebas`, ADR 017). Está apagado hasta configurar `GOOGLE_CLIENT_ID` y falta probarlo con una cuenta real.
-
 
 RF-21 entró al MVP después de la propuesta. De RF-06 faltan las otras combinaciones de remolque (2S2, 3S3). RF-17, el checklist de RF-18, el resto de RF-20, RF-24 y RF-25 son de la fase Crecimiento y no se han empezado.
 
@@ -62,7 +61,7 @@ RF-21 entró al MVP después de la propuesta. De RF-06 faltan las otras combinac
 | RN-07 | Cumple | `crear_tareas_derivadas` |
 | RN-08 | Cumple | `sync_push` |
 | RN-09 | Cumple | `prohibir_borrado` y `bitacora` |
-| RN-10 | Cumple | `validar_tarea` |
+| RN-10 | Cumple | `validar_tarea` y `programar_iniciales` |
 | RN-11 | Cumple | `ajustar_posiciones` |
 | RN-12 | Cumple | La app no envía la intervención; sin ella no hay tarea derivada |
 | RN-13 | Cumple | `desgaste_agregado` |

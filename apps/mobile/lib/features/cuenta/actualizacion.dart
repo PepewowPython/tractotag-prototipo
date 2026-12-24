@@ -62,7 +62,7 @@ class AvisoActualizacion extends ConsumerWidget {
         ].join(' '),
         icono: Icons.system_update_outlined,
         estado: urgente ? Estado.rojo : null,
-        accion: TextButton(onPressed: () => ref.read(enLineaProvider).abrir(v.url), child: const Text('Actualizar')),
+        accion: TextButton(onPressed: () => abrirEnlace(context, ref, v.url), child: const Text('Actualizar')),
       ),
     );
   }

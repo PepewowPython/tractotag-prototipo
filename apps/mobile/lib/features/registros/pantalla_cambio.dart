@@ -95,6 +95,9 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
   String get _escrito => _codigo.text.trim().toUpperCase();
 
   Future<void> _guardar(_Datos d, FlotaResult v) async {
+    // Revisar el código toma un momento: un segundo toque no puede guardar otra vez.
+    if (_guardando) return;
+    _guardando = true;
     final sale = d.sale;
     final existente = d.piezas.where((p) => p.codigo!.toUpperCase() == _escrito).firstOrNull;
     final km = int.tryParse(_km.text);

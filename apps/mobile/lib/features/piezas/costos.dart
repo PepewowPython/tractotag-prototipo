@@ -57,10 +57,7 @@ class RepuestosDelVehiculo extends ConsumerWidget {
     final v = ref.watch(flotaProvider).value?.where((x) => x.datos.id == id).firstOrNull?.datos;
     final repuestos = ref.watch(repuestosDeProvider(id)).value;
     if (v == null || repuestos == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
-      );
+      return SinDatos(ref.watch(flotaProvider).value == null || v != null ? null : 'Este vehículo ya no está en la flota.');
     }
     final total = repuestos.fold(0.0, (n, r) => n + (r.costoCop ?? 0));
     final sinPrecio = repuestos.where((r) => r.costoCop == null).length;

@@ -9,7 +9,8 @@ from urllib.parse import urlparse
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 CATALOGO = RAIZ / "apps/mobile/assets/catalogo"
 leer = lambda n: json.loads((CATALOGO / f"{n}.json").read_text(encoding="utf-8"))
-modelos, repuestos, ficha = leer("modelos"), leer("repuestos"), leer("ficha")
+modelos, repuestos, ficha, tablero = leer("modelos"), leer("repuestos"), leer("ficha"), leer("tablero")
+URGENCIA = {"pare": "No siga", "pronto": "Atiéndala pronto", "atento": "Tenga en cuenta"}
 
 CLASES = {"LLA": "Llanta", "FIA": "Filtro de aceite", "FIC": "Filtro de combustible", "FIR": "Filtro de aire", "EMB": "Embrague",
           "AMO": "Amortiguador", "BOL": "Bolsa de aire", "ARR": "Motor de arranque", "ALT": "Alternador", "CHI": "Bujías",
@@ -90,6 +91,22 @@ Son de vendedores y programas de mantenimiento, no de fabricantes, y casi todas 
 Con fuente, la app sugiere la suspensión, el combustible o los frenos. "Por confirmar": la persona mira el vehículo y elige.
 
 {tabla(["Tipo", "Marca", "Modelo", "Suspensión", "Combustible", "Frenos", "Fuente"], [[TIPOS[m["tipo"]], m["marca"], m["modelo"], {"neumatica": "Bolsas de aire", "ballesta": "Ballestas"}.get(m.get("suspension"), "Por confirmar"), {"gas": "Gas", "diesel": "Diésel"}.get(m.get("combustible"), ""), {"aire": "De aire", "hidraulico": "Hidráulicos"}.get(m.get("frenos"), ""), fuente(m)] for m in modelos])}
+
+## Luces del tablero
+
+Lo que la app dice cuando alguien reporta una luz (RF-39). El manual del vehículo manda.
+
+{tabla(["Luz", "Urgencia", "Qué hacer", "Fuente"], [[l["nombre"], URGENCIA[l["urgencia"]], l["hacer"], fuente(l)] for l in tablero["luces"]])}
+
+## Códigos de falla del motor
+
+El SPN dice qué parte es y el FMI qué le pasa. Con otro número, la app lo guarda sin significado.
+
+{tabla(["SPN", "Parte", "Fuente"], [[str(c["spn"]), c["nombre"], fuente(c)] for c in tablero["codigos"]])}
+
+{tabla(["FMI", "Qué le pasa"], [[str(f["fmi"]), f["nombre"]] for f in tablero["fallas"]])}
+
+Los FMI salen de {fuente(tablero["fallas"][0])}.
 
 ## Suspensión
 

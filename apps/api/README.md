@@ -1,6 +1,6 @@
 # apps/api — API de Tractotag
 
-NestJS 10 sobre Fastify, `pg` y Argon2id: inicio de sesión, sincronización offline y rutas en línea de flota, piezas, catálogo y tareas.
+NestJS 12 sobre Fastify 5, `pg` y Argon2id: inicio de sesión, sincronización offline y rutas en línea de flota, piezas, catálogo y tareas.
 
 ```bash
 make db                # base local con la flota ficticia
@@ -56,11 +56,7 @@ Usuarios ficticios de las semillas, todos con la clave `tractotag-dev`: `jefe@de
 
 ## Dónde está la lógica
 
-Las reglas de la sincronización están en PostgreSQL. Nacieron en la migración `20261130000003` y la versión
-vigente está en `20261222000030_conflictos_por_hora.sql` (`tt.sync_push`) y `20261220000008_conductor_sesiones_reportes.sql` (`tt.sync_pull`). Se prueban con `db/pruebas-sync.sql`
-(`make verificar-db`) y con `apps/api/test/roles.mjs` (`make api-roles`). La guía para la app es
-`docs/sincronizacion.md`. La API valida la forma de la petición, autentica y llama a
-`tt.sync_push` y `tt.sync_pull`.
+Las reglas de la sincronización están en PostgreSQL, en `tt.sync_push` y `tt.sync_pull`; vale la migración más reciente que las define. La API valida la forma de la petición, autentica y las llama. Se prueban con `make verificar-db` y `make api-roles`. La guía para la app es `docs/sincronizacion.md`.
 
 - **Push:** permisos por rol, qué operación acepta cada tabla (los hechos solo se insertan o anulan, RN-09), campos que fija el
   servidor (`creado_por`, `km_actual`, `por_revisar`...), referencias de otra empresa, idempotencia por
@@ -81,13 +77,17 @@ Las rutas en línea que escriben usan `DbService.escribir`, que toma el mismo ca
 | `GOOGLE_CLIENT_ID` | Ingreso con Google. Vacío, queda apagado |
 | `MINUTOS_TOKEN`, `DIAS_REFRESH`, `GRACIA_REFRESH_SEGUNDOS` | Duración de la sesión: 15, 30 y 60 por defecto |
 
+## Dependencias
+
+- **Node:** la imagen y CI usan Node 24 (LTS). El mínimo es 22.12: `file-type`, que llega con NestJS 12, pide Node 22, y el 20 ya no recibe correcciones.
+- **NestJS 12** se publica solo como ESM. La API sigue en CommonJS y lo carga con `require(esm)`, que esas versiones de Node ya traen activo.
+- **`exceljs`:** la 4.4.0 es la última publicada y pide versiones viejas de `unzipper` y `uuid`. `overrides` en `package.json` las sube a las corregidas. `unzipper` solo se usa al leer libros por partes y `uuid` en formatos condicionales; la API solo escribe libros y no usa ninguno de los dos. No aceptar la baja a `exceljs@1.7.0` que sugiere `npm audit fix --force`.
+- **Revisar:** `npm audit --omit=dev`.
+
 ## Antes de desplegar
 
 - **Archivos:** hoy van a una carpeta. En Cloud Run se perderían al reiniciar: hay que cambiar `AlmacenService` por Cloud Storage.
 - **Límite de intentos de login:** cuenta en memoria (10 fallos por usuario y dirección, 100 por dirección, cada 15 minutos). Detrás de un proxy hay que configurar la dirección real del cliente; si no, todos comparten el mismo límite.
 - **Reportes:** se generan en el mismo proceso, uno a la vez. Si se reinicia, el trabajo queda `fallido` a los 10 minutos.
 
-## Pendiente
-
-- `package-lock.json`: correr `npm install` una vez y commitearlo para que CI y Docker usen versiones fijas.
-- Notificaciones (requiere Firebase), pino y Sentry.
+Lo demás que falta para producción está en `docs/arquitectura.md`.

@@ -1,12 +1,12 @@
 # Tractotag — Matriz de requerimientos
 
-28 de noviembre de 2026. Última revisión: 24 de diciembre de 2026 (se agregaron RF-26 a RF-38 y RN-10 a RN-15).
+28 de noviembre de 2026. Última revisión: 24 de diciembre de 2026 (se agregaron RF-26 a RF-39 y RN-10 a RN-15).
 
 Esta matriz traduce la propuesta de la app móvil Tractotag en requerimientos verificables, con prioridad y fase de entrega.
 
 ## Requerimientos funcionales
 
-Son 38 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 y RF-38 los pidió el dueño del proyecto el 24 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
+Son 39 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-39 los pidió el dueño del proyecto el 24 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
 
 | ID | Módulo | Requerimiento | Prioridad | Fase | Criterio de aceptación |
 | --- | --- | --- | --- | --- | --- |
@@ -48,8 +48,9 @@ Son 38 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 1
 | RF-36 | Plataforma | Versión de demostración sin servidor, con datos ficticios | Debería | MVP | Se instala al lado de la app, funciona sin señal y avisa que los datos son ficticios |
 | RF-37 | Flota | Gestionar camiones y buses además de tractocamiones: sus ejes, frenos, piezas y tareas propias | Debe | MVP | Un camión de 2 ejes con frenos hidráulicos y un bus de 3 ejes muestran su diagrama, sin quinta rueda ni remolque, y reciben solo las tareas de su tipo |
 | RF-38 | Catálogo | Ficha técnica por vehículo: torque de requinteo, intervalos del motor, repuestos compatibles y duración esperada, con su fuente | Debe | MVP | Al requintar se ve el torque del modelo en N·m y lb-pie y se avisa si lo escrito se sale; donde no hay ficha, la app lo dice |
+| RF-39 | Novedades | Reportar las luces encendidas del tablero y el código de falla del motor (SPN y FMI), con lo que hay que hacer | Debe | MVP | Al elegir una luz la app dice si puede seguir; el código muestra su significado o avisa que no está en la lista, y los dos quedan en la novedad |
 
-Nota: el backlog ajustó el alcance: el reporte PDF para auditoría PESV (RF-21) entró al MVP, el reporte de novedad del conductor también, y la multiempresa visible (RF-23) pasó a Crecimiento (la base de datos ya es multiempresa).
+Nota: el backlog (`planeacion/`) ajustó el alcance: el reporte PDF para auditoría PESV (RF-21) entró al MVP, el reporte de novedad del conductor también, y la multiempresa visible (RF-23) pasó a Crecimiento (la base de datos ya es multiempresa).
 
 ## Requerimientos no funcionales
 
@@ -106,8 +107,8 @@ Las cifras de esta tabla son metas iniciales para discutir con el equipo, no com
 | RN-07 | Un cambio de llanta o de ballesta crea automáticamente la tarea de requinteo |
 | RN-08 | Un resultado "rechazado" exige al menos una foto y una observación |
 | RN-09 | Los registros no se borran: se anulan con motivo y quedan en la bitácora |
-| RN-10 | Cancelar una tarea exige un motivo y no programa la siguiente. Una tarea cerrada o cancelada no se modifica |
-| RN-11 | La suspensión y el combustible deciden qué posiciones tiene el vehículo. Al cambiarlos, las que sobran se ocultan, sus tareas se cancelan y sus repuestos quedan retirados; el historial se conserva |
+| RN-10 | Cancelar una tarea exige un motivo y no programa la siguiente; tampoco vuelve sola al cambiar el catálogo o el equipo del vehículo. Una tarea cerrada o cancelada no se modifica |
+| RN-11 | Los ejes, la suspensión, los frenos y el combustible deciden qué posiciones tiene el vehículo. Al cambiarlos, las que sobran se ocultan, sus tareas se cancelan y sus repuestos quedan retirados; el historial se conserva |
 | RN-12 | Un repuesto que ya estaba instalado se registra sin trabajo: no crea requinteo |
 | RN-13 | Los datos de desgaste solo se comparten con autorización de la empresa, en promedios de al menos 5 empresas y 30 repuestos, y nunca de un plan individual |
 | RN-14 | Solo un tractocamión lleva remolque, y cada configuración de ejes es para su tipo de vehículo |

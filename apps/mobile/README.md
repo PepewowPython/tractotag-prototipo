@@ -14,6 +14,15 @@ Con la API corriendo (`make db` y `make api`) y un celular con la depuración US
 make app
 ```
 
+`make app` corre `adb reverse tcp:3000 tcp:3000`, que se pierde al desconectar el cable: hay que repetirlo. La API solo escucha en este computador, a propósito, para no exponer en la red las claves de desarrollo.
+
+Sin Flutter instalado, se descarga el artefacto `tractotag-debug-apk` de una corrida de CI y se instala así:
+
+```bash
+adb reverse tcp:3000 tcp:3000
+adb install -r app-debug.apk
+```
+
 En el emulador sirve `flutter run`: la dirección por defecto es `http://10.0.2.2:3000`. Los usuarios ficticios están en
 `apps/api/README.md`. La versión de entrega exige una dirección `https://` en `--dart-define=API_URL=...`.
 
@@ -34,7 +43,6 @@ Los datos salen de `node tools/generar_demo.mjs`. El flujo `demo.yml` arma el AP
 | `make app-emulador` | La app completa en un emulador: Keystore, SQLCipher, cortes de señal, reinicios y envío. En CI se lanza a mano |
 
 `CAPTURAS=/ruta flutter test --update-goldens test/pantallas_test.dart` guarda una imagen de cada pantalla.
-
 
 Los dibujos salen de `assets/plantillas/`, copia de `plantillas/`; CI comprueba que sean iguales. Los modelos, repuestos, torques y motores están en `assets/catalogo/`: todo torque lleva su fuente y `ficha_test.dart` lo exige.
 

@@ -102,6 +102,7 @@ ok((await llamar('POST', '/v1/piezas', { token: tecnico, cuerpo: { tipo_pieza_id
    'el técnico no registra piezas (403)');
 const busca = await llamar('GET', `/v1/piezas?codigo=${encodeURIComponent(`PZ-${sufijo}`)}`, { token: tecnico });
 ok(busca.status === 200 && busca.json.datos.some((p) => p.id === pieza.json.id), 'se busca la pieza por código');
+ok((await llamar('GET', '/v1/piezas?codigo=a&codigo=b', { token: tecnico })).status === 400, 'un código repetido en la búsqueda responde 400, no 500');
 ok((await llamar('GET', `/v1/piezas/${pieza.json.id}`, { token: tecnico })).json.codigo === codigo, 'el técnico ve la ficha de la pieza');
 ok((await llamar('PATCH', `/v1/piezas/${pieza.json.id}`, { token: jefe, cuerpo: { estado: 'instalada' } })).status === 400,
    'el estado no se cambia con PATCH (lo cambian las instalaciones)');

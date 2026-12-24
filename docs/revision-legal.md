@@ -35,7 +35,6 @@ La app guarda cuánto dura cada repuesto y el administrador puede autorizar prom
 - Preguntar si publicar cuánto dura una marca expone a reclamos del fabricante.
 
 
-
 ## El borrador promete cosas que hoy no existen
 
 `docs/borrador-de-politica-de-datos-y-terminos-de-uso.md` no se debe firmar mientras falten:
@@ -59,7 +58,7 @@ La app guarda cuánto dura cada repuesto y el administrador puede autorizar prom
 - **Permisos de Android:** solo internet, estado de la red y notificaciones. No pide ubicación ni contactos.
 - **Ubicación en fotos:** se quita antes de enviarlas.
 - **Copia en el celular:** cifrada, fuera de las copias de seguridad de Android y borrada al cerrar sesión.
-- **Licencias de la API:** permisivas. Queda uno sin licencia declarada, `buffers`, que llega con el generador de Excel (`exceljs`): conviene reemplazarlo o preguntar antes de vender.
+- **Licencias de la API:** permisivas. `buffers`, que no declaraba licencia, salió al actualizar las dependencias el 24 de diciembre; las licencias de las versiones nuevas no se han vuelto a revisar.
 
 ## Para preguntar al abogado, además de lo que ya está en el borrador
 

@@ -21,10 +21,7 @@ class PantallaFicha extends ConsumerWidget {
     final v = ref.watch(flotaProvider).value?.where((x) => x.datos.id == id).firstOrNull?.datos;
     final ficha = ref.watch(fichaTecnicaProvider).value;
     if (v == null || ficha == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
-      );
+      return SinDatos(ref.watch(flotaProvider).value == null || v != null ? null : 'Este vehículo ya no está en la flota.');
     }
     final equipo = (tipo: v.tipo, marca: v.marca, modelo: v.modelo, motor: v.motor);
     final motor = ficha.motor(v.motor);
@@ -139,7 +136,7 @@ class _Fuente extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => TextButton(
     style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 12)),
-    onPressed: () => ref.read(enLineaProvider).abrir(url),
+    onPressed: () => abrirEnlace(context, ref, url),
     child: Text('Fuente: ${Uri.parse(url).host.replaceFirst('www.', '')}'),
   );
 }

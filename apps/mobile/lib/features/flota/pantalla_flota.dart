@@ -150,21 +150,23 @@ class _ListaState extends State<_Lista> {
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
     final flota = widget.flota;
+    // Un filtro que ya no tiene vehículos dejaría la lista vacía sin que se vea por qué.
+    final filtro = flota.any((v) => v.estado == _filtro) ? _filtro : null;
     final vistos = [
       for (final v in flota)
-        if ((_filtro == null || v.estado == _filtro) && v.datos.placa.contains(_busca)) v,
+        if ((filtro == null || v.estado == filtro) && v.datos.placa.contains(_busca)) v,
     ];
     final grupos = {
       for (final MapEntry(key: tipo, value: nombres) in tiposVehiculo.entries)
         nombres.$2: vistos.where((v) => v.datos.tipo == tipo).toList(),
     };
     final filas = <Widget>[
-      if (flota.length > 6)
+      if (flota.length > 6 || _busca.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(Medidas.margen, 8, Medidas.margen, 4),
           child: CampoPlaca(alCambiar: (p) => setState(() => _busca = p)),
         ),
-      if (flota.length > 2)
+      if (flota.length > 2 || filtro != null)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: Medidas.margen, vertical: 4),
@@ -180,7 +182,7 @@ class _ListaState extends State<_Lista> {
                 if (e == null || flota.any((v) => v.estado == e))
                   Pildora(
                     '$nombre ${e == null ? flota.length : flota.where((v) => v.estado == e).length}',
-                    elegida: _filtro == e,
+                    elegida: filtro == e,
                     alTocar: () => setState(() => _filtro = e),
                   ),
             ],

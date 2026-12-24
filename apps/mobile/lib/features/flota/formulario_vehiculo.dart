@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
@@ -229,10 +230,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
     if (!nuevo && _antes == null) {
       final v = ref.watch(flotaProvider).value?.where((x) => x.datos.id == widget.id).firstOrNull?.datos;
       if (v == null) {
-        return Scaffold(
-          appBar: AppBar(),
-          body: const Center(child: CircularProgressIndicator()),
-        );
+        return SinDatos(ref.watch(flotaProvider).value == null ? null : 'Este vehículo ya no está en la flota.');
       }
       _antes = v;
       _tipo = v.tipo;

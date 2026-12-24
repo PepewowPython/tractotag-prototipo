@@ -66,7 +66,7 @@ La vista `estado_posiciones` calcula el color de cada posición (RN-06). La vist
 | `actualizar_estado_pieza` | Se abre o cierra una instalación | Pieza `instalada` o `retirada` (RN-02) |
 | `programar_iniciales` | La API registra un vehículo | Programa sus tareas recurrentes (RF-13) |
 | `cambio_conductor`, `cambio_acople`, `cambio_rol` | Cambia lo que alguien puede ver | Su siguiente pull responde 410 |
-| `limitar_plan` | Activar un tractocamión | En el plan individual solo permite uno |
+| `limitar_plan` | Activar un vehículo con motor | En el plan individual solo permite uno |
 | `anotar_ediciones` | Editar datos maestros y tareas | Anota la hora en que se cambió cada campo (RNF-02) |
 | `registrar_bitacora` | Todo cambio | Guarda el antes y el después, sin claves (RNF-09) |
 | `prohibir_borrado` | Intento de borrar un hecho | Lo impide (RN-09) |

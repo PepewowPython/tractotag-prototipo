@@ -13,6 +13,7 @@ import '../core/db/base_local.dart';
 import '../core/domain/catalogo_referencia.dart';
 import '../core/domain/ficha_tecnica.dart';
 import '../core/domain/plantilla.dart';
+import '../core/domain/tablero.dart';
 import '../core/domain/vehiculo.dart';
 import '../core/network/cliente_api.dart';
 import '../core/platform/boveda.dart';
@@ -217,6 +218,10 @@ final modelosConocidosProvider = FutureProvider<List<ModeloConocido>>(
 );
 final fichaTecnicaProvider = FutureProvider<FichaTecnica>(
   (ref) async => FichaTecnica.deJson(await _texto('assets/catalogo/ficha.json')),
+  retry: (_, _) => null,
+);
+final tableroProvider = FutureProvider<Tablero>(
+  (ref) async => Tablero.deJson(await _texto('assets/catalogo/tablero.json')),
   retry: (_, _) => null,
 );
 final repuestosConocidosProvider = FutureProvider<List<RepuestoConocido>>(

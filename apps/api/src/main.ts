@@ -8,6 +8,8 @@ async function arrancar() {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({ bodyLimit: 5 * 1024 * 1024 }),
+    // Sin los lectores de cuerpo de Nest, que también aceptan formularios. El JSON lo lee Fastify.
+    { bodyParser: false },
   );
   // Rutas del contrato bajo /v1 (contracts/openapi.yaml). /health queda afuera para Cloud Run.
   app.setGlobalPrefix('v1', { exclude: ['health'] });

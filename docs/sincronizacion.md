@@ -37,11 +37,17 @@ El servidor lo calcula y llega en el siguiente pull. La app puede mostrarlo de i
 - El estado de la pieza.
 - `km_actual`, `horas_actual`, `creado_por`, `por_revisar`, `seq` y las fechas de creación.
 
-## Asignar una tarea
+## Cambiar una tarea
 
-Para cancelar una tarea se envía `estado: cancelada` con `motivo_cancelacion`; sin motivo se rechaza (RN-10). Para reprogramarla, solo `vence_km`, `vence_fecha` o `vence_horas`. Una tarea cerrada o cancelada ya no acepta cambios. Al cambiar `vehiculos.suspension` o `combustible`, el servidor ajusta las posiciones y el celular las recibe en la siguiente descarga (RN-11).
+Todo va como `tareas_programadas` update. Una tarea cerrada o cancelada ya no acepta cambios.
 
-El jefe envía `tareas_programadas` update con `asignada_a` (o `null` para quitarla) y **nada más**: el estado lo pone la base. Solo se aceptan técnicos activos. Si la tarea ya se cerró, el cambio se rechaza con "la tarea ya está cerrada" y no la reabre.
+- **Asignar:** el jefe envía `asignada_a` (o `null` para quitarla) y **nada más**: el estado lo pone la base. Solo se aceptan técnicos activos.
+- **Reprogramar:** solo `vence_km`, `vence_fecha` o `vence_horas`.
+- **Cancelar:** `estado: cancelada` con `motivo_cancelacion`; sin motivo se rechaza (RN-10).
+
+## Cambiar el equipo de un vehículo
+
+Al cambiar los ejes, la suspensión, los frenos o el combustible, el servidor ajusta las posiciones y el celular las recibe en la siguiente descarga (RN-11).
 
 ## Dos personas editan lo mismo sin señal
 

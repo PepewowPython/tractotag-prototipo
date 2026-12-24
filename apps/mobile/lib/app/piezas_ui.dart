@@ -55,6 +55,32 @@ class Fila extends StatelessWidget {
   );
 }
 
+/// Pantalla de algo que todavía no se ha leído o que ya no existe. Sin [falta], está cargando.
+class SinDatos extends StatelessWidget {
+  const SinDatos(this.falta, {super.key});
+  final String? falta;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(),
+    body: falta == null
+        ? const Center(child: CircularProgressIndicator())
+        : Padding(padding: const EdgeInsets.all(Medidas.margen), child: Aviso(falta!)),
+  );
+}
+
+/// Abre una dirección en el navegador. Si no hay con qué, lo dice.
+Future<void> abrirEnlace(BuildContext context, WidgetRef ref, String url) async {
+  final mensajes = ScaffoldMessenger.of(context);
+  var abierto = false;
+  try {
+    abierto = await ref.read(enLineaProvider).abrir(url);
+  } on Exception catch (e) {
+    debugPrint('Abrir enlace: $e');
+  }
+  if (!abierto) mensajes.showSnackBar(const SnackBar(content: Text('No hay una app para abrir el enlace en este celular.')));
+}
+
 /// Estado con color, ícono y texto (nunca solo color).
 class TextoEstado extends StatelessWidget {
   const TextoEstado(this.estado, {this.texto, super.key});

@@ -1,9 +1,15 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/proveedores.dart';
 import '../../core/domain/vencimientos.dart';
 import '../registros/formulario.dart';
+
+/// El mismo día, meses atrás. Si ese mes es más corto, su último día: el 31 de marzo menos un mes es el 28 de febrero.
+DateTime haceMeses(DateTime hoy, int meses) =>
+    DateTime(hoy.year, hoy.month - meses, min(hoy.day, DateTime(hoy.year, hoy.month - meses + 1, 0).day));
 
 /// Historial del vehículo para la auditoría PESV (RF-21). Lo arma el servidor, que tiene todo y no solo los últimos 12 meses.
 class PantallaReporte extends ConsumerStatefulWidget {
@@ -27,7 +33,7 @@ class _PantallaReporteState extends ConsumerState<PantallaReporte> {
       _error = null;
     });
     final hoy = DateTime.now();
-    final desde = _meses == null ? null : DateTime(hoy.year, hoy.month - _meses!, hoy.day);
+    final desde = _meses == null ? null : haceMeses(hoy, _meses!);
     final linea = ref.read(enLineaProvider);
     final error = await intentar(() async {
       final url = await linea.reporte(widget.vehiculoId, {

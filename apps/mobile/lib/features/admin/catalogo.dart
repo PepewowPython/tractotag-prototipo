@@ -262,10 +262,7 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
     if (widget.id != null && _antes == null) {
       final p = ref.watch(plantillasProvider).value?.where((x) => x.id == widget.id).firstOrNull;
       if (p == null) {
-        return Scaffold(
-          appBar: AppBar(),
-          body: const Center(child: CircularProgressIndicator()),
-        );
+        return SinDatos(ref.watch(plantillasProvider).value == null ? null : 'Esta tarea ya no está en el catálogo.');
       }
       _antes = p;
       _nombre.text = p.nombre;
@@ -406,10 +403,7 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
     if (widget.id != null && _antes == null) {
       final t = ref.watch(tiposPiezaProvider).value?.where((x) => x.id == widget.id).firstOrNull;
       if (t == null) {
-        return Scaffold(
-          appBar: AppBar(),
-          body: const Center(child: CircularProgressIndicator()),
-        );
+        return SinDatos(ref.watch(tiposPiezaProvider).value == null ? null : 'Esta clase ya no está en el catálogo.');
       }
       _antes = t;
       _nombre.text = t.nombre;

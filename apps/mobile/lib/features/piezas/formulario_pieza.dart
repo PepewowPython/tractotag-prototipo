@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
@@ -41,6 +42,9 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
   }
 
   Future<void> _guardar(List<TodosLosProveedoresResult> proveedores) async {
+    // Revisar el código toma un momento: un segundo toque no puede guardar otra vez.
+    if (_guardando) return;
+    _guardando = true;
     final a = _antes;
     final base = (await ref.read(espacioProvider.future)).base;
     final escrito = _codigo.text.trim().toUpperCase();
@@ -110,10 +114,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
     if (widget.id != null && _antes == null) {
       final p = ref.watch(fichaPiezaProvider(widget.id!)).value;
       if (p == null) {
-        return Scaffold(
-          appBar: AppBar(),
-          body: const Center(child: CircularProgressIndicator()),
-        );
+        return SinDatos(ref.watch(fichaPiezaProvider(widget.id!)).isLoading ? null : 'Esta pieza no está en el celular.');
       }
       _antes = p;
       _codigo.text = p.codigo ?? '';

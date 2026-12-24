@@ -22,7 +22,7 @@ flowchart LR
 | Base local | Drift sobre SQLCipher | `lib/core/db/` |
 | Sincronización | Cola de salida y cursor `seq` | `lib/core/sync/` |
 | Segundo plano y avisos | WorkManager, notificaciones locales | `lib/core/avisos/` |
-| API | NestJS 10 sobre Fastify, `pg` sin ORM | `apps/api/` |
+| API | NestJS 12 sobre Fastify 5, `pg` sin ORM | `apps/api/` |
 | Base | PostgreSQL 16, esquema `tt`, dbmate | `db/` |
 | Contrato | OpenAPI 3.1 | `contracts/openapi.yaml` |
 
@@ -66,7 +66,7 @@ Las pruebas de seguridad y sus resultados están en [pentest](pentest.md).
 | App contra la API real | `make app-api` |
 | App completa en Android 9 y 15 | `make app-emulador` |
 
-CI corre todo en cada pull request, menos los emuladores, que corren al llegar a `main` o a mano. Los avisos de versión están en la ADR 021.
+CI corre todo en cada pull request, menos los emuladores, que corren al llegar a `main` o a mano.
 
 ## Lo que falta para producción
 
@@ -76,6 +76,6 @@ CI corre todo en cada pull request, menos los emuladores, que corren al llegar a
 | Región de los datos | La decide el abogado antes de recibir datos reales |
 | Archivos en Cloud Storage | Hoy van a una carpeta, que en Cloud Run se perdería |
 | Avisos al instante con Firebase | Necesita el proyecto de Google. Hoy el celular revisa cerca de una vez por hora |
-| Firma fija de la app | La llave la crea y guarda el dueño |
+| Firma fija de la app | La llave la crea y guarda el dueño; la de la demo, con `scripts/crear-llave-demo.sh` |
 | Monitoreo y registro de errores | Llega con el despliegue |
 | Borrar la cuenta y los datos de una persona | Hay que definirlo con el abogado; Google Play lo exige |

@@ -42,7 +42,7 @@ export class PiezasController {
     const tipo = tipoPiezaId === undefined ? null : uuid(tipoPiezaId, 'tipo_pieza_id');
     const cursor = leerCursor(pagina);
     const desde = cursor === null ? null : uuid(cursor, 'pagina');
-    const prefijo = codigo === undefined || codigo === '' ? null : `${codigo.replace(/[\\%_]/g, '\\$&')}%`;
+    const prefijo = codigo === undefined || codigo === '' ? null : `${texto(codigo, 'codigo', 60).replace(/[\\%_]/g, '\\$&')}%`;
     return this.db.enSesion(sesion, async (c) => {
       const r = await c.query(
         `SELECT ${COLUMNAS} FROM tt.piezas

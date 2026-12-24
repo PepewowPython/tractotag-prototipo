@@ -319,6 +319,28 @@ BEGIN
   END IF;
 END $$;
 
+-- RF-26: lo que alguien canceló no vuelve solo al cambiar el equipo ni el catálogo; lo que canceló el sistema, sí.
+DO $$
+DECLARE v uuid := '00000000-0000-7000-8000-000000001002'; pl uuid; n int;
+BEGIN
+  SELECT id INTO pl FROM tt.plantillas_tarea WHERE codigo = 'T-REV-EMB' AND empresa_id = '00000000-0000-7000-8000-000000000001';
+  UPDATE tt.tareas_programadas SET estado = 'cancelada', motivo_cancelacion = 'No aplica'
+  WHERE vehiculo_id = v AND plantilla_id = pl AND estado IN ('pendiente', 'asignada');
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n = 0 THEN RAISE EXCEPTION 'TAREAS: no había revisión de embrague para cancelar'; END IF;
+  UPDATE tt.vehiculos SET suspension = 'neumatica' WHERE id = v;
+  UPDATE tt.vehiculos SET suspension = 'ballesta' WHERE id = v;
+  UPDATE tt.plantillas_tarea SET intervalo_km = intervalo_km + 1 WHERE id = pl;
+  PERFORM tt.programar_iniciales(v);
+  IF EXISTS (SELECT 1 FROM tt.tareas_programadas WHERE vehiculo_id = v AND plantilla_id = pl AND estado IN ('pendiente', 'asignada')) THEN
+    RAISE EXCEPTION 'TAREAS: una tarea cancelada volvió sola';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM tt.tareas_programadas t JOIN tt.posiciones p ON p.id = t.posicion_id
+                 WHERE p.vehiculo_id = v AND p.codigo = 'T2-I-BAL' AND t.estado = 'pendiente') THEN
+    RAISE EXCEPTION 'TAREAS: al volver a ballesta no se programaron sus tareas';
+  END IF;
+END $$;
+
 RESET ROLE;
 -- 11. Desgaste: nada sale con menos de 5 empresas que aceptaron, aunque se pida, y la API no puede consultarlo.
 DO $$

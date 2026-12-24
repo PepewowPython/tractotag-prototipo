@@ -5,7 +5,9 @@ import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tractotag/app/piezas_ui.dart';
 import 'package:tractotag/app/proveedores.dart';
 import 'package:tractotag/core/db/base_local.dart';
 import 'package:tractotag/core/domain/plantilla.dart';
@@ -13,6 +15,7 @@ import 'package:tractotag/core/network/cliente_api.dart';
 import 'package:tractotag/core/sync/motor_sync.dart';
 import 'package:tractotag/features/auth/sesion.dart';
 import 'package:tractotag/features/cuenta/actualizacion.dart';
+import 'package:tractotag/features/vehiculo/pantalla_reporte.dart' show haceMeses;
 import 'package:tractotag/main.dart';
 import 'package:tractotag/core/platform/cuenta_google.dart';
 
@@ -1627,6 +1630,145 @@ void main() {
     await t.tap(find.text('Compartir promedios'));
     await _asentar(t);
     expect(linea.pedidos.single.$2, {'comparte': true});
+  });
+
+  probar('luces del tablero y código de falla: dice qué hacer y queda en la novedad', (t) async {
+    final base = await abrir(t, sesion: _conductor);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await t.tap(find.text('Reportar novedad'));
+    await _asentar(t);
+    await t.tap(find.text('Luz del tablero'));
+    await _asentar(t);
+    await t.tap(find.text('Guardar novedad'));
+    await _asentar(t);
+    expect(find.text('Elija la luz, escriba el código o cuente qué pasa.'), findsOneWidget);
+    for (final l in ['Revisar motor (ámbar)', 'Temperatura del motor', 'Escape caliente']) {
+      await t.ensureVisible(find.text(l));
+      await t.tap(find.text(l));
+      await _asentar(t);
+    }
+    await t.tap(find.text('Escape caliente')); // se quita
+    await _asentar(t);
+    expect(find.textContaining('Tenga en cuenta.'), findsNothing);
+    // Lo más urgente va primero.
+    expect(t.getTopLeft(find.textContaining('No siga. Temp')).dy, lessThan(t.getTopLeft(find.textContaining('Atiéndala pronto. Rev')).dy));
+    await captura(t, 'novedad-tablero');
+    await t.ensureVisible(find.byKey(const Key('fmi')));
+    await t.enterText(find.byKey(const Key('fmi')), '0');
+    await t.tap(find.text('Guardar novedad'));
+    await _asentar(t);
+    expect(find.textContaining('Escriba también el SPN'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('spn')), '999999');
+    await _asentar(t);
+    expect(find.textContaining('no está en la lista'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('spn')), '110');
+    await _asentar(t);
+    expect(find.text('Temperatura del refrigerante: por encima de lo normal, nivel más grave'), findsOneWidget);
+    await captura(t, 'novedad-codigo');
+    await t.tap(find.text('Guardar novedad'));
+    await _asentar(t);
+    final cola = (await t.runAsync(() => base.cola().get()))!;
+    expect(
+      (jsonDecode(cola.single.datos) as Map)['descripcion'],
+      'Luz del tablero: Temperatura del motor, Revisar motor (ámbar). '
+      'SPN 110 FMI 0, Temperatura del refrigerante: por encima de lo normal, nivel más grave',
+    );
+  });
+
+  probar('luces del tablero: con la letra al doble nada se desborda', (t) async {
+    await abrir(t, sesion: _conductor, letra: 2);
+    GoRouter.of(t.element(find.text('TTA 001'))).push('/novedad/v1').ignore();
+    await _asentar(t);
+    await t.ensureVisible(find.text('Luz del tablero'));
+    await t.tap(find.text('Luz del tablero'));
+    await _asentar(t);
+    await t.ensureVisible(find.text('Parar motor (roja)'));
+    await t.tap(find.text('Parar motor (roja)'));
+    await _asentar(t);
+    expect(t.takeException(), isNull);
+    for (final p in find.byType(Pildora).evaluate()) {
+      expect(p.size!.height, greaterThanOrEqualTo(48));
+    }
+    await expectLater(t, meetsGuideline(textContrastGuideline));
+  });
+
+  test('el período del reporte no se corre en los meses cortos', () {
+    expect(haceMeses(DateTime(2027, 3, 31), 1), DateTime(2027, 2, 28));
+    expect(haceMeses(DateTime(2027, 1, 15), 3), DateTime(2026, 10, 15));
+  });
+
+  probar('dos toques seguidos en guardar registran una sola vez', (t) async {
+    final base = await abrir(t, sesion: _jefa);
+    await t.tap(find.text('Repuestos'));
+    await _asentar(t);
+    await t.tap(find.text('Registrar repuesto'));
+    await _asentar(t);
+    await t.tap(find.text('Llanta'));
+    await t.enterText(find.byKey(const Key('codigo')), 'll-300');
+    await _asentar(t);
+    // El segundo toque llega mientras se revisa el código en la base.
+    t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Guardar repuesto')).onPressed!
+      ..call()
+      ..call();
+    await _asentar(t);
+    expect([for (final c in (await t.runAsync(() => base.cola().get()))!) c.tabla], ['piezas']);
+  });
+
+  probar('cambio de pieza: dos toques seguidos no lo guardan dos veces', (t) async {
+    final base = await abrir(t);
+    await irACambio(t);
+    await t.tap(find.text('Desgaste'));
+    await t.enterText(find.byKey(const Key('codigo')), 'll-200');
+    await _asentar(t);
+    // El segundo toque llega mientras se revisa el código en la base.
+    t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Guardar cambio')).onPressed!
+      ..call()
+      ..call();
+    await _asentar(t);
+    expect((await t.runAsync(() => base.cola().get()))!, hasLength(4));
+  });
+
+  probar('remolque: dos toques seguidos lo enganchan una sola vez', (t) async {
+    final base = await abrir(t);
+    await t.tap(find.text('TTC 118'));
+    await _asentar(t);
+    await bajarHasta(t, 'Sin remolque');
+    await t.tap(find.text('Sin remolque'));
+    await _asentar(t);
+    t.widget<InkWell>(find.ancestor(of: find.text('R 11111'), matching: find.byType(InkWell)).first).onTap!
+      ..call()
+      ..call();
+    await _asentar(t);
+    expect((await t.runAsync(() => base.cola().get()))!, hasLength(2));
+  });
+
+  probar('flota: un filtro que se queda sin vehículos no deja la lista vacía', (t) async {
+    final base = await abrir(t);
+    await t.tap(find.text('Con vencidas 1'));
+    await _asentar(t);
+    expect(find.text('TTC 118'), findsNothing);
+    await t.runAsync(
+      () => base.aplicarPagina(
+        {
+          'tareas_programadas': [
+            {..._t('t1', 'v1', 152040, 'v1-T2-I-LLA-EXT'), 'estado': 'cancelada'},
+          ],
+        },
+        6,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await _asentar(t);
+    expect(find.text('TTC 118'), findsOneWidget);
+  });
+
+  probar('editar un vehículo que ya no está: lo dice en vez de quedarse cargando', (t) async {
+    await abrir(t, sesion: _jefa);
+    GoRouter.of(t.element(find.text('TTA 001'))).push('/vehiculo/no-existe/editar').ignore();
+    await _asentar(t);
+    expect(find.text('Este vehículo ya no está en la flota.'), findsOneWidget);
   });
 
   probar('lo que se toca mide al menos 48 y el texto contrasta', (t) async {

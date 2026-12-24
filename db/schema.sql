@@ -1840,7 +1840,13 @@ BEGIN
   WHERE v.id = p_vehiculo AND (p.tipo_posicion IS NULL OR pos.id IS NOT NULL)
     AND NOT EXISTS (SELECT 1 FROM tt.tareas_programadas t
                     WHERE t.vehiculo_id = v.id AND t.plantilla_id = p.id AND t.posicion_id IS NOT DISTINCT FROM pos.id
-                      AND t.estado IN ('pendiente', 'asignada'));
+                      AND t.estado IN ('pendiente', 'asignada'))
+    -- RF-26: si lo último que pasó con esa tarea es que alguien la canceló, no vuelve sola. Las que canceló el sistema, sí.
+    AND NOT coalesce((SELECT t.estado = 'cancelada' AND t.motivo_cancelacion NOT LIKE 'El vehículo cambió de %'
+                             AND t.motivo_cancelacion <> 'Se anuló el trabajo que la programó'
+                      FROM tt.tareas_programadas t
+                      WHERE t.vehiculo_id = v.id AND t.plantilla_id = p.id AND t.posicion_id IS NOT DISTINCT FROM pos.id
+                      ORDER BY t.seq DESC LIMIT 1), false);
   GET DIAGNOSTICS n = ROW_COUNT;
   RETURN n;
 END $$;
