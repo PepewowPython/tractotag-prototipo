@@ -107,7 +107,11 @@ Los intervalos son un punto de partida y el administrador los cambia en el catá
 | --- | --- | --- |
 | Calibración de válvulas | 800.000 km | [Cummins X15](https://mart.cummins.com/imagelibrary/data/assetfiles/0059609.pdf) |
 | Cambio de bujías (gas) | 1.500 horas de motor | [Cummins L9N](https://www.cummins.com/es-la/engines/products/l9n-2018), motor de la misma familia; el del ISX12N no se encontró |
+| Aceite de motor y filtro | 25.000 km o 180 días | Catálogo inicial; Cummins da unos 40.000 km para trabajo severo del X15 |
+| Aceite de caja | 95.000 km o 1 año | [Eaton](https://www.eaton.com.cn/cn/zh-cn/products/transmissions/lubricants/eaton-transmission-and-clutch-lubrication-specifications.html), aceite mineral: 60.000 millas. Con sintético, hasta 800.000 km en carretera |
+| Aceite de diferencial | 160.000 km o 1 año | [Prevost](https://techpub.prevostcar.com/content/media/18816/view), aceite mineral: 100.000 millas. Con sintético, hasta 800.000 km en carretera |
+| Cambio de refrigerante | 400.000 km o 4 años | [Cummins X15](https://mart.cummins.com/imagelibrary/data/assetfiles/0059609.pdf): 250.000 millas o 48 meses |
 | Filtro de combustible | 40.000 km | Trabajo severo del Cummins X15, unas 25.000 millas |
-| Refrigerante | 180 días | [Resumen de un tercero](https://heavyvehicleinspection.com/blog/post/cummins-isx15-maintenance-schedule) |
+| Revisión de refrigerante | 180 días | [Resumen de un tercero](https://heavyvehicleinspection.com/blog/post/cummins-isx15-maintenance-schedule) |
 | Embrague | 30.000 km o 180 días | Cercano al engrase de [Eaton](https://www.eaton.com.cn/cn/zh-cn/products/transmissions/lubricants/eaton-transmission-and-clutch-lubrication-specifications.html), 32.000 km; las fuentes no coinciden |
-| Filtro de aire, correa, turbo, crucetas, bolsas de aire, amortiguadores, bandas | Ver el catálogo | Supuestos nuestros, sin fuente |
+| Niveles y fugas, filtro de aire, correa, turbo, crucetas, bolsas de aire, amortiguadores, bandas | Ver el catálogo | Supuestos nuestros, sin fuente |

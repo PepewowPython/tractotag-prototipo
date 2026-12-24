@@ -28,7 +28,7 @@ App móvil (Android, APK) para controlar las piezas reemplazables y las tareas d
 | `db/schema.sql` | Esquema de referencia; CI comprueba que las migraciones den lo mismo |
 | `db/pruebas*.sql` | Reglas de negocio (7 pruebas), permisos del rol de la app y semillas |
 | `scripts/verificar-db.sh` | Verificación completa de la base; la misma que corre CI |
-| `plantillas/3s2.json` | Plantilla del diagrama 3S2: 80 posiciones con coordenadas |
+| `plantillas/3s2.json` | Plantilla del diagrama 3S2: 133 posiciones, según la suspensión y el combustible |
 | `tools/` | Generadores de la plantilla 3S2 |
 | `diseno/pantallas/` | Pantallas del MVP (formato del editor de diseño de Claude) |
 

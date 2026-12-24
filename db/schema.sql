@@ -1677,6 +1677,10 @@ LANGUAGE sql AS $$
                                    intervalo_horas, datos_requeridos)
   SELECT p_empresa, x.codigo, x.nombre, x.sistema, x.tipo_posicion, x.km, x.dias, x.horas, x.datos::jsonb
   FROM (VALUES
+       ('T-REV-NIV', 'Revisión de niveles y fugas (aceite, refrigerante)', 'motor', 'MOT', NULL, 7, NULL, '[]'),
+       ('T-ACE-CAJ', 'Cambio de aceite de caja', 'transmision', 'CAJ', 95000, 365, NULL, '[{"clave":"litros","tipo":"numero","min":1},{"clave":"referencia_aceite","tipo":"texto"}]'),
+       ('T-ACE-DIF', 'Cambio de aceite de diferencial', 'transmision', 'DIF', 160000, 365, NULL, '[{"clave":"litros","tipo":"numero","min":1},{"clave":"referencia_aceite","tipo":"texto"}]'),
+       ('T-CAM-REF', 'Cambio de refrigerante', 'motor', 'RAD', 400000, 1460, NULL, '[{"clave":"litros","tipo":"numero","min":1}]'),
        ('T-FIL-COM', 'Cambio de filtro de combustible', 'motor', 'FIC', 40000, NULL, NULL, '[]'),
        ('T-FIL-AIR', 'Revisión de filtro de aire', 'motor', 'FIR', 40000, 180, NULL, '[]'),
        ('T-REV-COR', 'Revisión de correa y tensor', 'motor', 'COR', 40000, 180, NULL, '[]'),

@@ -202,13 +202,19 @@ final repuestosDeProvider = StreamProvider.autoDispose.family<List<RepuestosDeRe
   yield* (await ref.watch(espacioProvider.future)).base.repuestosDe(vehiculo).watch();
 }, retry: (_, _) => null);
 
+/// Con load y no con loadString: ese guarda la lectura a medias, y en las pruebas la siguiente se queda esperándola.
+Future<String> _texto(String archivo) async {
+  final d = await rootBundle.load(archivo);
+  return utf8.decode(d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes));
+}
+
 /// Las listas que trae la app: modelos de tractocamión y repuestos.
 final modelosConocidosProvider = FutureProvider<List<ModeloConocido>>(
-  (ref) async => ModeloConocido.deJson(await rootBundle.loadString('assets/catalogo/modelos.json')),
+  (ref) async => ModeloConocido.deJson(await _texto('assets/catalogo/modelos.json')),
   retry: (_, _) => null,
 );
 final repuestosConocidosProvider = FutureProvider<List<RepuestoConocido>>(
-  (ref) async => RepuestoConocido.deJson(await rootBundle.loadString('assets/catalogo/repuestos.json')),
+  (ref) async => RepuestoConocido.deJson(await _texto('assets/catalogo/repuestos.json')),
   retry: (_, _) => null,
 );
 
@@ -254,8 +260,7 @@ final trabajosProvider = StreamProvider.autoDispose.family<List<TrabajosDeResult
 /// El dibujo de una configuración, o null si la app no lo trae.
 final plantillaProvider = FutureProvider.family<Plantilla?, String?>((ref, configuracion) async {
   if (configuracion != '3S2') return null;
-  final datos = await rootBundle.load('assets/plantillas/3s2.json');
-  return Plantilla.deJson(utf8.decode(datos.buffer.asUint8List(datos.offsetInBytes, datos.lengthInBytes)));
+  return Plantilla.deJson(await _texto('assets/plantillas/3s2.json'));
 }, retry: (_, _) => null);
 
 /// La flota con su estado, lo más urgente primero.
