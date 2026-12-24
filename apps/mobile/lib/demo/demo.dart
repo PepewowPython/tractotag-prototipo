@@ -9,6 +9,8 @@ import 'package:uuid/uuid.dart';
 
 import '../app/proveedores.dart';
 import '../core/db/base_local.dart';
+import '../core/domain/plantilla.dart';
+import '../core/domain/vehiculo.dart';
 import '../core/network/cliente_api.dart';
 import '../features/auth/sesion.dart';
 import '../features/cuenta/actualizacion.dart';
@@ -121,7 +123,7 @@ class ApiDemo implements ApiSync {
           (efectos['tareas_programadas'] ??= []).addAll([...await _alCerrar(id, d), ...await _alCambiarPieza(id, d)]);
         case ('instalaciones', _):
           (efectos['piezas'] ??= []).add(await _estadoDePieza(id));
-        case ('vehiculos', 'update') when d.containsKey('suspension') || d.containsKey('combustible'):
+        case ('vehiculos', 'update') when const ['suspension', 'combustible', 'frenos', 'configuracion'].any(d.containsKey):
           for (final MapEntry(key: t, value: filas) in (await _ajustarPosiciones(id)).entries) {
             (efectos[t] ??= []).addAll(filas);
           }
@@ -189,9 +191,10 @@ class ApiDemo implements ApiSync {
     if (d['tipo'] != 'cambio_pieza' || d['posicion_id'] == null) return const [];
     final pieza = await (_base.select(_base.piezas)..where((x) => x.id.equals(d['pieza_entra_id']! as String))).getSingle();
     final tipo = await (_base.select(_base.tiposPieza)..where((x) => x.id.equals(pieza.tipoPiezaId))).getSingle();
+    final v = await (_base.select(_base.vehiculos)..where((x) => x.id.equals(d['vehiculo_id']! as String))).getSingle();
     return [
       for (final p in await _base.select(_base.plantillasTarea).get())
-        if (p.activo && p.disparador == 'cambio:${tipo.tipoPosicion}' && p.kmTrasDisparo != null)
+        if (p.activo && p.disparador == 'cambio:${tipo.tipoPosicion}' && p.kmTrasDisparo != null && aplicaA(p.aplicaA, v.tipo))
           _tarea(id, p, d['vehiculo_id']! as String, d['posicion_id']! as String, km: (d['km']! as int) + p.kmTrasDisparo!),
     ];
   }
@@ -206,7 +209,11 @@ class ApiDemo implements ApiSync {
   /// Como tt.ajustar_posiciones: enciende las posiciones que le tocan al vehículo, apaga las demás y cierra lo que tenían abierto.
   Future<Map<String, List<Registro>>> _ajustarPosiciones(String vehiculo) async {
     final v = (await _base.flota().get()).firstWhere((x) => x.id == vehiculo);
-    final validas = await posicionesDemo(vehiculo, v.tipo, v.suspension, v.combustible);
+    final validas = await posicionesDemo(vehiculo, v.tipo, v.configuracion, {
+      'suspension': v.suspension,
+      'combustible': v.combustible,
+      'frenos': v.frenos,
+    });
     final codigos = {for (final p in validas) p['codigo']};
     final antes = await (_base.select(_base.posiciones)..where((p) => p.vehiculoId.equals(vehiculo))).get();
     final idDe = {for (final p in antes) p.codigo: p.id};
@@ -248,9 +255,9 @@ class ApiDemo implements ApiSync {
               'posicion_id': t.posicionId,
               'plantilla_id': t.plantillaId,
               'estado': 'cancelada',
-              'motivo_cancelacion': 'El vehículo cambió de suspensión o de combustible',
+              'motivo_cancelacion': 'El vehículo cambió de equipo',
             },
-        ...await primerasTareas(vehiculo, v.km, posiciones: encendidas),
+        ...await primerasTareas(vehiculo, v.tipo, v.km, posiciones: encendidas),
       ],
       'instalaciones': [
         for (final i in instaladas)
@@ -262,7 +269,7 @@ class ApiDemo implements ApiSync {
             'km_desde': i.kmDesde,
             'hasta': ahora,
             'km_hasta': v.km,
-            'motivo_retiro': 'Cambio de suspensión o de combustible',
+            'motivo_retiro': 'Cambio de equipo del vehículo',
           },
       ],
       'piezas': [
@@ -273,18 +280,22 @@ class ApiDemo implements ApiSync {
   }
 
   Future<List<Registro>> _enLaFlota(String plantilla) async => [
-    for (final v in await _base.flota().get()) ...await primerasTareas(v.id, v.km, solo: plantilla),
+    for (final v in await _base.flota().get()) ...await primerasTareas(v.id, v.tipo, v.km, solo: plantilla),
   ];
 
   /// Como tt.programar_iniciales: las tareas que se repiten, desde el kilometraje de hoy.
-  Future<List<Registro>> primerasTareas(String vehiculo, int km, {String? solo, List<Registro>? posiciones}) async {
+  Future<List<Registro>> primerasTareas(String vehiculo, String tipo, int km, {String? solo, List<Registro>? posiciones}) async {
     final lugares =
         posiciones?.map((p) => (p['id']! as String, p['tipo']! as String)).toList() ??
         [for (final p in await _base.posicionesDe(vehiculo).get()) (p.id, p.tipo)];
     final hoy = DateTime.now();
     return [
       for (final p in await _base.select(_base.plantillasTarea).get())
-        if (p.activo && p.disparador == null && (solo == null || p.id == solo) && (p.intervaloKm != null || p.intervaloDias != null))
+        if (p.activo &&
+            aplicaA(p.aplicaA, tipo) &&
+            p.disparador == null &&
+            (solo == null || p.id == solo) &&
+            (p.intervaloKm != null || p.intervaloDias != null))
           for (final posicion
               in p.tipoPosicion == null
                   ? [null]
@@ -305,13 +316,13 @@ class ApiDemo implements ApiSync {
 }
 
 /// Las posiciones que le tocan a un vehículo, como tt.instanciar_posiciones: las que tienen "solo" dependen de su equipo.
-Future<List<Registro>> posicionesDemo(String vehiculo, String tipo, String suspension, String combustible) async {
-  final plantilla = jsonDecode(await rootBundle.loadString('assets/plantillas/3s2.json')) as Map<String, dynamic>;
-  final equipo = {'suspension': suspension, 'combustible': combustible};
+Future<List<Registro>> posicionesDemo(String vehiculo, String tipo, String? configuracion, Map<String, String> equipo) async {
+  final plantilla =
+      jsonDecode(await rootBundle.loadString('assets/plantillas/${(configuracion ?? '3S2').toLowerCase()}.json')) as Map<String, dynamic>;
   final unidad = tipo == 'remolque' ? 'R' : 'T';
   return [
     for (final p in (plantilla['posiciones'] as List).cast<Map<String, dynamic>>())
-      if (p['unidad'] == unidad && ((p['solo'] as Map?) ?? const {}).entries.every((s) => equipo[s.key] == s.value))
+      if (p['unidad'] == unidad && leToca(p['solo'] as Map?, equipo))
         {
           for (final c in ['codigo', 'nombre', 'sistema', 'tipo', 'eje', 'lado']) c: p[c],
           'id': _id('$vehiculo/${p['codigo']}'),
@@ -335,19 +346,22 @@ class EnLineaDemo implements EnLinea {
   Future<void> crearVehiculo(Map<String, Object?> d) async {
     final id = d['id']! as String;
     final km = d['km_inicial'] as int? ?? 0;
-    final posiciones = await posicionesDemo(
-      id,
-      d['tipo']! as String,
-      d['suspension'] as String? ?? 'ballesta',
-      d['combustible'] as String? ?? 'diesel',
-    );
-    final tareas = await ApiDemo((await _espacio()).base, () async => const {}).primerasTareas(id, km, posiciones: posiciones);
+    final posiciones = await posicionesDemo(id, d['tipo']! as String, d['configuracion'] as String?, {
+      'suspension': d['suspension'] as String? ?? 'ballesta',
+      'combustible': d['combustible'] as String? ?? 'diesel',
+      'frenos': d['frenos'] as String? ?? 'aire',
+    });
+    final tareas = await ApiDemo(
+      (await _espacio()).base,
+      () async => const {},
+    ).primerasTareas(id, d['tipo']! as String, km, posiciones: posiciones);
     await _escribir({
       'vehiculos': [
         {
-          for (final c in ['id', 'tipo', 'placa', 'configuracion', 'marca', 'modelo', 'anio', 'vin']) c: d[c],
+          for (final c in ['id', 'tipo', 'placa', 'configuracion', 'marca', 'modelo', 'anio', 'vin', 'motor']) c: d[c],
           'suspension': d['suspension'] ?? 'ballesta',
           'combustible': d['combustible'] ?? 'diesel',
+          'frenos': d['frenos'] ?? 'aire',
           'km_actual': km,
           'activo': true,
         },

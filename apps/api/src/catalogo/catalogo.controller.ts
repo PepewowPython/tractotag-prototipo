@@ -15,9 +15,19 @@ const ADMIN = ['administrador'] as const;
 const TIPO_COLUMNAS = 'id, codigo, nombre, sistema, tipo_posicion, vida_util_km, vida_util_dias, activo';
 const TIPO_EDITABLES = ['codigo', 'nombre', 'sistema', 'tipo_posicion', 'vida_util_km', 'vida_util_dias', 'activo'] as const;
 const PLANTILLA_COLUMNAS = `id, codigo, nombre, sistema, tipo_posicion, intervalo_km, intervalo_dias, intervalo_horas,
-  aviso_pct, disparador, km_tras_disparo, datos_requeridos, activo`;
+  aviso_pct, disparador, km_tras_disparo, datos_requeridos, aplica_a, activo`;
 const PLANTILLA_EDITABLES = ['codigo', 'nombre', 'sistema', 'tipo_posicion', 'intervalo_km', 'intervalo_dias',
-  'intervalo_horas', 'aviso_pct', 'disparador', 'km_tras_disparo', 'datos_requeridos', 'activo'] as const;
+  'intervalo_horas', 'aviso_pct', 'disparador', 'km_tras_disparo', 'datos_requeridos', 'aplica_a', 'activo'] as const;
+const TIPOS_VEHICULO = ['tractocamion', 'camion', 'bus', 'remolque'];
+
+// A qué vehículos se les programa la tarea. null: a todos los que tengan esa posición.
+function aplicaA(v: unknown): string[] | null {
+  if (v === undefined || v === null) return null;
+  if (!Array.isArray(v) || v.length === 0 || v.some((x) => !TIPOS_VEHICULO.includes(x))) {
+    throw new BadRequestException(`aplica_a debe ser null o una lista con: ${TIPOS_VEHICULO.join(', ')}`);
+  }
+  return v;
+}
 
 function activo(v: unknown): boolean {
   if (typeof v !== 'boolean') throw new BadRequestException('activo debe ser true o false');
@@ -112,8 +122,8 @@ export class CatalogoController {
     return this.db.escribir(sesion, async (c) => {
       const r = await traducirErrorDb(() => c.query(
         `INSERT INTO tt.plantillas_tarea (id, empresa_id, codigo, nombre, sistema, tipo_posicion, intervalo_km, intervalo_dias,
-                                          intervalo_horas, aviso_pct, disparador, km_tras_disparo, datos_requeridos)
-         VALUES (coalesce($13::uuid, tt.uuid_v7()), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)
+                                          intervalo_horas, aviso_pct, disparador, km_tras_disparo, datos_requeridos, aplica_a)
+         VALUES (coalesce($13::uuid, tt.uuid_v7()), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $14)
          RETURNING ${PLANTILLA_COLUMNAS}`,
         [sesion.empresaId, codigo, nombre, sistema,
          opcional(body.tipo_posicion, (x) => texto(x, 'tipo_posicion', 20)),
@@ -123,7 +133,7 @@ export class CatalogoController {
          body.aviso_pct === undefined ? 10 : entero(body.aviso_pct, 'aviso_pct', 0, 100),
          opcional(body.disparador, (x) => texto(x, 'disparador', 60)),
          opcional(body.km_tras_disparo, (x) => entero(x, 'km_tras_disparo', 1, 2_000_000_000)),
-         JSON.stringify(body.datos_requeridos === undefined ? [] : datosRequeridos(body.datos_requeridos)), idOpcional(body.id)],
+         JSON.stringify(body.datos_requeridos === undefined ? [] : datosRequeridos(body.datos_requeridos)), idOpcional(body.id), aplicaA(body.aplica_a)],
       ));
       return r.rows[0];
     });
@@ -146,6 +156,7 @@ export class CatalogoController {
     if ('aviso_pct' in body) v.aviso_pct = entero(body.aviso_pct, 'aviso_pct', 0, 100);
     if ('disparador' in body) v.disparador = opcional(body.disparador, (x) => texto(x, 'disparador', 60));
     if ('km_tras_disparo' in body) v.km_tras_disparo = opcional(body.km_tras_disparo, (x) => entero(x, 'km_tras_disparo', 1, 2_000_000_000));
+    if ('aplica_a' in body) v.aplica_a = aplicaA(body.aplica_a);
     if ('datos_requeridos' in body) v.datos_requeridos = JSON.stringify(datosRequeridos(body.datos_requeridos));
     if ('activo' in body) v.activo = activo(body.activo);
     const claves = Object.keys(v);

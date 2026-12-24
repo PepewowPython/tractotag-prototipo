@@ -35,12 +35,22 @@ SELECT * FROM (VALUES
   (212, 'remolque', 'R91002', 'Remolques Z', 'Furgón',     2019, 401000, NULL, 202),
   (213, 'remolque', 'R91003', 'Remolques Q', 'Estacas',    2021, 198000, NULL, 203),
   (214, 'remolque', 'R91004', 'Remolques Q', 'Cisterna',   2017, 555000, NULL, 206),
-  (215, 'remolque', 'R91005', 'Remolques Q', 'Portacontenedor', 2023, 90500, NULL, NULL)
+  (215, 'remolque', 'R91005', 'Remolques Q', 'Portacontenedor', 2023, 90500, NULL, NULL),
+  (221, 'camion', 'CMA110', 'Marca D', 'Modelo L', 2021, 128400, NULL, NULL),
+  (222, 'camion', 'CMB220', 'Marca E', 'Modelo M', 2017, 356900, NULL, NULL),
+  (231, 'bus', 'BSA310', 'Marca F', 'Modelo R', 2020, 287300, NULL, NULL),
+  (232, 'bus', 'BSB420', 'Marca G', 'Modelo S', 2023,  74100, NULL, NULL)
 ) AS x(n, tipo, placa, marca, modelo, anio, km, conductor, tracto);
 
-INSERT INTO vehiculos (id, empresa_id, tipo, placa, marca, modelo, anio, configuracion, conductor_id, creado_por)
-SELECT pg_temp.demo(f.n), e.id, f.tipo::tipo_unidad, f.placa, f.marca, f.modelo, f.anio, '3S2', pg_temp.demo(f.conductor), e.jefe
-FROM flota f, e ON CONFLICT (id) DO NOTHING;
+-- Ejes, suspensión, frenos y combustible de los que no son 3S2 de ballesta (RF-27, RF-37).
+CREATE TEMP TABLE equipo ON COMMIT DROP AS
+SELECT * FROM (VALUES (221, 'C2S', 'ballesta', 'hidraulico', 'diesel'), (222, 'C3', 'ballesta', 'aire', 'diesel'),
+  (231, 'B2', 'neumatica', 'aire', 'gas'), (232, 'B2S', 'ballesta', 'hidraulico', 'gasolina')) AS x(n, ejes, suspension, frenos, combustible);
+
+INSERT INTO vehiculos (id, empresa_id, tipo, placa, marca, modelo, anio, configuracion, suspension, frenos, combustible, conductor_id, creado_por)
+SELECT pg_temp.demo(f.n), e.id, f.tipo::tipo_unidad, f.placa, f.marca, f.modelo, f.anio, coalesce(q.ejes, '3S2'), coalesce(q.suspension, 'ballesta'),
+       coalesce(q.frenos, 'aire'), coalesce(q.combustible, 'diesel'), pg_temp.demo(f.conductor), e.jefe
+FROM flota f LEFT JOIN equipo q ON q.n = f.n CROSS JOIN e ON CONFLICT (id) DO NOTHING;
 
 -- Unos llevan bolsas de aire atrás y uno es a gas: así se ven los diagramas distintos (RF-27).
 UPDATE vehiculos v SET suspension = 'neumatica', combustible = CASE WHEN f.n = 205 THEN 'gas' ELSE 'diesel' END
@@ -65,7 +75,7 @@ FROM flota f, e WHERE f.tracto IS NOT NULL ON CONFLICT (id) DO NOTHING;
 -- Todas las llantas y ballestas tienen pieza, puesta hace unos meses. Marcas inventadas.
 CREATE TEMP TABLE puestas ON COMMIT DROP AS
 SELECT row_number() OVER (ORDER BY f.n, p.codigo)::int AS k, p.id AS posicion, p.tipo, f.km, f.n AS vehiculo, tp.id AS tipo_pieza
-FROM flota f JOIN posiciones p ON p.vehiculo_id = pg_temp.demo(f.n) AND p.tipo IN ('LLA', 'BAL')
+FROM flota f JOIN posiciones p ON p.vehiculo_id = pg_temp.demo(f.n) AND p.tipo IN ('LLA', 'BAL') AND f.n < 220
 JOIN e ON true JOIN tipos_pieza tp ON tp.empresa_id = e.id AND tp.codigo = p.tipo;
 
 INSERT INTO piezas (id, empresa_id, tipo_pieza_id, codigo, marca, referencia, costo_cop, fecha_compra, creado_por)
@@ -118,7 +128,10 @@ FROM (VALUES (1, 201, 'T2-I-LLA-EXT', 'T-REQ-TUE',  -140, 101),
              (5, 204, 'T3-I-BAL-GRA', 'T-REQ-GRA',  -900, 101),
              (6, 206, 'T2-D-LLA-INT', 'T-REQ-TUE',    10, NULL),
              (7, 211, 'R1-I-LLA-EXT', 'T-REQ-TUE',   -60, 102),
-             (8, 214, 'R2-D-BAL-GRA', 'T-REQ-GRA',   100, NULL)) AS x(k, v, posicion, plantilla, falta, tecnico)
+             (8, 214, 'R2-D-BAL-GRA', 'T-REQ-GRA',   100, NULL),
+             (9, 222, 'T2-I-LLA-EXT', 'T-REQ-LIG',   -45, 101),
+             (10, 231, 'T-PUE',       'T-REV-PUE',  -600, NULL),
+             (11, 221, 'T-HID',       'T-LIQ-FRE',   900, NULL)) AS x(k, v, posicion, plantilla, falta, tecnico)
 JOIN e ON true JOIN flota f ON f.n = x.v
 JOIN posiciones p ON p.vehiculo_id = pg_temp.demo(x.v) AND p.codigo = x.posicion
 JOIN plantillas_tarea pt ON pt.empresa_id = e.id AND pt.codigo = x.plantilla

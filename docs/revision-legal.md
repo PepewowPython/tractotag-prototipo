@@ -35,6 +35,7 @@ La app guarda cuánto dura cada repuesto y el administrador puede autorizar prom
 - Preguntar si publicar cuánto dura una marca expone a reclamos del fabricante.
 
 
+
 ## El borrador promete cosas que hoy no existen
 
 `docs/borrador-de-politica-de-datos-y-terminos-de-uso.md` no se debe firmar mientras falten:

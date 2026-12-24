@@ -7,10 +7,10 @@ import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/catalogo_referencia.dart';
+import '../../core/domain/vehiculo.dart';
 import '../../core/domain/vencimientos.dart';
 import '../cuenta/pantalla_por_enviar.dart' show confirmar;
 import '../registros/formulario.dart';
-import '../vehiculo/pantalla_vehiculo.dart' show combustibles, suspensiones;
 
 /// Registrar un vehículo (en línea) o editar uno que ya existe (también sin señal).
 class FormularioVehiculo extends ConsumerStatefulWidget {
@@ -30,11 +30,14 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
   final _modelo = TextEditingController();
   final _anio = TextEditingController();
   final _vin = TextEditingController();
+  final _motor = TextEditingController();
   String _tipo = 'tractocamion';
 
   /// Se pregunta siempre: suponerla dejaría el diagrama con piezas que el vehículo no tiene.
   String? _suspension;
   String _combustible = 'diesel';
+  String? _frenos;
+  String? _ejes = '3S2';
   String? _conductor;
   FlotaResult? _antes;
   bool _guardando = false;
@@ -45,7 +48,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
 
   @override
   void dispose() {
-    for (final c in [_placa, _km, _marca, _modelo, _anio, _vin]) {
+    for (final c in [_placa, _km, _marca, _modelo, _anio, _vin, _motor]) {
       c.dispose();
     }
     super.dispose();
@@ -71,10 +74,14 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
         ? 'La placa tiene entre 5 y 7 letras o números.'
         : _anio.text.isNotEmpty && (anio == null || anio < 1950 || anio > DateTime.now().year + 1)
         ? 'Revise el año del modelo.'
-        : nuevo && _tipo == 'tractocamion' && (km == null || km <= 0)
+        : nuevo && _tipo != 'remolque' && (km == null || km <= 0)
         ? 'Escriba el kilometraje que marca el tablero. Desde ahí se programan las tareas.'
+        : _ejes == null
+        ? 'Elija cuántos ejes tiene.'
         : _suspension == null
-        ? 'Elija la suspensión trasera. De ella dependen las piezas del diagrama.'
+        ? 'Elija la suspensión${_tipo == 'bus' ? '' : ' trasera'}. De ella dependen las piezas del diagrama.'
+        : _frenos == null && preguntaFrenos(_tipo)
+        ? 'Elija cómo son los frenos.'
         : null;
     if (error != null) return _fallar(error);
     setState(() {
@@ -94,8 +101,11 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
       'modelo': _texto(_modelo),
       'anio': anio,
       'vin': _texto(_vin),
+      'motor': _texto(_motor),
       'suspension': _suspension,
       'combustible': _combustible,
+      'frenos': _frenos ?? 'aire',
+      'configuracion': _ejes,
     };
     if (nuevo) return _crear(espacio, datos, km);
 
@@ -106,8 +116,11 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
       'modelo': antes.modelo,
       'anio': antes.anio,
       'vin': antes.vin,
+      'motor': antes.motor,
       'suspension': antes.suspension,
       'combustible': antes.combustible,
+      'frenos': antes.frenos,
+      'configuracion': antes.configuracion,
     };
     // Solo lo que cambió, para no pisar lo que otra persona haya editado.
     final cambios = {
@@ -116,7 +129,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
       if (_conductor != antes.conductorId) 'conductor_id': _conductor,
     };
     if (!mounted) return;
-    if (cambios.containsKey('suspension') || cambios.containsKey('combustible')) {
+    if (const ['suspension', 'combustible', 'frenos', 'configuracion'].any(cambios.containsKey)) {
       final si = await confirmar(
         context,
         '¿Cambiar las piezas del diagrama?',
@@ -139,7 +152,6 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
       () => ref.read(enLineaProvider).crearVehiculo({
         'id': _id,
         'tipo': _tipo,
-        'configuracion': '3S2',
         'km_inicial': ?km,
         for (final MapEntry(:key, :value) in datos.entries) key: ?value,
       }),
@@ -227,13 +239,19 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
       _conductor = v.conductorId;
       _suspension = v.suspension;
       _combustible = v.combustible;
+      _frenos = v.frenos;
+      _ejes = v.configuracion;
       _placa.text = v.placa;
       _marca.text = v.marca ?? '';
       _modelo.text = v.modelo ?? '';
       _anio.text = v.anio?.toString() ?? '';
       _vin.text = v.vin ?? '';
+      _motor.text = v.motor ?? '';
     }
-    final modelos = ref.watch(modelosConocidosProvider).value ?? const <ModeloConocido>[];
+    final modelos = [
+      for (final m in ref.watch(modelosConocidosProvider).value ?? const <ModeloConocido>[])
+        if (m.tipo == _tipo) m,
+    ];
     final deMarca = modelos.where((m) => m.marca.toLowerCase() == _marca.text.trim().toLowerCase()).toList();
     final conductores = ref.watch(conductoresProvider).value ?? const [];
     final textos = Theme.of(context).textTheme;
@@ -267,10 +285,14 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
           Campo(
             'Qué es',
             Opciones(
-              opciones: const {'tractocamion': 'Tractocamión', 'remolque': 'Remolque'},
+              opciones: {for (final MapEntry(:key, :value) in tiposVehiculo.entries) key: value.$1},
               elegida: _tipo,
               alElegir: (t) => setState(() {
                 _tipo = t;
+                final posibles = ejesDe(t);
+                _ejes = posibles.length == 1 ? posibles.keys.single : null;
+                _suspension = _frenos = null;
+                _combustible = 'diesel';
                 _error = null;
               }),
             ),
@@ -303,7 +325,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
           ),
         if (nuevo)
           Campo(
-            _tipo == 'tractocamion' ? 'Kilometraje' : 'Kilometraje (opcional)',
+            _tipo != 'remolque' ? 'Kilometraje' : 'Kilometraje (opcional)',
             TextField(
               key: const Key('km-inicial'),
               controller: _km,
@@ -313,7 +335,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
               decoration: const InputDecoration(suffixText: 'km'),
             ),
           ),
-        if (!nuevo && _tipo == 'tractocamion' && !(ref.watch(sesionProvider)?.individual ?? false))
+        if (!nuevo && _tipo != 'remolque' && !(ref.watch(sesionProvider)?.individual ?? false))
           Campo(
             'Conductor',
             conductores.isEmpty
@@ -325,19 +347,32 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
                   ),
           ),
         texto('Marca (opcional)', 'marca', _marca),
-        if (_tipo == 'tractocamion') _sugerir({for (final m in modelos) m.marca}, _marca, (m) => _marca.text = m),
+        if (_tipo != 'remolque') _sugerir({for (final m in modelos) m.marca}, _marca, (m) => _marca.text = m),
         texto('Modelo (opcional)', 'modelo', _modelo),
-        if (_tipo == 'tractocamion')
+        if (_tipo != 'remolque')
           _sugerir({for (final m in deMarca) m.modelo}, _modelo, (nombre) {
             final m = deMarca.firstWhere((x) => x.modelo == nombre);
             _modelo.text = nombre;
             if (nuevo) {
               _suspension = m.suspension ?? _suspension;
               _combustible = m.combustible ?? _combustible;
+              _frenos = m.frenos ?? _frenos;
             }
           }),
+        if (ejesDe(_tipo).length > 1)
+          Campo(
+            'Ejes',
+            Opciones(
+              opciones: ejesDe(_tipo),
+              elegida: _ejes,
+              alElegir: (e) => setState(() {
+                _ejes = e;
+                _error = null;
+              }),
+            ),
+          ),
         Campo(
-          'Suspensión trasera',
+          _tipo == 'bus' ? 'Suspensión' : 'Suspensión trasera',
           Opciones(
             opciones: suspensiones,
             elegida: _suspension,
@@ -349,16 +384,35 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
         ),
         const SizedBox(height: 8),
         Text('Mírela en el vehículo: un mismo modelo puede venir con cualquiera de las dos.', style: textos.bodySmall),
-        if (_tipo == 'tractocamion')
-          Campo('Combustible', Opciones(opciones: combustibles, elegida: _combustible, alElegir: (c) => setState(() => _combustible = c))),
+        if (preguntaFrenos(_tipo))
+          Campo(
+            'Frenos',
+            Opciones(
+              opciones: frenos,
+              elegida: _frenos,
+              alElegir: (x) => setState(() {
+                _frenos = x;
+                _error = null;
+              }),
+            ),
+          ),
+        if (_tipo != 'remolque')
+          Campo(
+            'Combustible',
+            Opciones(opciones: combustiblesDe(_tipo), elegida: _combustible, alElegir: (c) => setState(() => _combustible = c)),
+          ),
+        if (_tipo != 'remolque') ...[
+          texto('Motor (opcional)', 'motor', _motor),
+          _sugerir((ref.watch(fichaTecnicaProvider).value?.motoresDe(_marca.text) ?? const []).toSet(), _motor, (m) => _motor.text = m),
+        ],
         texto('Año (opcional)', 'anio', _anio, max: 4, teclado: TextInputType.number),
         texto('VIN (opcional)', 'vin', _vin, max: 40),
-        if (nuevo)
+        if (nuevo && ejesDe(_tipo).length == 1)
           Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Text('Se crea con el diagrama de ejes 3S2, el único disponible por ahora.', style: textos.bodySmall),
+            child: Text('Se crea con el diagrama de ejes 3S2, el único disponible para este tipo.', style: textos.bodySmall),
           )
-        else
+        else if (!nuevo)
           Padding(
             padding: const EdgeInsets.only(top: 28),
             child: OutlinedButton(onPressed: _guardando ? null : () => _darDeBaja(_antes!), child: const Text('Dar de baja')),
@@ -367,3 +421,8 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
     );
   }
 }
+
+Map<String, String> ejesDe(String tipo) => {
+  for (final MapEntry(key: codigo, value: (tipos, nombre)) in configuraciones.entries)
+    if (tipos.contains(tipo)) codigo: nombre,
+};

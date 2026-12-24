@@ -22,6 +22,30 @@ class Precio extends StatelessWidget {
   }
 }
 
+/// Cuánto ha rodado un repuesto frente a lo que suele durar su clase. Solo avisa cuando ya pasó del 80 %.
+class Rodado extends StatelessWidget {
+  const Rodado(this.km, this.dura, {super.key});
+  final int km;
+  final int? dura;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = dura;
+    if (d == null || km * 10 < d * 8) {
+      return Text(
+        ['Ha rodado ${miles(km)} km', if (d != null) 'suele durar ${miles(d)}'].join(', '),
+        style: Theme.of(context).textTheme.bodySmall,
+      );
+    }
+    return TextoEstado(
+      Estado.amarillo,
+      texto: km >= d
+          ? 'Ha rodado ${miles(km)} km y suele durar ${miles(d)}'
+          : 'Lleva ${km * 100 ~/ d} % de los ${miles(d)} km que suele durar',
+    );
+  }
+}
+
 /// Lo que lleva puesto un vehículo y cuánto costó. La ven el jefe y el administrador.
 class RepuestosDelVehiculo extends ConsumerWidget {
   const RepuestosDelVehiculo(this.id, {super.key});
@@ -81,7 +105,7 @@ class RepuestosDelVehiculo extends ConsumerWidget {
                       children: [
                         Text(r.posicion, style: textos.titleSmall),
                         Text([r.marca ?? r.tipo, ?r.referencia, ?r.codigo].join(', '), style: textos.bodySmall),
-                        Text('Ha rodado ${miles((v.km - r.kmDesde).clamp(0, 1 << 31))} km', style: textos.bodySmall),
+                        Rodado((v.km - r.kmDesde).clamp(0, 1 << 31), r.vidaUtilKm),
                       ],
                     ),
                   ),
@@ -129,7 +153,13 @@ class PantallaDuracion extends ConsumerWidget {
             if (i == 0 || filas[i - 1].tipo != f.tipo)
               Padding(
                 padding: const EdgeInsets.fromLTRB(Medidas.margen, 20, Medidas.margen, 0),
-                child: Text(f.tipo, style: textos.titleLarge),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(f.tipo, style: textos.titleLarge),
+                    if (f.vidaUtilKm != null) Text('Suele durar ${miles(f.vidaUtilKm!)} km', style: textos.bodySmall),
+                  ],
+                ),
               ),
             Fila(
               linea: i + 1 < filas.length && filas[i + 1].tipo == f.tipo,
@@ -141,6 +171,8 @@ class PantallaDuracion extends ConsumerWidget {
                       children: [
                         Text(f.marca ?? '', style: textos.titleSmall),
                         Text(f.piezas == 1 ? '1 repuesto' : '${f.piezas} repuestos', style: textos.bodySmall),
+                        if (f.vidaUtilKm case final d? when f.km != null && f.km! < d * .8)
+                          TextoEstado(Estado.amarillo, texto: 'Duró ${(f.km! * 100 / d).round()} % de lo que suele durar'),
                       ],
                     ),
                   ),

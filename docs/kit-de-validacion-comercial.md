@@ -4,11 +4,11 @@
 
 ## Cómo usar el kit
 
-El objetivo es conseguir 3 cartas de intención firmadas con precio después de 10 entrevistas. Esa es la compuerta que puso el consejo para construir el MVP completo: si salen menos de 3, se revisa el segmento, el precio o la idea antes de programar más.
+El objetivo es conseguir 3 cartas de intención firmadas con precio después de 10 entrevistas. Esa es la condición para seguir invirtiendo: si salen menos de 3, se revisa el segmento, el precio o la idea antes de programar más.
 
 | Qué | Meta |
 | --- | --- |
-| Entrevistas a dueños de flota o jefes de taller | 10, de flotas con 10 a 40 tractocamiones |
+| Entrevistas a dueños de flota o jefes de taller | 10, de flotas con 10 a 40 vehículos |
 | Entrevistas a conductores | 5 |
 | Cartas de intención firmadas | 3 o más |
 | Taller dispuesto a hacer el piloto | 1 |
@@ -28,7 +28,7 @@ Duración: 30 a 40 minutos. Lo que va entre corchetes es para quien entrevista.
 
 **1. La flota (5 min)**
 
-1. ¿Cuántos tractocamiones y remolques tienen? ¿Qué configuraciones (3S2, 3S3, 2S2)?
+1. ¿Cuántos tractocamiones, remolques, camiones y buses tienen? ¿De qué marcas y cuántos ejes?
 2. ¿Tienen taller propio o mandan los carros a talleres externos?
 3. ¿Cuántas personas hay en el taller y quién coordina?
 
@@ -47,7 +47,7 @@ Duración: 30 a 40 minutos. Lo que va entre corchetes es para quien entrevista.
 11. ¿Cuántas varadas así tienen al año?
 12. ¿Les exigen el PESV o soportes de mantenimiento? ¿Cómo los preparan hoy y cuánto tiempo toma?
 
-**4. La propuesta (10 min)** [Recién aquí muestre el prototipo o las pantallas.]
+**4. La propuesta (10 min)** [Recién aquí muestre la demo en el celular.]
 
 13. ¿Quién en su taller usaría esto todos los días? ¿Tiene celular Android?
 14. ¿Qué es lo primero que le pediría a la app? ¿Qué sobra?

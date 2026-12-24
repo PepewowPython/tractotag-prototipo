@@ -346,4 +346,43 @@ BEGIN
   IF EXISTS (SELECT 1 FROM tt.desgaste_agregado()) THEN RAISE EXCEPTION 'DESGASTE: retirar el permiso no tuvo efecto'; END IF;
 END $$;
 
+-- 12. RF-37: camiones y buses. Cada uno con sus posiciones, sus tareas y sin remolque.
+DO $$
+DECLARE emp uuid := '00000000-0000-7000-8000-000000000001'; cam uuid; bus uuid; r text; k int;
+BEGIN
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa, configuracion, frenos, combustible) VALUES (emp, 'camion', 'CAM001', 'C2S', 'hidraulico', 'gasolina') RETURNING id INTO cam;
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa, configuracion, suspension) VALUES (emp, 'bus', 'BUS001', 'B2', 'neumatica') RETURNING id INTO bus;
+  PERFORM tt.ajustar_posiciones(cam), tt.ajustar_posiciones(bus);
+  SELECT string_agg(codigo, ',' ORDER BY codigo) INTO r FROM tt.posiciones WHERE vehiculo_id = cam AND codigo IN ('T-HID', 'T-AIR', 'T-MOT-CHI', 'T-MOT-POS', 'T-MOT-INY', 'T-QUI', 'T2-I-LLA');
+  IF r <> 'T-HID,T-MOT-CHI,T-MOT-INY,T2-I-LLA' THEN RAISE EXCEPTION 'CAMION: posiciones %', r; END IF;
+  SELECT string_agg(codigo, ',' ORDER BY codigo) INTO r FROM tt.posiciones WHERE vehiculo_id = bus AND codigo IN ('T-PUE', 'T-SAL-EQU', 'T1-I-BOL', 'T1-I-BAL', 'T2-D-BOL', 'T-QUI', 'T-HID');
+  IF r <> 'T-PUE,T-SAL-EQU,T1-I-BOL,T2-D-BOL' THEN RAISE EXCEPTION 'BUS: posiciones %', r; END IF;
+  SELECT string_agg(DISTINCT p.codigo, ',') INTO r FROM tt.tareas_programadas t JOIN tt.plantillas_tarea p ON p.id = t.plantilla_id
+  WHERE t.vehiculo_id IN (cam, bus) AND p.codigo LIKE 'T-ACE-%' AND p.codigo NOT IN ('T-ACE-CAJ', 'T-ACE-DIF');
+  IF r <> 'T-ACE-LIG' THEN RAISE EXCEPTION 'CAMION: cambio de aceite %', r; END IF;
+  IF EXISTS (SELECT 1 FROM tt.tareas_programadas t JOIN tt.plantillas_tarea p ON p.id = t.plantilla_id JOIN tt.vehiculos v ON v.id = t.vehiculo_id
+             WHERE v.tipo = 'tractocamion' AND p.codigo = 'T-ACE-LIG') THEN RAISE EXCEPTION 'CAMION: su aceite llegó a un tracto'; END IF;
+  -- El requinteo que sigue a un cambio de llanta es el de su tipo.
+  WITH pz AS (INSERT INTO tt.piezas (empresa_id, tipo_pieza_id, codigo) SELECT emp, id, 'CAM-LL' FROM tt.tipos_pieza WHERE empresa_id = emp AND codigo = 'LLA' RETURNING id)
+  INSERT INTO tt.intervenciones (empresa_id, vehiculo_id, posicion_id, tipo, pieza_entra_id, km, realizado_en, realizado_por)
+  SELECT emp, cam, p.id, 'cambio_pieza', pz.id, 100, now(), '00000000-0000-7000-8000-000000000102' FROM pz, tt.posiciones p WHERE p.vehiculo_id = cam AND p.codigo = 'T2-I-LLA';
+  SELECT string_agg(p.codigo, ',') INTO r FROM tt.tareas_programadas t JOIN tt.plantillas_tarea p ON p.id = t.plantilla_id WHERE t.vehiculo_id = cam AND p.disparador IS NOT NULL;
+  IF r IS DISTINCT FROM 'T-REQ-LIG' THEN RAISE EXCEPTION 'CAMION: requinteo %', r; END IF;
+  -- Cambiar de ejes: las posiciones que ya no van se apagan.
+  UPDATE tt.vehiculos SET configuracion = 'C2' WHERE id = cam;
+  SELECT count(*) INTO k FROM tt.posiciones WHERE vehiculo_id = cam AND activo AND codigo LIKE 'T2-_-LLA%';
+  IF k <> 4 THEN RAISE EXCEPTION 'CAMION: con llantas dobles atrás hay % llantas', k; END IF;
+  BEGIN
+    UPDATE tt.vehiculos SET configuracion = 'B2' WHERE id = cam;
+    RAISE EXCEPTION 'CAMION: aceptó una configuración de bus';
+  EXCEPTION WHEN SQLSTATE 'TT422' THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO tt.acoples (empresa_id, tracto_id, remolque_id) VALUES (emp, cam, '00000000-0000-7000-8000-000000001004');
+    RAISE EXCEPTION 'CAMION: enganchó un remolque';
+  EXCEPTION WHEN SQLSTATE 'TT422' THEN NULL;
+  END;
+  INSERT INTO tt.lecturas_km (empresa_id, vehiculo_id, km, horas, leido_en) VALUES (emp, bus, 5000, 120, now());
+END $$;
+
 SELECT 'SYNC OK' AS resultado;

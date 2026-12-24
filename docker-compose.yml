@@ -62,7 +62,7 @@ services:
     entrypoint: ["sh", "-c"]
     command:
       - >-
-        psql -X -q -v ON_ERROR_STOP=1 -v plantilla_3s2="$$(cat plantillas/3s2.json)" -f db/semillas/00_configuraciones.sql &&
+        for f in plantillas/*.json; do psql -X -q -o /dev/null -v ON_ERROR_STOP=1 -v plantilla="$$(cat $$f)" -f db/semillas/00_configuraciones.sql || exit 1; done &&
         psql -X -q -v ON_ERROR_STOP=1 -f db/semillas/10_flota_ficticia.sql &&
         echo 'Semillas ficticias cargadas.'
     profiles: ["herramientas"]

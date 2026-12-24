@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tractotag/app/proveedores.dart';
 import 'package:tractotag/core/db/base_local.dart';
+import 'package:tractotag/core/domain/plantilla.dart';
 import 'package:tractotag/core/network/cliente_api.dart';
 import 'package:tractotag/core/sync/motor_sync.dart';
 import 'package:tractotag/features/auth/sesion.dart';
@@ -135,12 +136,17 @@ Map<String, Object?> _t(String id, String v, int vence, [String? posicion]) => {
 };
 
 /// Las posiciones de un vehículo, como las crea el servidor desde la plantilla.
-List<Map<String, Object?>> _posiciones(String vehiculo, String unidad, {String suspension = 'ballesta'}) {
-  final j = jsonDecode(File('../../plantillas/3s2.json').readAsStringSync()) as Map;
+List<Map<String, Object?>> _posiciones(
+  String vehiculo,
+  String unidad, {
+  String suspension = 'ballesta',
+  String ejes = '3s2',
+  String frenos = 'aire',
+}) {
+  final j = jsonDecode(File('../../plantillas/$ejes.json').readAsStringSync()) as Map;
   return [
     for (final p in (j['posiciones'] as List).cast<Map<String, Object?>>())
-      if (p['unidad'] == unidad &&
-          ((p['solo'] as Map?) ?? const {}).entries.every((s) => {'suspension': suspension, 'combustible': 'diesel'}[s.key] == s.value))
+      if (p['unidad'] == unidad && leToca(p['solo'] as Map?, {'suspension': suspension, 'combustible': 'diesel', 'frenos': frenos}))
         {
           for (final c in ['codigo', 'nombre', 'sistema', 'tipo', 'eje', 'lado']) c: p[c],
           'id': '$vehiculo-${p['codigo']}',
@@ -214,7 +220,15 @@ void main() {
             {'id': 'a', 'tracto_id': 'v1', 'remolque_id': 'r1', 'desde': '2026-12-01T10:00:00Z'},
           ],
           'tipos_pieza': [
-            {'id': 'tl', 'codigo': 'LLA', 'nombre': 'Llanta', 'sistema': 'ruedas', 'tipo_posicion': 'LLA', 'activo': true},
+            {
+              'id': 'tl',
+              'codigo': 'LLA',
+              'nombre': 'Llanta',
+              'sistema': 'ruedas',
+              'tipo_posicion': 'LLA',
+              'vida_util_km': 240000,
+              'activo': true,
+            },
             for (final f in ['aceite', 'aire'])
               {'id': 'f-$f', 'codigo': f, 'nombre': 'Filtro de $f', 'sistema': 'motor', 'tipo_posicion': 'MOT', 'activo': true},
           ],
@@ -669,6 +683,10 @@ void main() {
     await t.tap(find.text('Vencida hace 100 km').last);
     await _asentar(t);
     await t.enterText(find.byKey(const Key('dato-torque_nm')), '90');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pump();
+    await t.ensureVisible(find.text('Rechazado'));
+    await t.pump();
     await t.tap(find.text('Rechazado'));
     await t.pump();
     await t.tap(find.text('Guardar requinteo'));
@@ -879,9 +897,9 @@ void main() {
     );
     await t.tap(find.text('TTA 001'));
     await _asentar(t);
-    await bajarHasta(t, 'Ficha');
+    await bajarHasta(t, 'Datos del vehículo');
     await captura(t, 'datos-vehiculo');
-    await t.tap(find.text('Ficha'));
+    await t.tap(find.text('Datos del vehículo'));
     await _asentar(t);
     await t.tap(find.text('Luis Mora'));
     await t.enterText(find.byKey(const Key('marca')), 'Kenworth');
@@ -889,9 +907,9 @@ void main() {
     await _asentar(t);
     var cola = (await t.runAsync(() => base.cola().get()))!;
     expect(jsonDecode(cola.single.datos), {'marca': 'Kenworth', 'conductor_id': 'u4'});
-    await bajarHasta(t, 'Ficha');
+    await bajarHasta(t, 'Datos del vehículo');
     expect(find.text('Luis Mora'), findsOneWidget);
-    await t.tap(find.text('Ficha'));
+    await t.tap(find.text('Datos del vehículo'));
     await _asentar(t);
     await t.ensureVisible(find.text('Dar de baja'));
     await _asentar(t);
@@ -1452,6 +1470,138 @@ void main() {
     expect(find.text('Amortiguador'), findsNWidgets(2));
     expect(find.text('Ballesta'), findsNothing);
     await captura(t, 'neumatica-eje');
+  });
+
+  probar('camiones y buses: cada uno en su grupo y con su diagrama', (t) async {
+    await abrir(
+      t,
+      sesion: _jefa,
+      antes: (b) => b.aplicarPagina(
+        {
+          'vehiculos': [
+            {
+              ..._v('c1', 'CMA110', 1000, tipo: 'camion'),
+              'configuracion': 'C2S',
+              'frenos': 'hidraulico',
+              'marca': 'Chevrolet',
+              'modelo': 'NHR',
+            },
+            {..._v('c3', 'CMB220', 1000, tipo: 'camion'), 'configuracion': 'C3'},
+            {..._v('b1', 'BSA310', 1000, tipo: 'bus'), 'configuracion': 'B2', 'suspension': 'neumatica'},
+          ],
+          'posiciones': [
+            ..._posiciones('c1', 'T', ejes: 'c2s', frenos: 'hidraulico'),
+            ..._posiciones('c3', 'T', ejes: 'c3'),
+            ..._posiciones('b1', 'T', ejes: 'b2', suspension: 'neumatica'),
+          ],
+        },
+        6,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    Future<void> ver(String placa, String nombre) async {
+      await t.scrollUntilVisible(find.text(placa), 120, scrollable: find.byType(Scrollable).first);
+      await _asentar(t);
+      if (nombre == 'camion') await captura(t, 'flota-mixta');
+      await t.tap(find.text(placa));
+      await _asentar(t);
+      await captura(t, nombre);
+    }
+
+    await ver('CMA 110', 'camion');
+    expect(find.text('Chevrolet NHR, 2 ejes, llantas sencillas atrás'), findsOneWidget);
+    await bajarHasta(t, 'Frenos');
+    expect(find.text('Hidráulicos'), findsOneWidget);
+    expect(find.text('Sin remolque'), findsNothing);
+    await t.tap(find.byTooltip('Volver'));
+    await _asentar(t);
+    await ver('CMB 220', 'camion-3-ejes');
+    await t.tap(find.byTooltip('Volver'));
+    await _asentar(t);
+    await ver('BSA 310', 'bus');
+    await t.tapAt(t.getTopLeft(find.byKey(const Key('zona-1'))) + const Offset(180, -10));
+    await _asentar(t);
+    expect(find.text('Motor y carrocería'), findsOneWidget);
+    expect(find.text('Puertas'), findsOneWidget);
+    await captura(t, 'bus-zona');
+  });
+
+  probar('registrar un camión: pregunta ejes, suspensión y frenos', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(t, sesion: _jefa, linea: linea);
+    await t.tap(find.byTooltip('Registrar vehículo'));
+    await _asentar(t);
+    await t.tap(find.text('Camión'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('placa')), 'CMA111');
+    await t.enterText(find.byKey(const Key('km-inicial')), '500');
+    Future<void> guardarYEsperar(String error) async {
+      await t.tap(find.widgetWithText(FilledButton, 'Registrar vehículo'));
+      await _asentar(t);
+      expect(find.textContaining(error), findsOneWidget);
+    }
+
+    Future<void> elegir(String opcion) async {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await _asentar(t);
+      await t.ensureVisible(find.text(opcion));
+      await _asentar(t);
+      await t.tap(find.text(opcion));
+      await _asentar(t);
+    }
+
+    await guardarYEsperar('Elija cuántos ejes tiene');
+    await elegir('2 ejes, llantas sencillas atrás');
+    await guardarYEsperar('Elija la suspensión trasera');
+    await elegir('Ballestas');
+    await guardarYEsperar('Elija cómo son los frenos');
+    await elegir('Hidráulicos');
+    await captura(t, 'registrar-camion');
+    await elegir('Gasolina');
+    await t.tap(find.widgetWithText(FilledButton, 'Registrar vehículo'));
+    await _asentar(t);
+    final d = linea.pedidos.single.$2;
+    expect(
+      (d['tipo'], d['configuracion'], d['suspension'], d['frenos'], d['combustible']),
+      ('camion', 'C2S', 'ballesta', 'hidraulico', 'gasolina'),
+    );
+  });
+
+  probar('requinteo: muestra el torque de la ficha y avisa si se sale', (t) async {
+    await abrir(
+      t,
+      antes: (b) => b.aplicarPagina(
+        {
+          'vehiculos': [
+            {..._v('v1', 'TTA001', 152140), 'marca': 'Kenworth', 'modelo': 'T680', 'motor': 'PACCAR MX-13'},
+          ],
+        },
+        6,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await t.tap(find.text('Requinteo de tuercas de rueda').first);
+    await _asentar(t);
+    expect(find.textContaining('Recomendado: 610 a 680 N·m (450 a 500 lb-pie).'), findsOneWidget);
+    await captura(t, 'torque');
+    await t.enterText(find.byKey(const Key('dato-torque_nm')), '500');
+    await _asentar(t);
+    expect(find.textContaining('Fuera de lo recomendado'), findsOneWidget);
+    await captura(t, 'torque-fuera');
+    await t.tap(find.byTooltip('Cancelar'));
+    await _asentar(t);
+    await bajarHasta(t, 'Ficha técnica');
+    await t.tap(find.text('Ficha técnica'));
+    await _asentar(t);
+    expect(find.text('Sin ficha'), findsOneWidget); // las grapas de Kenworth
+    await captura(t, 'ficha');
+    await t.scrollUntilVisible(find.text('PACCAR 1948921'), 200, scrollable: find.byType(Scrollable).last);
+    await _asentar(t);
+    await captura(t, 'ficha-repuestos');
   });
 
   probar('avisa que hay una versión nueva y la abre', (t) async {

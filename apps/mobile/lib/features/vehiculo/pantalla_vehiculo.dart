@@ -8,6 +8,7 @@ import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/plantilla.dart';
+import '../../core/domain/vehiculo.dart';
 import '../../core/domain/vencimientos.dart';
 import '../auth/sesion.dart';
 import '../cuenta/pantalla_por_enviar.dart' show confirmar;
@@ -65,10 +66,11 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
     for (final p in v.pendientes) {
       if (porId[p.posicionId]?.codigo case final c?) estados[c] = peor([estados[c] ?? Estado.verde, p.estado]);
     }
-    final plantilla = ref
-        .watch(plantillaProvider(v.datos.configuracion))
-        .value
-        ?.para(suspension: v.datos.suspension, combustible: v.datos.combustible);
+    final plantilla = ref.watch(plantillaProvider(v.datos.configuracion)).value?.para({
+      'suspension': v.datos.suspension,
+      'combustible': v.datos.combustible,
+      'frenos': v.datos.frenos,
+    });
     final unidad = v.datos.tipo == 'remolque' ? 'R' : 'T';
     final posicion = porId[_posicionId];
     // Las grapas y los bujes no se dibujan: se resalta la ballesta que los contiene.
@@ -95,7 +97,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                     height: c.maxHeight * (1 - panel) - arriba - 8,
                     child: Diagrama(
                       plantilla: plantilla,
-                      unidad: unidad,
+                      tipo: v.datos.tipo,
                       estados: estados,
                       zona: _zona,
                       pieza: dibujada?.codigo,
@@ -187,7 +189,10 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
     final sesion = ref.watch(sesionProvider);
     final taller = sesion != null && sesion.reportaNovedades && !sesion.esConductor;
     final reportar = OutlinedButton(onPressed: () => context.push('/novedad/${d.id}'), child: const Text('Reportar novedad'));
-    final ficha = [?d.marca, ?d.modelo, ?d.configuracion].join(' ');
+    final ficha = [
+      [?d.marca, ?d.modelo].join(' '),
+      configuraciones[d.configuracion]?.$2 ?? '',
+    ].where((x) => x.isNotEmpty).join(', ');
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 0),
@@ -304,25 +309,35 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
       if (esRemolque)
         dato('Lo lleva', loLleva == null ? 'Ningún tracto' : placa(loLleva))
       else ...[
-        dato(
-          'Remolque',
-          d.remolque == null ? 'Sin remolque' : placa(d.remolque!),
-          alTocar: sesion.enganchaRemolques ? () => cambiarRemolque(context, d) : null,
-        ),
+        if (d.tipo == 'tractocamion')
+          dato(
+            'Remolque',
+            d.remolque == null ? 'Sin remolque' : placa(d.remolque!),
+            alTocar: sesion.enganchaRemolques ? () => cambiarRemolque(context, d) : null,
+          ),
         if (!sesion.individual) dato('Conductor', d.conductor ?? 'Sin conductor'),
       ],
       dato(
-        'Ficha',
-        [?d.marca, ?d.modelo, if (d.anio != null) '${d.anio}', if (d.vin != null) 'VIN ${d.vin}'].join(', ').ifEmpty('Sin marca ni modelo'),
+        'Datos del vehículo',
+        [
+          ?d.marca,
+          ?d.modelo,
+          if (d.motor != null) 'motor ${d.motor}',
+          if (d.anio != null) '${d.anio}',
+          if (d.vin != null) 'VIN ${d.vin}',
+        ].join(', ').ifEmpty('Sin marca ni modelo'),
         alTocar: sesion.editaFlota ? () => context.push('/vehiculo/${d.id}/editar') : null,
       ),
       dato(
-        'Suspensión trasera',
+        d.tipo == 'bus' ? 'Suspensión' : 'Suspensión trasera',
         suspensiones[d.suspension] ?? d.suspension,
         alTocar: sesion.editaFlota ? () => context.push('/vehiculo/${d.id}/editar') : null,
         linea: !esRemolque || sesion.editaFlota,
       ),
+      if (preguntaFrenos(d.tipo)) dato('Frenos', frenos[d.frenos] ?? d.frenos),
       if (!esRemolque) dato('Combustible', combustibles[d.combustible] ?? d.combustible, linea: sesion.editaFlota),
+      if (!sesion.esConductor)
+        dato('Ficha técnica', 'Torques, motor y repuestos que le sirven', alTocar: () => context.push('/vehiculo/${d.id}/ficha')),
       if (sesion.editaFlota) ...[
         dato('Repuestos instalados', _resumenRepuestos(d.id), alTocar: () => context.push('/vehiculo/${d.id}/repuestos')),
         dato('Reporte para auditoría', 'Historial en PDF o Excel', alTocar: () => context.push('/reporte/${d.id}'), linea: false),
@@ -470,7 +485,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
     final centro = deZona.where((p) => p.lado == null).toList();
     final izquierda = deZona.where((p) => p.lado == 'I').toList();
     return [
-      _encabezado(nombreZona(_zona!, unidad), peor(deZona.map(de))),
+      _encabezado(nombreZona(_zona!, v.datos.tipo), peor(deZona.map(de))),
       // Con la letra grande no caben dos columnas sin partir las palabras.
       if (MediaQuery.textScalerOf(context).scale(10) > 15)
         for (final p in deZona.where((p) => p.lado != null))
@@ -555,10 +570,8 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                 children: [
                   Text([pieza.tipo, ?pieza.marca, ?pieza.referencia].join(' '), style: textos.titleSmall),
                   if (pieza.codigo != null) Text('Código ${pieza.codigo}', style: textos.bodyMedium),
-                  Text(
-                    'Instalada a los ${miles(pieza.kmDesde)} km, ${_fecha(pieza.desde)}. Ha rodado ${miles((v.datos.km - pieza.kmDesde).clamp(0, 1 << 31))} km.',
-                    style: textos.bodySmall,
-                  ),
+                  Text('Instalada a los ${miles(pieza.kmDesde)} km, ${_fecha(pieza.desde)}.', style: textos.bodySmall),
+                  Rodado((v.datos.km - pieza.kmDesde).clamp(0, 1 << 31), pieza.vidaUtilKm),
                   if (ref.watch(sesionProvider)?.editaFlota ?? false) Text(_costo(pieza, v.datos.km), style: textos.titleSmall),
                 ],
               ),
@@ -621,9 +634,6 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
 extension on String {
   String ifEmpty(String otro) => isEmpty ? otro : this;
 }
-
-const suspensiones = {'ballesta': 'Ballestas', 'neumatica': 'Bolsas de aire y amortiguadores'};
-const combustibles = {'diesel': 'Diésel', 'gas': 'Gas natural'};
 
 const _tipos = {'inspeccion': 'Inspección', 'cambio_pieza': 'Cambio de pieza', 'tarea': 'Tarea'};
 
@@ -828,7 +838,7 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
             onChanged: _alEscribir,
             decoration: const InputDecoration(suffixText: 'km'),
           ),
-          if (widget.vehiculo.tipo == 'tractocamion') ...[
+          if (widget.vehiculo.tipo != 'remolque') ...[
             const SizedBox(height: 16),
             Text('Horas de motor, si el tablero las muestra', style: textos.titleSmall),
             if (widget.vehiculo.horas case final h?) Text('Las últimas son ${miles(h)}.', style: textos.bodySmall),

@@ -1,7 +1,11 @@
 {
   "codigo": "3S2",
   "nombre": "Tractocamión de 3 ejes con semirremolque de 2 ejes",
-  "version": 2,
+  "version": 3,
+  "tipos": [
+    "tractocamion",
+    "remolque"
+  ],
   "lienzo": {
     "ancho": 300,
     "alto": 940
@@ -415,7 +419,10 @@
       "forma": null,
       "orden": 27,
       "solo": {
-        "combustible": "diesel"
+        "combustible": [
+          "diesel",
+          "gasolina"
+        ]
       }
     },
     {
@@ -430,7 +437,10 @@
       "forma": null,
       "orden": 28,
       "solo": {
-        "combustible": "gas"
+        "combustible": [
+          "gas",
+          "gasolina"
+        ]
       }
     },
     {

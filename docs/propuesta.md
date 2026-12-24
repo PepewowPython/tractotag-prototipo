@@ -4,6 +4,8 @@
 
 ## Resumen ejecutivo
 
+> **Diciembre de 2026.** Esta es la propuesta original, para tractocamiones. La app también maneja camiones y buses. Lo construido está en `docs/estado-de-requerimientos.md`.
+
 Tractotag es una aplicación móvil para que conductores, técnicos y jefes de taller controlen las piezas reemplazables y las tareas de mantenimiento sencillo de cada tractocamión. Cada vehículo se ve como un diagrama 2D: se toca una pieza o un punto de servicio, se ve su estado y se registra la intervención en menos de dos minutos, con foto y sin necesidad de señal.
 
 El foco no es el overhaul de motor ni las reparaciones mayores. Es lo que más se repite y más se olvida: grapas y tuercas que hay que requintear, aceite y filtros, pastillas y bandas de freno, bujes, bombillos, plumillas, correas y llantas. Si esto se controla bien, se evitan varadas, se alarga la vida de las piezas y se tiene evidencia de mantenimiento para auditorías.
@@ -62,4 +64,4 @@ Frente a un software de flota genérico, Tractotag se diferencia por el diagrama
 
 ## MVP, riesgos y próximos pasos
 
-El MVP se valida con un piloto en un taller real antes de crecer (ver `docs/plan-del-piloto.md` y las recomendaciones del consejo en `docs/consejo/`).
+El MVP se valida con un piloto en un taller real antes de crecer (ver `docs/plan-del-piloto.md`).

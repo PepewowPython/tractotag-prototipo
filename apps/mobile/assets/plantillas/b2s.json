@@ -1,0 +1,1091 @@
+{
+  "codigo": "B2S",
+  "nombre": "Microbús de 2 ejes, llantas sencillas atrás",
+  "version": 1,
+  "tipos": [
+    "bus"
+  ],
+  "lienzo": {
+    "ancho": 300,
+    "alto": 380
+  },
+  "unidades": [
+    {
+      "codigo": "T",
+      "nombre": "Vehículo",
+      "contorno": {
+        "x": 16,
+        "y": 0,
+        "w": 268,
+        "h": 376
+      }
+    }
+  ],
+  "posiciones": [
+    {
+      "codigo": "T-PLU",
+      "nombre": "Plumillas",
+      "unidad": "T",
+      "sistema": "cabina",
+      "tipo": "PLU",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 60,
+        "y": 2,
+        "w": 180,
+        "h": 10
+      },
+      "orden": 0
+    },
+    {
+      "codigo": "T-PUE",
+      "nombre": "Puertas",
+      "unidad": "T",
+      "sistema": "carroceria",
+      "tipo": "PUE",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 276,
+        "y": 20,
+        "w": 14,
+        "h": 38
+      },
+      "orden": 1
+    },
+    {
+      "codigo": "T1-I-LLA",
+      "nombre": "Llanta, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 30,
+        "y": 64,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 2
+    },
+    {
+      "codigo": "T1-I-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 78,
+        "y": 81,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 3
+    },
+    {
+      "codigo": "T1-I-FRE-BAN",
+      "nombre": "Bandas o pastillas, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "BAN",
+      "eje": 1,
+      "lado": "I",
+      "padre": "T1-I-FRE",
+      "forma": null,
+      "orden": 4
+    },
+    {
+      "codigo": "T1-I-FRE-CAM",
+      "nombre": "Campana o disco, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "CAM",
+      "eje": 1,
+      "lado": "I",
+      "padre": "T1-I-FRE",
+      "forma": null,
+      "orden": 5
+    },
+    {
+      "codigo": "T1-I-BAL",
+      "nombre": "Ballesta, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 65,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 6,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T1-I-BAL-GRA",
+      "nombre": "Grapas en U, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 1,
+      "lado": "I",
+      "padre": "T1-I-BAL",
+      "forma": null,
+      "orden": 7,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T1-I-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 1,
+      "lado": "I",
+      "padre": "T1-I-BAL",
+      "forma": null,
+      "orden": 8,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T1-I-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 1,
+      "lado": "I",
+      "padre": "T1-I-BAL",
+      "forma": null,
+      "orden": 9,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T1-I-BOL",
+      "nombre": "Bolsa de aire, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BOL",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 65,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 10,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "T1-I-AMO",
+      "nombre": "Amortiguador, eje 1, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "AMO",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 120,
+        "w": 24,
+        "h": 20
+      },
+      "orden": 11
+    },
+    {
+      "codigo": "T1-D-LLA",
+      "nombre": "Llanta, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 242,
+        "y": 64,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 12
+    },
+    {
+      "codigo": "T1-D-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 204,
+        "y": 81,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 13
+    },
+    {
+      "codigo": "T1-D-FRE-BAN",
+      "nombre": "Bandas o pastillas, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "BAN",
+      "eje": 1,
+      "lado": "D",
+      "padre": "T1-D-FRE",
+      "forma": null,
+      "orden": 14
+    },
+    {
+      "codigo": "T1-D-FRE-CAM",
+      "nombre": "Campana o disco, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "CAM",
+      "eje": 1,
+      "lado": "D",
+      "padre": "T1-D-FRE",
+      "forma": null,
+      "orden": 15
+    },
+    {
+      "codigo": "T1-D-BAL",
+      "nombre": "Ballesta, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 65,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 16,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T1-D-BAL-GRA",
+      "nombre": "Grapas en U, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 1,
+      "lado": "D",
+      "padre": "T1-D-BAL",
+      "forma": null,
+      "orden": 17,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T1-D-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 1,
+      "lado": "D",
+      "padre": "T1-D-BAL",
+      "forma": null,
+      "orden": 18,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T1-D-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 1,
+      "lado": "D",
+      "padre": "T1-D-BAL",
+      "forma": null,
+      "orden": 19,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T1-D-BOL",
+      "nombre": "Bolsa de aire, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BOL",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 65,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 20,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "T1-D-AMO",
+      "nombre": "Amortiguador, eje 1, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "AMO",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 120,
+        "w": 24,
+        "h": 20
+      },
+      "orden": 21
+    },
+    {
+      "codigo": "T-CLI",
+      "nombre": "Aire acondicionado",
+      "unidad": "T",
+      "sistema": "carroceria",
+      "tipo": "CLI",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 128,
+        "y": 118,
+        "w": 44,
+        "h": 24
+      },
+      "orden": 22
+    },
+    {
+      "codigo": "T-SAL",
+      "nombre": "Sillas y salidas de emergencia",
+      "unidad": "T",
+      "sistema": "carroceria",
+      "tipo": "SAL",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 128,
+        "y": 150,
+        "w": 44,
+        "h": 24
+      },
+      "orden": 23
+    },
+    {
+      "codigo": "T-SAL-EQU",
+      "nombre": "Extintor y botiquín",
+      "unidad": "T",
+      "sistema": "carroceria",
+      "tipo": "EQU",
+      "eje": null,
+      "lado": null,
+      "padre": "T-SAL",
+      "forma": null,
+      "orden": 24
+    },
+    {
+      "codigo": "T-BAT",
+      "nombre": "Baterías",
+      "unidad": "T",
+      "sistema": "electrico",
+      "tipo": "BAT",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 20,
+        "y": 136,
+        "w": 40,
+        "h": 36
+      },
+      "orden": 25
+    },
+    {
+      "codigo": "T-AIR",
+      "nombre": "Sistema de aire (secador, tanques)",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "AIR",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 230,
+        "y": 136,
+        "w": 50,
+        "h": 20
+      },
+      "orden": 26,
+      "solo": {
+        "frenos": "aire"
+      }
+    },
+    {
+      "codigo": "T-HID",
+      "nombre": "Frenos hidráulicos (líquido, bomba)",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "HID",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 230,
+        "y": 136,
+        "w": 50,
+        "h": 20
+      },
+      "orden": 27,
+      "solo": {
+        "frenos": "hidraulico"
+      }
+    },
+    {
+      "codigo": "T-LUC",
+      "nombre": "Luces",
+      "unidad": "T",
+      "sistema": "electrico",
+      "tipo": "LUC",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 230,
+        "y": 160,
+        "w": 50,
+        "h": 16
+      },
+      "orden": 28
+    },
+    {
+      "codigo": "T-VAL",
+      "nombre": "Válvula niveladora",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "VAL",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 230,
+        "y": 180,
+        "w": 50,
+        "h": 16
+      },
+      "orden": 29,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "T2-I-LLA",
+      "nombre": "Llanta, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 30,
+        "y": 224,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 30
+    },
+    {
+      "codigo": "T2-I-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 78,
+        "y": 241,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 31
+    },
+    {
+      "codigo": "T2-I-FRE-BAN",
+      "nombre": "Bandas o pastillas, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "BAN",
+      "eje": 2,
+      "lado": "I",
+      "padre": "T2-I-FRE",
+      "forma": null,
+      "orden": 32
+    },
+    {
+      "codigo": "T2-I-FRE-CAM",
+      "nombre": "Campana o disco, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "CAM",
+      "eje": 2,
+      "lado": "I",
+      "padre": "T2-I-FRE",
+      "forma": null,
+      "orden": 33
+    },
+    {
+      "codigo": "T2-I-BAL",
+      "nombre": "Ballesta, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 225,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 34,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T2-I-BAL-GRA",
+      "nombre": "Grapas en U, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 2,
+      "lado": "I",
+      "padre": "T2-I-BAL",
+      "forma": null,
+      "orden": 35,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T2-I-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 2,
+      "lado": "I",
+      "padre": "T2-I-BAL",
+      "forma": null,
+      "orden": 36,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T2-I-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 2,
+      "lado": "I",
+      "padre": "T2-I-BAL",
+      "forma": null,
+      "orden": 37,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T2-I-BOL",
+      "nombre": "Bolsa de aire, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BOL",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 225,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 38,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "T2-I-AMO",
+      "nombre": "Amortiguador, eje 2, lado izquierdo",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "AMO",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 280,
+        "w": 24,
+        "h": 20
+      },
+      "orden": 39
+    },
+    {
+      "codigo": "T2-D-LLA",
+      "nombre": "Llanta, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 242,
+        "y": 224,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 40
+    },
+    {
+      "codigo": "T2-D-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 204,
+        "y": 241,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 41
+    },
+    {
+      "codigo": "T2-D-FRE-BAN",
+      "nombre": "Bandas o pastillas, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "BAN",
+      "eje": 2,
+      "lado": "D",
+      "padre": "T2-D-FRE",
+      "forma": null,
+      "orden": 42
+    },
+    {
+      "codigo": "T2-D-FRE-CAM",
+      "nombre": "Campana o disco, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "frenos",
+      "tipo": "CAM",
+      "eje": 2,
+      "lado": "D",
+      "padre": "T2-D-FRE",
+      "forma": null,
+      "orden": 43
+    },
+    {
+      "codigo": "T2-D-BAL",
+      "nombre": "Ballesta, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 225,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 44,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T2-D-BAL-GRA",
+      "nombre": "Grapas en U, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 2,
+      "lado": "D",
+      "padre": "T2-D-BAL",
+      "forma": null,
+      "orden": 45,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T2-D-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 2,
+      "lado": "D",
+      "padre": "T2-D-BAL",
+      "forma": null,
+      "orden": 46,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T2-D-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 2,
+      "lado": "D",
+      "padre": "T2-D-BAL",
+      "forma": null,
+      "orden": 47,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "T2-D-BOL",
+      "nombre": "Bolsa de aire, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "BOL",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 225,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 48,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "T2-D-AMO",
+      "nombre": "Amortiguador, eje 2, lado derecho",
+      "unidad": "T",
+      "sistema": "suspension",
+      "tipo": "AMO",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 280,
+        "w": 24,
+        "h": 20
+      },
+      "orden": 49
+    },
+    {
+      "codigo": "T2-DIF",
+      "nombre": "Diferencial (aceite), eje 2",
+      "unidad": "T",
+      "sistema": "transmision",
+      "tipo": "DIF",
+      "eje": 2,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 128,
+        "y": 238,
+        "w": 44,
+        "h": 24
+      },
+      "orden": 50
+    },
+    {
+      "codigo": "T-CAJ",
+      "nombre": "Caja de cambios (aceite)",
+      "unidad": "T",
+      "sistema": "transmision",
+      "tipo": "CAJ",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 128,
+        "y": 268,
+        "w": 44,
+        "h": 28
+      },
+      "orden": 51
+    },
+    {
+      "codigo": "T-CAJ-CAR",
+      "nombre": "Cardán y crucetas",
+      "unidad": "T",
+      "sistema": "transmision",
+      "tipo": "CAR",
+      "eje": null,
+      "lado": null,
+      "padre": "T-CAJ",
+      "forma": null,
+      "orden": 52
+    },
+    {
+      "codigo": "T-EMB",
+      "nombre": "Embrague (clutch)",
+      "unidad": "T",
+      "sistema": "transmision",
+      "tipo": "EMB",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 134,
+        "y": 304,
+        "w": 32,
+        "h": 16
+      },
+      "orden": 53
+    },
+    {
+      "codigo": "T-MOT",
+      "nombre": "Motor (aceite, filtros, correas, refrigerante)",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "MOT",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 128,
+        "y": 326,
+        "w": 44,
+        "h": 44
+      },
+      "orden": 54
+    },
+    {
+      "codigo": "T-MOT-FIA",
+      "nombre": "Filtro de aceite",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "FIA",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 55
+    },
+    {
+      "codigo": "T-MOT-FIC",
+      "nombre": "Filtro de combustible",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "FIC",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 56
+    },
+    {
+      "codigo": "T-MOT-FIR",
+      "nombre": "Filtro de aire",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "FIR",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 57
+    },
+    {
+      "codigo": "T-MOT-COR",
+      "nombre": "Correa y tensor",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "COR",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 58
+    },
+    {
+      "codigo": "T-MOT-BOM",
+      "nombre": "Bomba de agua",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "BOM",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 59
+    },
+    {
+      "codigo": "T-MOT-RAD",
+      "nombre": "Radiador, mangueras y termostato",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "RAD",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 60
+    },
+    {
+      "codigo": "T-MOT-TUR",
+      "nombre": "Turbo",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "TUR",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 61
+    },
+    {
+      "codigo": "T-MOT-INY",
+      "nombre": "Inyectores",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "INY",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 62,
+      "solo": {
+        "combustible": [
+          "diesel",
+          "gasolina"
+        ]
+      }
+    },
+    {
+      "codigo": "T-MOT-CHI",
+      "nombre": "Bujías y bobinas",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "CHI",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 63,
+      "solo": {
+        "combustible": [
+          "gas",
+          "gasolina"
+        ]
+      }
+    },
+    {
+      "codigo": "T-MOT-POS",
+      "nombre": "Filtro de partículas y urea",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "POS",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 64,
+      "solo": {
+        "combustible": "diesel"
+      }
+    },
+    {
+      "codigo": "T-MOT-SOP",
+      "nombre": "Soportes de motor",
+      "unidad": "T",
+      "sistema": "motor",
+      "tipo": "SOP",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 65
+    },
+    {
+      "codigo": "T-MOT-ALT",
+      "nombre": "Alternador",
+      "unidad": "T",
+      "sistema": "electrico",
+      "tipo": "ALT",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 66
+    },
+    {
+      "codigo": "T-MOT-ARR",
+      "nombre": "Motor de arranque",
+      "unidad": "T",
+      "sistema": "electrico",
+      "tipo": "ARR",
+      "eje": null,
+      "lado": null,
+      "padre": "T-MOT",
+      "forma": null,
+      "orden": 67
+    }
+  ]
+}

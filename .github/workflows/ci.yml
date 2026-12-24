@@ -88,10 +88,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: plantillas/3s2.json coincide con su generador
+      - name: plantillas/ coincide con su generador
         run: |
-          python3 tools/gen_3s2.py /tmp/3s2.json
-          cmp /tmp/3s2.json plantillas/3s2.json || { echo "Regenerar con: python3 tools/gen_3s2.py plantillas/3s2.json"; exit 1; }
+          mkdir /tmp/p && python3 tools/gen_plantillas.py /tmp/p
+          diff -r /tmp/p plantillas || { echo "Regenerar con: python3 tools/gen_plantillas.py"; exit 1; }
+          diff -r plantillas apps/mobile/assets/plantillas || { echo "Copiar plantillas/ a apps/mobile/assets/plantillas/"; exit 1; }
 
   api:
     name: API (compilación estricta y prueba de aislamiento)

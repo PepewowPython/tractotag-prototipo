@@ -2,10 +2,9 @@
 
 Flutter, Riverpod, Drift sobre SQLCipher, Dio y go_router (ADR 001 y 002). Android 9 o superior; iOS no está en el alcance.
 
-**Ya hace:** iniciar sesión, descargar la flota, mostrar vehículos y vencimientos con su color, dibujar el 3S2 y abrir cada eje y pieza, registrar tareas como el requinteo, cambiar piezas, asignar tareas y verlas por técnico, reportar novedades, tomar fotos, registrar el kilometraje
-sin señal, sincronizar y mostrar lo que falta por enviar o corregir.
+**Ya hace:** todo el MVP: flota de tractocamiones, camiones, buses y remolques, diagramas, tareas, repuestos con precio, ficha técnica, novedades con foto, catálogo, usuarios y reportes, con o sin señal. El detalle está en `docs/estado-de-requerimientos.md`.
 
-**Falta:** avisos inmediatos con Firebase y la firma de la versión de entrega.
+**Falta:** avisos inmediatos con Firebase, la llave de firma fija y probarla en celulares.
 
 ## Usarla
 
@@ -37,7 +36,7 @@ Los datos salen de `node tools/generar_demo.mjs`. El flujo `demo.yml` arma el AP
 `CAPTURAS=/ruta flutter test --update-goldens test/pantallas_test.dart` guarda una imagen de cada pantalla.
 
 
-El dibujo sale de `assets/plantillas/3s2.json`, copia de `plantillas/3s2.json`; una prueba comprueba que sean iguales.
+Los dibujos salen de `assets/plantillas/`, copia de `plantillas/`; CI comprueba que sean iguales. Los modelos, repuestos, torques y motores están en `assets/catalogo/`: todo torque lleva su fuente y `ficha_test.dart` lo exige.
 
 ## Cómo está organizada
 
@@ -47,8 +46,9 @@ El dibujo sale de `assets/plantillas/3s2.json`, copia de `plantillas/3s2.json`; 
 | `lib/core/db` | `esquema.drift` (tablas y consultas) y `BaseLocal`: guardar con cola, aplicar un pull, rechazar |
 | `lib/core/sync` | `MotorSync`: el ciclo de `docs/sincronizacion.md` |
 | `lib/core/network` | `ClienteApi`: peticiones y renovación de la sesión |
-| `lib/core/domain` | Vencimientos y colores (RN-06), en Dart puro |
-| `lib/features` | Una carpeta por función: `auth`, `flota`, `tareas`, `registros`, `vehiculo`, `cuenta` |
+| `lib/core/domain` | Vencimientos y colores (RN-06), tipos de vehículo, plantillas y ficha técnica, en Dart puro |
+| `lib/features` | Una carpeta por función: `auth`, `flota`, `tareas`, `registros`, `vehiculo`, `piezas`, `admin`, `cuenta` |
+| `lib/demo` | La versión sin servidor |
 
 ## Reglas para seguir construyendo
 

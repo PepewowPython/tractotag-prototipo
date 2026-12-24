@@ -5,13 +5,15 @@ NestJS 10 sobre Fastify, `pg` y Argon2id: inicio de sesión, sincronización off
 ```bash
 make db                # base local con la flota ficticia
 make api               # API en http://127.0.0.1:3000
-make api-pruebas       # las seis pruebas de CI
+make api-pruebas       # todas las pruebas de CI
 ```
 
 ## Rutas
 
 | Ruta | Qué hace |
 | --- | --- |
+| `GET /v1/version` | Versión publicada de la app; pública |
+| `PATCH /v1/empresa` | Autorizar o retirar el uso de los datos de desgaste; solo el administrador |
 | `GET /health` | Estado de la API y de la conexión a la base |
 | `POST /v1/auth/login` | `usuario` (correo o teléfono), `clave` y `dispositivo_id`; devuelve token de acceso (15 min) y refresh token (30 días) |
 | `POST /v1/auth/refresh` | Tokens nuevos; revisa que el usuario siga activo y su rol actual. Reutilizar uno viejo cierra la sesión |
@@ -39,7 +41,7 @@ Usuarios ficticios de las semillas, todos con la clave `tractotag-dev`: `jefe@de
 `tecnico@demo.tractotag.test`, `admin@demo.tractotag.test`, el conductor `3000000001` (Transportes Demo) y `jefe@prueba.tractotag.test`
 (Carga de Prueba).
 
-`make demo` suma 11 vehículos ficticios con historial, vencimientos y novedades. Agrega los técnicos `camila@demo.tractotag.test` y
+`make demo` suma 15 vehículos ficticios con historial, vencimientos y novedades. Agrega los técnicos `camila@demo.tractotag.test` y
 `andres@demo.tractotag.test` y los conductores `3000000011`, `3000000012` y `3000000013`, con la misma clave.
 
 ## Cómo se protege cada empresa
@@ -55,7 +57,7 @@ Usuarios ficticios de las semillas, todos con la clave `tractotag-dev`: `jefe@de
 ## Dónde está la lógica
 
 Las reglas de la sincronización están en PostgreSQL. Nacieron en la migración `20261130000003` y la versión
-vigente de `tt.sync_push` y `tt.sync_pull` está en `20261220000008_conductor_sesiones_reportes.sql`. Se prueban con `db/pruebas-sync.sql`
+vigente está en `20261222000030_conflictos_por_hora.sql` (`tt.sync_push`) y `20261220000008_conductor_sesiones_reportes.sql` (`tt.sync_pull`). Se prueban con `db/pruebas-sync.sql`
 (`make verificar-db`) y con `apps/api/test/roles.mjs` (`make api-roles`). La guía para la app es
 `docs/sincronizacion.md`. La API valida la forma de la petición, autentica y llama a
 `tt.sync_push` y `tt.sync_pull`.
@@ -75,6 +77,8 @@ Las rutas en línea que escriben usan `DbService.escribir`, que toma el mismo ca
 | `DATABASE_URL`, `JWT_SECRET` | Obligatorias. `make setup` crea las locales |
 | `URL_PUBLICA` | Obligatoria. Dirección con la que el celular llega a la API; con ella se arman las URL de fotos y reportes. En local se cambia con `TT_URL_PUBLICA` |
 | `CARPETA_ARCHIVOS` | Dónde se guardan fotos y reportes (`/datos` en la imagen) |
+| `APP_CONSTRUCCION_MINIMA`, `APP_CONSTRUCCION_ULTIMA`, `APP_URL_DESCARGA` | Aviso de versión nueva en la app (ADR 021). Sin dirección no se avisa |
+| `GOOGLE_CLIENT_ID` | Ingreso con Google. Vacío, queda apagado |
 | `MINUTOS_TOKEN`, `DIAS_REFRESH`, `GRACIA_REFRESH_SEGUNDOS` | Duración de la sesión: 15, 30 y 60 por defecto |
 
 ## Antes de desplegar
@@ -87,4 +91,3 @@ Las rutas en línea que escriben usan `DbService.escribir`, que toma el mismo ca
 
 - `package-lock.json`: correr `npm install` una vez y commitearlo para que CI y Docker usen versiones fijas.
 - Notificaciones (requiere Firebase), pino y Sentry.
-- La regla de "gana el último cambio por campo": hoy un `update` gana por orden de llegada.

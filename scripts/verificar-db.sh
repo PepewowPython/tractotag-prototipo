@@ -64,7 +64,7 @@ paso "5. Semillas ficticias, cargadas dos veces"
 crear ${PREFIJO}_sem
 dbm ${PREFIJO}_sem up
 for _ in 1 2; do
-  "${PSQL[@]}" -d ${PREFIJO}_sem -v plantilla_3s2="$PLANTILLA_3S2" -f db/semillas/00_configuraciones.sql
+  for f in plantillas/*.json; do "${PSQL[@]}" -d ${PREFIJO}_sem -o /dev/null -v plantilla="$(cat "$f")" -f db/semillas/00_configuraciones.sql; done
   "${PSQL[@]}" -d ${PREFIJO}_sem -f db/semillas/10_flota_ficticia.sql
 done
 "${PSQL[@]}" -d ${PREFIJO}_sem -f db/pruebas-semillas.sql
@@ -74,7 +74,7 @@ paso "6. Inicio de sesión y sincronización (db/pruebas-sync.sql)"
 
 paso "7. Flota de demostración (make demo), cargada dos veces"
 for _ in 1 2; do "${PSQL[@]}" -d ${PREFIJO}_sem -f db/semillas/20_flota_demo.sql; done
-[ "$("${PSQL[@]}" -d ${PREFIJO}_sem -tAc "SELECT count(*) FROM tt.vehiculos WHERE id::text LIKE '00000000-0000-7000-8001-%'")" = 11 ] \
-  || { echo "ERROR: la flota de demostración debería tener 11 vehículos" >&2; exit 1; }
+[ "$("${PSQL[@]}" -d ${PREFIJO}_sem -tAc "SELECT count(*) FROM tt.vehiculos WHERE id::text LIKE '00000000-0000-7000-8001-%'")" = 15 ] \
+  || { echo "ERROR: la flota de demostración debería tener 15 vehículos" >&2; exit 1; }
 
 paso "TODO EN ORDEN"

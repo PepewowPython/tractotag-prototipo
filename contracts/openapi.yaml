@@ -1057,15 +1057,17 @@ components:
       required: [tipo, placa]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
-        tipo: { type: string, enum: [tractocamion, remolque] }
+        tipo: { type: string, enum: [tractocamion, camion, bus, remolque] }
         placa: { type: string, pattern: '^[A-Z0-9]{5,7}$' }
         marca: { type: [string, 'null'] }
         modelo: { type: [string, 'null'] }
         anio: { type: [integer, 'null'] }
         vin: { type: [string, 'null'] }
-        configuracion: { type: [string, 'null'], example: 3S2 }
+        configuracion: { type: [string, 'null'], example: 3S2, description: 'Ejes: 3S2 (tractocamión y remolque), C2, C2S, C3 (camión), B2, B2S, B3 (bus)' }
         suspension: { type: string, enum: [ballesta, neumatica], default: ballesta, description: Suspensión trasera. Con el combustible decide qué posiciones tiene (RF-27) }
-        combustible: { type: string, enum: [diesel, gas], default: diesel }
+        combustible: { type: string, enum: [diesel, gas, gasolina], default: diesel }
+        frenos: { type: string, enum: [aire, hidraulico], default: aire }
+        motor: { type: [string, 'null'], example: PACCAR MX-13 }
         km_actual: { type: integer, readOnly: true }
         horas_actual: { type: [integer, 'null'], readOnly: true, description: Horas de motor de la última lectura; null si nunca se han leído }
         conductor_id:
@@ -1165,6 +1167,7 @@ components:
         aviso_pct: { type: integer, minimum: 0, maximum: 100, default: 10 }
         disparador: { type: [string, 'null'], example: 'cambio:LLA' }
         km_tras_disparo: { type: [integer, 'null'], minimum: 1 }
+        aplica_a: { type: [array, 'null'], items: { type: string, enum: [tractocamion, camion, bus, remolque] }, description: 'Tipos de vehículo; null es para todos' }
         datos_requeridos: { type: array, items: { type: object, additionalProperties: true } }
         activo: { type: boolean }
 

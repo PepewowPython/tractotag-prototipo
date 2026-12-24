@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
+import '../../core/domain/vehiculo.dart';
 import '../../core/domain/vencimientos.dart';
 import '../../core/sync/motor_sync.dart';
 import '../cuenta/actualizacion.dart';
@@ -154,8 +155,8 @@ class _ListaState extends State<_Lista> {
         if ((_filtro == null || v.estado == _filtro) && v.datos.placa.contains(_busca)) v,
     ];
     final grupos = {
-      'Tractocamiones': vistos.where((v) => v.datos.tipo != 'remolque').toList(),
-      'Remolques': vistos.where((v) => v.datos.tipo == 'remolque').toList(),
+      for (final MapEntry(key: tipo, value: nombres) in tiposVehiculo.entries)
+        nombres.$2: vistos.where((v) => v.datos.tipo == tipo).toList(),
     };
     final filas = <Widget>[
       if (flota.length > 6)
@@ -217,7 +218,7 @@ class _Vehiculo extends StatelessWidget {
       sangria: Medidas.margen + 56,
       child: Row(
         children: [
-          MiniVehiculo(remolque: d.tipo == 'remolque', ejes: v.ejes),
+          MiniVehiculo(tipo: d.tipo, configuracion: d.configuracion, ejes: v.ejes),
           const SizedBox(width: 16),
           Expanded(
             child: Column(

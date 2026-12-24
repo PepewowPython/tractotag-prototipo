@@ -97,6 +97,7 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
       error ??= falla;
       mediciones[d.clave] = valor;
     }
+    if (_tornillo != null) mediciones['tornillo'] = _tornillo;
     final km = int.tryParse(_km.text);
     if (km == null || km <= 0) error ??= 'Escriba el kilometraje que marca el tablero.';
     final notas = _notas.text.trim();
@@ -138,6 +139,53 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
     context.pop();
   }
 
+  String? _tornillo;
+
+  /// El torque de la ficha técnica, en las dos unidades de las llaves. Si no hay ficha se dice, y no se sugiere el de otro vehículo.
+  List<Widget> _recomendado(TareasAbiertasResult t, FlotaResult v) {
+    final ficha = ref.watch(fichaTecnicaProvider).value;
+    if (ficha == null) return const [];
+    final torques = ficha.torques(t.sistema == 'ruedas' ? 'rueda' : 'grapas', (
+      tipo: v.tipo,
+      marca: v.marca,
+      modelo: v.modelo,
+      motor: v.motor,
+    ));
+    if (torques.isEmpty) {
+      return const [
+        SizedBox(height: 16),
+        Aviso('No tenemos la ficha de este vehículo. Use el torque de su manual o pregúntelo en el concesionario.'),
+      ];
+    }
+    final elegido = torques.length == 1 ? torques.single : torques.where((x) => x.tornillo == _tornillo).firstOrNull;
+    final puesto = num.tryParse(_campos['torque_nm']!.text.replaceAll(',', '.'));
+    final fuera = elegido != null && puesto != null && (puesto < elegido.min! || puesto > elegido.max!);
+    return [
+      if (torques.length > 1)
+        Campo(
+          'Tornillo',
+          Opciones(
+            opciones: {for (final x in torques) x.tornillo!: x.tornillo!},
+            elegida: _tornillo,
+            alElegir: (x) => setState(() => _tornillo = x),
+          ),
+        ),
+      const SizedBox(height: 16),
+      Aviso(
+        elegido == null
+            ? 'Elija la medida del tornillo para ver el torque recomendado.'
+            : [
+                fuera ? 'Fuera de lo recomendado: ${elegido.rango}.' : 'Recomendado: ${elegido.rango}.',
+                if (torques.length == 1 && elegido.tornillo != null) 'Tornillo ${elegido.tornillo}.',
+                ?elegido.nota,
+                'Si el manual del vehículo dice otra cosa, use el manual.',
+              ].join(' '),
+        icono: fuera ? Icons.warning_amber_rounded : Icons.build_outlined,
+        estado: fuera ? Estado.amarillo : null,
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final tareas = ref.watch(tareasProvider).value;
@@ -171,6 +219,7 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
       alGuardar: _guardando ? null : () => _guardar(v),
       error: _error,
       campos: [
+        if (_datos.any((d) => d.clave == 'torque_nm')) ..._recomendado(t, v),
         for (final (i, d) in _datos.indexed)
           Campo(
             d.nombre,

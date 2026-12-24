@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +10,7 @@ import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
+import '../../core/domain/vehiculo.dart';
 import '../../core/domain/vencimientos.dart';
 import '../registros/formulario.dart';
 
@@ -19,6 +23,7 @@ const sistemas = {
   'electrico': 'Eléctrico',
   'cabina': 'Cabina',
   'acople': 'Acople',
+  'carroceria': 'Carrocería',
 };
 
 /// Los tipos de posición de la plantilla y el sistema al que pertenecen.
@@ -57,6 +62,11 @@ const lugares = {
   'ARR': ('Arranque', 'electrico'),
   'PLU': ('Plumillas', 'cabina'),
   'QUI': ('Quinta rueda', 'acople'),
+  'HID': ('Frenos hidráulicos', 'frenos'),
+  'PUE': ('Puertas', 'carroceria'),
+  'CLI': ('Aire acondicionado', 'carroceria'),
+  'SAL': ('Sillas y salidas', 'carroceria'),
+  'EQU': ('Extintor y botiquín', 'carroceria'),
 };
 
 /// "Cada 25.000 km o 180 días", "A los 100 km de cambiar la llanta"
@@ -179,6 +189,8 @@ class FormularioPlantilla extends ConsumerStatefulWidget {
   ConsumerState<FormularioPlantilla> createState() => _FormularioPlantillaState();
 }
 
+Set<String> _lista(String? json) => json == null ? {} : (jsonDecode(json) as List).cast<String>().toSet();
+
 class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
   final _nombre = TextEditingController();
   final _km = TextEditingController();
@@ -187,6 +199,9 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
   final _aviso = TextEditingController(text: '10');
   String? _lugar;
   String? _sistema;
+
+  /// Vacío: a todos los vehículos que tengan esa pieza.
+  Set<String> _aplica = {};
   bool _activo = true;
   PlantillasTareaData? _antes;
   bool _guardando = false;
@@ -234,6 +249,7 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
         if (horas != a?.intervaloHoras) 'intervalo_horas': horas,
       },
       if (aviso != a?.avisoPct) 'aviso_pct': aviso,
+      if (!setEquals(_aplica, _lista(a?.aplicaA))) 'aplica_a': _aplica.isEmpty ? null : _aplica.toList(),
       if (a != null && _activo != a.activo) 'activo': _activo,
       if (a == null) ...{'codigo': _codigo(nombre, 30), 'sistema': _sistema, 'tipo_posicion': ?_lugar},
     };
@@ -257,6 +273,7 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
       _dias.text = '${p.intervaloDias ?? ''}';
       _horas.text = '${p.intervaloHoras ?? ''}';
       _aviso.text = '${p.avisoPct}';
+      _aplica = _lista(p.aplicaA);
       _activo = p.activo;
     }
     final a = _antes;
@@ -304,6 +321,22 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
               }),
             ),
           ),
+        Campo(
+          'En qué vehículos',
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Pildora('Todos', elegida: _aplica.isEmpty, alTocar: () => setState(() => _aplica = {})),
+              for (final MapEntry(:key, :value) in tiposVehiculo.entries)
+                Pildora(
+                  value.$2,
+                  elegida: _aplica.contains(key),
+                  alTocar: () => setState(() => _aplica = _aplica.contains(key) ? ({..._aplica}..remove(key)) : {..._aplica, key}),
+                ),
+            ],
+          ),
+        ),
         numero(porCambio ? 'Kilómetros después del cambio' : 'Cada cuántos kilómetros', 'intervalo-km', _km, 'km'),
         if (!porCambio) numero('O cada cuántos días', 'intervalo-dias', _dias, 'días'),
         if (!porCambio) numero('O cada cuántas horas de motor', 'intervalo-horas', _horas, 'horas'),
@@ -331,6 +364,7 @@ class FormularioTipo extends ConsumerStatefulWidget {
 
 class _FormularioTipoState extends ConsumerState<FormularioTipo> {
   final _nombre = TextEditingController();
+  final _dura = TextEditingController();
   String? _lugar;
   bool _activo = true;
   TiposPiezaData? _antes;
@@ -340,6 +374,7 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
   @override
   void dispose() {
     _nombre.dispose();
+    _dura.dispose();
     super.dispose();
   }
 
@@ -358,6 +393,7 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
     if (error != null) return;
     final datos = <String, Object?>{
       if (nombre != a?.nombre) 'nombre': nombre,
+      if (int.tryParse(_dura.text) != a?.vidaUtilKm) 'vida_util_km': int.tryParse(_dura.text),
       if (a != null && _activo != a.activo) 'activo': _activo,
       if (a == null) ...{'codigo': _codigo(nombre, 20), 'sistema': lugares[_lugar]!.$2, 'tipo_posicion': _lugar},
     };
@@ -378,6 +414,7 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
       _antes = t;
       _nombre.text = t.nombre;
       _activo = t.activo;
+      _dura.text = '${t.vidaUtilKm ?? ''}';
     }
     final a = _antes;
     return Formulario(
@@ -395,6 +432,20 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
             textCapitalization: TextCapitalization.sentences,
             inputFormatters: [LengthLimitingTextInputFormatter(80)],
             onChanged: (_) => setState(() => _error = null),
+          ),
+        ),
+        Campo(
+          'Cuánto suele durar (opcional)',
+          TextField(
+            key: const Key('dura'),
+            controller: _dura,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              FilteringTextInputFormatter.deny(RegExp('^0')),
+              LengthLimitingTextInputFormatter(7),
+            ],
+            decoration: const InputDecoration(suffixText: 'km', helperText: 'Con esto se comparan las marcas y se avisa'),
           ),
         ),
         if (a == null)

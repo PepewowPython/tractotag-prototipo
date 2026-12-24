@@ -10,17 +10,19 @@ import '../../core/domain/vencimientos.dart';
 /// Lo que no es de un eje: motor, caja, baterías, luces.
 const zonaChasis = 0;
 
-String nombreZona(int zona, String unidad) => zona != zonaChasis
+String nombreZona(int zona, String tipo) => zona != zonaChasis
     ? 'Eje $zona'
-    : unidad == 'R'
-    ? 'Luces'
-    : 'Motor, cabina y chasis';
+    : switch (tipo) {
+        'remolque' => 'Luces',
+        'bus' => 'Motor y carrocería',
+        _ => 'Motor, cabina y chasis',
+      };
 
 /// El vehículo visto desde arriba. Se toca por zonas: una llanta sola es muy pequeña para acertar con guantes.
 class Diagrama extends StatelessWidget {
   const Diagrama({
     required this.plantilla,
-    required this.unidad,
+    required this.tipo,
     required this.estados,
     required this.alTocar,
     this.zona,
@@ -30,8 +32,9 @@ class Diagrama extends StatelessWidget {
 
   final Plantilla plantilla;
 
-  /// 'T' tractocamión, 'R' remolque.
-  final String unidad;
+  /// tractocamion, camion, bus o remolque.
+  final String tipo;
+  String get unidad => tipo == 'remolque' ? 'R' : 'T';
   final Map<String, Estado> estados;
   final int? zona;
 
@@ -63,7 +66,7 @@ class Diagrama extends StatelessWidget {
           child: Semantics(
             button: true,
             selected: zona == z,
-            label: '${nombreZona(z, unidad)}, ${visual(deZona(z)).texto}',
+            label: '${nombreZona(z, tipo)}, ${visual(deZona(z)).texto}',
             excludeSemantics: true,
             onTap: () => alTocar(z),
             child: GestureDetector(key: Key('zona-$z'), behavior: HitTestBehavior.opaque, onTap: () => alTocar(z), child: hijo),
@@ -77,7 +80,7 @@ class Diagrama extends StatelessWidget {
                   painter: _Pintor(
                     piezas: plantilla.visibles(unidad).toList(),
                     estados: visibles,
-                    unidad: unidad,
+                    tipo: tipo,
                     ventana: ventana,
                     escala: escala,
                     origen: origen,
@@ -121,7 +124,7 @@ class _Pintor extends CustomPainter {
   _Pintor({
     required this.piezas,
     required this.estados,
-    required this.unidad,
+    required this.tipo,
     required this.ventana,
     required this.escala,
     required this.origen,
@@ -131,7 +134,7 @@ class _Pintor extends CustomPainter {
 
   final List<PiezaDibujo> piezas;
   final Map<String, Estado> estados;
-  final String unidad;
+  final String tipo;
   final Rect ventana;
   final double escala;
   final Offset origen;
@@ -156,7 +159,16 @@ class _Pintor extends CustomPainter {
       ..translate(origen.dx, origen.dy)
       ..scale(escala)
       ..translate(0, -ventana.top);
-    unidad == 'R' ? _remolque(canvas) : _tracto(canvas);
+    switch (tipo) {
+      case 'remolque':
+        _remolque(canvas);
+      case 'camion':
+        _camion(canvas);
+      case 'bus':
+        _bus(canvas);
+      default:
+        _tracto(canvas);
+    }
     _ejes(canvas);
     for (final p in piezas) {
       _dibujar(canvas, p);
@@ -183,6 +195,46 @@ class _Pintor extends CustomPainter {
         ..drawPath(trompa, pintura)
         ..drawRRect(cabina, pintura);
     }
+  }
+
+  /// Cabina adelante, sobre el motor, y el furgón o la estaca detrás.
+  void _camion(Canvas canvas) {
+    final furgon = RRect.fromLTRBR(12, 200, 288, 376, const Radius.circular(6));
+    final cabina = RRect.fromLTRBAndCorners(
+      66,
+      14,
+      234,
+      178,
+      topLeft: const Radius.circular(22),
+      topRight: const Radius.circular(22),
+      bottomLeft: const Radius.circular(8),
+      bottomRight: const Radius.circular(8),
+    );
+    canvas
+      ..drawRRect(furgon, _carroceria)
+      ..drawRRect(furgon, _contorno);
+    for (final x in const [125.0, 170.0]) {
+      canvas.drawRect(Rect.fromLTWH(x, 60, 5, 316), _estructura);
+    }
+    canvas
+      ..drawRRect(cabina, _carroceria)
+      ..drawRRect(cabina, _contorno);
+  }
+
+  void _bus(Canvas canvas) {
+    final cuerpo = RRect.fromLTRBAndCorners(
+      12,
+      14,
+      288,
+      378,
+      topLeft: const Radius.circular(26),
+      topRight: const Radius.circular(26),
+      bottomLeft: const Radius.circular(10),
+      bottomRight: const Radius.circular(10),
+    );
+    canvas
+      ..drawRRect(cuerpo, _carroceria)
+      ..drawRRect(cuerpo, _contorno);
   }
 
   void _remolque(Canvas canvas) {
@@ -275,49 +327,58 @@ class _Pintor extends CustomPainter {
 
   @override
   bool shouldRepaint(_Pintor o) =>
-      o.escala != escala ||
-      o.origen != origen ||
-      o.resaltada != resaltada ||
-      o.pieza != pieza ||
-      o.unidad != unidad ||
-      !_iguales(o.estados);
+      o.escala != escala || o.origen != origen || o.resaltada != resaltada || o.pieza != pieza || o.tipo != tipo || !_iguales(o.estados);
 
   bool _iguales(Map<String, Estado> o) => o.length == estados.length && o.entries.every((x) => estados[x.key] == x.value);
 }
 
 /// El vehículo en pequeño, con sus ejes del color de su estado. Acompaña la placa en las listas.
 class MiniVehiculo extends StatelessWidget {
-  const MiniVehiculo({required this.remolque, required this.ejes, super.key});
-  final bool remolque;
+  const MiniVehiculo({required this.tipo, required this.configuracion, required this.ejes, super.key});
+  final String tipo;
+  final String? configuracion;
   final Map<int, Estado> ejes;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(size: const Size(40, 60), painter: _PintorMini(remolque, ejes)),
+    child: CustomPaint(size: const Size(40, 60), painter: _PintorMini(tipo, configuracion, ejes)),
   );
 }
 
 class _PintorMini extends CustomPainter {
-  const _PintorMini(this.remolque, this.ejes);
-  final bool remolque;
+  const _PintorMini(this.tipo, this.configuracion, this.ejes);
+  final String tipo;
+  final String? configuracion;
   final Map<int, Estado> ejes;
 
   @override
   void paint(Canvas canvas, Size size) {
     final tinta = Paint()..color = Colores.tinta;
     RRect barra(double x, double y, double w, double h) => RRect.fromLTRBR(x, y, x + w, y + h, const Radius.circular(2));
-    if (remolque) {
-      canvas.drawRRect(barra(12, 0, 16, 60), tinta);
-    } else {
-      canvas
-        ..drawRRect(barra(12, 0, 16, 25), tinta)
-        ..drawRRect(barra(17, 0, 6, 60), tinta);
+    switch (tipo) {
+      case 'remolque' || 'bus':
+        canvas.drawRRect(barra(12, 0, 16, 60), tinta);
+      case 'camion':
+        canvas
+          ..drawRRect(barra(12, 0, 16, 18), tinta)
+          ..drawRRect(barra(17, 0, 6, 60), tinta)
+          ..drawRRect(barra(11, 21, 18, 39), tinta);
+      default:
+        canvas
+          ..drawRRect(barra(12, 0, 16, 25), tinta)
+          ..drawRRect(barra(17, 0, 6, 60), tinta);
     }
-    final alturas = remolque ? const {1: 32.0, 2: 46.0} : const {1: 6.0, 2: 32.0, 3: 46.0};
+    final remolque = tipo == 'remolque';
+    final sencillas = configuracion?.endsWith('S') ?? false;
+    final alturas = remolque
+        ? const {1: 32.0, 2: 46.0}
+        : tipo == 'tractocamion' || (configuracion?.contains('3') ?? false)
+        ? const {1: 6.0, 2: 32.0, 3: 46.0}
+        : const {1: 6.0, 2: 40.0};
     for (final MapEntry(key: eje, value: y) in alturas.entries) {
       final e = ejes[eje] ?? Estado.verde;
       final color = Paint()..color = e == Estado.verde ? Colores.tinta : visual(e).borde;
-      final doble = remolque || eje > 1;
+      final doble = remolque || (eje > 1 && !sencillas && !(tipo == 'bus' && eje == 3));
       canvas.drawRect(Rect.fromLTWH(6, y + 5, 28, 2), tinta);
       for (final x in doble ? const [0.0, 5.0, 31.0, 36.0] : const [3.0, 33.0]) {
         canvas.drawRRect(barra(x, y, 4, 12), color);

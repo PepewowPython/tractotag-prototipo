@@ -63,7 +63,7 @@ void main() {
           dispositivoId: 'demo',
         );
         final f = resumirFlota(await base.flota().get(), await base.tareasAbiertas().get(), await base.ultimasInspecciones().get(), hoy);
-        expect(f, hasLength(15));
+        expect(f, hasLength(19));
         expect({for (final v in f) v.estado}, {Estado.rojo, Estado.amarillo, Estado.verde}, reason: 'a los $dias días');
         await base.close();
       }
@@ -187,8 +187,34 @@ void main() {
       expect({for (final p in await e.base.posicionesDe(v.id).get()) p.id}, {for (final p in antes) p.id});
     });
 
+    test('un bus y un camión nuevos nacen con lo suyo', () async {
+      final linea = EnLineaDemo(() async => e);
+      await linea.crearVehiculo({
+        'id': 'b',
+        'tipo': 'bus',
+        'placa': 'BUS001',
+        'configuracion': 'B3',
+        'suspension': 'neumatica',
+        'km_inicial': 10,
+      });
+      await linea.crearVehiculo({
+        'id': 'c',
+        'tipo': 'camion',
+        'placa': 'CAM001',
+        'configuracion': 'C2S',
+        'frenos': 'hidraulico',
+        'km_inicial': 10,
+      });
+      Future<Set<String>> codigos(String id) async => {for (final p in await e.base.posicionesDe(id).get()) p.codigo};
+      expect(await codigos('b'), containsAll(['T-PUE', 'T1-I-BOL', 'T-SAL-EQU', 'T-AIR']));
+      expect(await codigos('c'), allOf(contains('T-HID'), contains('T2-I-LLA'), isNot(contains('T-AIR')), isNot(contains('T-QUI'))));
+      final tareas = (await e.base.tareasAbiertas().get()).where((t) => t.vehiculoId == 'c').map((t) => t.tarea);
+      expect(tareas, contains('Cambio de aceite de motor y filtro, camión o bus'));
+      expect(tareas, isNot(contains('Cambio de aceite de motor y filtro')));
+    });
+
     test('la flota trae precios, marcas para comparar y suspensiones distintas', () async {
-      expect({for (final v in await e.base.flota().get()) (v.suspension, v.combustible)}, hasLength(3));
+      expect({for (final v in await e.base.flota().get()) (v.suspension, v.combustible)}, hasLength(4));
       final resumen = {for (final r in await e.base.resumenRepuestos().get()) r.lugar: r};
       expect(resumen['instalada']!.costo, greaterThan(100000000));
       expect(resumen['instalada']!.sinPrecio, greaterThan(0));
@@ -245,7 +271,7 @@ void main() {
     await t.tap(find.text('Jefa de taller'));
     await asentar();
     expect(find.text('Demostración, datos ficticios'), findsOneWidget);
-    expect(find.text('Todos 15'), findsOneWidget);
+    expect(find.text('Todos 19'), findsOneWidget);
     await captura('demo-flota');
     await t.tap(find.text('TFA 210'));
     await asentar();

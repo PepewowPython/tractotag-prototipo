@@ -55,7 +55,7 @@ CREATE TRIGGER vehiculos_limitar_plan
   FOR EACH ROW WHEN (NEW.activo AND NEW.tipo = 'tractocamion') EXECUTE FUNCTION tt.limitar_plan();
 
 -- Catálogo con el que empieza una cuenta. Es un subconjunto de "planeacion/Tractotag - Catalogo, backlog y precios.xlsx".
--- Pendiente: validar los intervalos con un taller real antes del piloto (compuerta del consejo).
+-- Pendiente: validar los intervalos con un taller real antes del piloto.
 CREATE FUNCTION tt.catalogo_inicial(p_empresa uuid) RETURNS void
 LANGUAGE sql AS $$
   INSERT INTO tt.tipos_pieza (empresa_id, codigo, nombre, sistema, tipo_posicion)

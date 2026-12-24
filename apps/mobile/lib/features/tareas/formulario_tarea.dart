@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
+import '../../core/domain/vehiculo.dart';
 import '../../core/domain/vencimientos.dart';
 import '../registros/formulario.dart';
 
@@ -146,7 +147,11 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
     final tipos = {for (final p in posiciones) p.tipo};
     final posibles = [
       for (final p in plantillas)
-        if (p.activo && (fija != null ? p.tipoPosicion == fija.tipo : p.tipoPosicion == null || tipos.contains(p.tipoPosicion))) p,
+        if (p.activo &&
+            v != null &&
+            aplicaA(p.aplicaA, v.tipo) &&
+            (fija != null ? p.tipoPosicion == fija.tipo : p.tipoPosicion == null || tipos.contains(p.tipoPosicion)))
+          p,
     ];
     final plantilla = posibles.where((p) => p.id == _plantilla).firstOrNull;
     final lugares = plantilla?.tipoPosicion == null || fija != null

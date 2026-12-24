@@ -1,83 +1,122 @@
-# Tractotag — Modelos y repuestos predeterminados
+# Tractotag — Modelos, torques y repuestos predeterminados
 
-24 de diciembre de 2026. Es la lista que trae la app (`apps/mobile/assets/catalogo/`). Sirve para no escribir todo a mano; siempre se puede anotar otro.
+Lo que trae la app sin señal: 60 modelos, 105 repuestos, 13 torques y 13 motores. Lo arma `tools/gen_repuestos_md.py` desde `apps/mobile/assets/catalogo/`; no se edita a mano.
 
-**Confirme cada referencia con el motor o el VIN antes de comprar.** Las referencias salieron de catálogos y tiendas en línea consultados por buscador; no se pudieron abrir las fichas de los fabricantes ni se probó ninguna en un camión.
+**Confirme cada dato con el manual o el VIN antes de comprar o apretar.** Salieron de fichas, boletines y catálogos leídos a través de un buscador el 23 y 24 de diciembre de 2026: no se pudieron abrir los documentos completos y ninguno se comprobó en un vehículo.
 
-## Suspensión: bolsas de aire, ballestas y amortiguadores
+## Torques de requinteo
 
-- **Ballesta:** las hojas de acero cargan el peso. Necesita revisar hojas, grapas en U, bujes y pasadores.
-- **Bolsas de aire:** el aire carga el peso y una válvula mantiene la altura. Siempre van con amortiguadores hidráulicos, que controlan el rebote pero no cargan. Se revisan fugas, roces y altura.
-- **Eje delantero:** la app supone ballesta y amortiguador.
+La app muestra el del modelo; si no hay, el de la marca; si no, el del tipo de vehículo. "Sin ficha" significa que se buscó y no se encontró: la app lo dice y no sugiere el de otro.
 
-## Modelos
+| Qué | Para | Tornillo | Torque | Nota | Fuente |
+| --- | --- | --- | --- | --- | --- |
+| Tuercas de rueda | Cualquier tractocamión o remolque | M22 x 1,5, rin centrado en la maza | 610 a 680 N·m (450 a 500 lb-pie) | Vuelva a apretar entre los 80 y los 160 km. | [new.truck.net.au](https://new.truck.net.au/wp-content/uploads/2025/05/TAP-Wheel-End-Security-November-2024-Final.pdf) |
+| Tuercas de rueda | Kenworth, Freightliner, Volvo | M22 x 1,5, rin centrado en la maza | 610 a 680 N·m (450 a 500 lb-pie) | Vuelva a apretar entre los 80 y los 160 km. | [new.truck.net.au](https://new.truck.net.au/wp-content/uploads/2025/05/TAP-Wheel-End-Security-November-2024-Final.pdf) |
+| Tuercas de rueda | Mack | M22 x 1,5, rin centrado en la maza | 610 a 678 N·m (450 a 500 lb-pie) | Vuelva a apretar entre los 80 y los 160 km. | [calibr.pro](https://calibr.pro/tables/wheel-torque-chart/) |
+| Tuercas de rueda | International | M22 x 1,5, rin centrado en la maza | 610 a 678 N·m (450 a 500 lb-pie) | Con la rosca limpia y seca. Vuelva a apretar entre los 80 y los 160 km. | [repairius.com](https://repairius.com/specs/international/lt/2021/torque-specs) |
+| Tuercas de rueda | Chevrolet NPR, Chevrolet NQR, Isuzu NPR, Isuzu NQR |  | 490 a 500 N·m (360 a 370 lb-pie) | Algunos tornillos son de rosca izquierda, marcados con L. Vuelva a apretar entre los 80 y los 160 km. | [isuzucv.com](https://www.isuzucv.com/pdfs/manuals/2007_N_Series_Diesel_NPR.pdf) |
+| Tuercas de rueda | Chevrolet NHR, Chevrolet NLR, Chevrolet NKR, Chevrolet FRR, Chevrolet FVR, Chevrolet MS |  | **Sin ficha** |  |  |
+| Grapas en U | Freightliner Cascadia | 5/8-18 | 245 a 313 N·m (180 a 230 lb-pie) | Apriete en diagonal. | [dtnacontent-dtna.prd.freightliner.com](https://dtnacontent-dtna.prd.freightliner.com/content/dam/public/dtna-servicelit/dtna/pdfs/en_us/freightliner/drivers-manuals/New%20Cascadia%20Maintenance%20Manual_.pdf) |
+| Grapas en U | Freightliner Cascadia | 3/4-16 | 367 a 449 N·m (270 a 330 lb-pie) | Apriete en diagonal. | [dtnacontent-dtna.prd.freightliner.com](https://dtnacontent-dtna.prd.freightliner.com/content/dam/public/dtna-servicelit/dtna/pdfs/en_us/freightliner/drivers-manuals/New%20Cascadia%20Maintenance%20Manual_.pdf) |
+| Grapas en U | Freightliner Cascadia | 7/8-14 | 571 a 680 N·m (420 a 500 lb-pie) | Apriete en diagonal. | [dtnacontent-dtna.prd.freightliner.com](https://dtnacontent-dtna.prd.freightliner.com/content/dam/public/dtna-servicelit/dtna/pdfs/en_us/freightliner/drivers-manuals/New%20Cascadia%20Maintenance%20Manual_.pdf) |
+| Grapas en U | Freightliner Cascadia | 1-14 | 707 a 816 N·m (520 a 600 lb-pie) | Apriete en diagonal. | [dtnacontent-dtna.prd.freightliner.com](https://dtnacontent-dtna.prd.freightliner.com/content/dam/public/dtna-servicelit/dtna/pdfs/en_us/freightliner/drivers-manuals/New%20Cascadia%20Maintenance%20Manual_.pdf) |
+| Grapas en U | Freightliner Cascadia | M20 | 292 a 372 N·m (215 a 275 lb-pie) | Apriete en diagonal. | [dtnacontent-dtna.prd.freightliner.com](https://dtnacontent-dtna.prd.freightliner.com/content/dam/public/dtna-servicelit/dtna/pdfs/en_us/freightliner/drivers-manuals/New%20Cascadia%20Maintenance%20Manual_.pdf) |
+| Grapas en U | Mack Anthem, Mack Pinnacle, Mack Granite | M20 grado 10.9 | 465 a 615 N·m (345 a 455 lb-pie) | Solo con suspensión y tornillos Hendrickson de 38.000 libras. | [macktrucks.com](https://www.macktrucks.com/media/files/body-builder/2023/mack-section-6-axle-and-suspension-new.pdf) |
+| Grapas en U | Chevrolet NPR, Isuzu NPR |  | 177 N·m (130 lb-pie) | Eje trasero. | [isuzu.oemdtc.com](https://isuzu.oemdtc.com/304/2015-2021-isuzu-v2103-rear-axle-u-bolt-nuts-inspection/) |
+| Grapas en U | Chevrolet NQR, Isuzu NQR |  | 284 N·m (210 lb-pie) | Eje trasero. | [isuzu.oemdtc.com](https://isuzu.oemdtc.com/304/2015-2021-isuzu-v2103-rear-axle-u-bolt-nuts-inspection/) |
 
-Con fuente, la app sugiere la suspensión o el combustible. Sin ella, solo el nombre: la persona mira el camión y elige.
+**Sin ficha, y son importantes:** las grapas de Kenworth (AG400, AG460) y las de Mack con suspensión propia (camelback, mRIDE), las de International y Volvo, y todo lo de Hino, JAC, Foton, Scania y Mercedes-Benz. Hay que pedirlas al concesionario.
 
-| Marca | Modelo | Suspensión trasera | Combustible | Fuente |
+**Las fuentes no coinciden** en si la rosca del M22 va aceitada o seca: la mayoría pide una gota de aceite y la de International, rosca limpia y seca. También hay otras cifras para la NPR en foros y tiendas; se usó la del manual de Isuzu.
+
+## Motores
+
+| Motor | Cambio de aceite | Válvulas | Nota | Fuente |
 | --- | --- | --- | --- | --- |
-| Kenworth | T680 | Bolsas de aire |  | [fuente](https://www.ttnews.com/articles/kenworth-makes-proprietary-suspension-standard-t680) |
-| Kenworth | T800 | Por confirmar |  |  |
-| Kenworth | T880 | Por confirmar |  |  |
-| Kenworth | W900 | Por confirmar |  |  |
-| Kenworth | T660 | Por confirmar |  |  |
-| Freightliner | Cascadia | Bolsas de aire |  | [fuente](https://freightliner.com/trucks/cascadia/specifications/) |
-| Freightliner | Columbia | Por confirmar |  |  |
-| Freightliner | Coronado | Por confirmar |  |  |
-| Freightliner | M2 112 | Por confirmar |  |  |
-| International | LT | Bolsas de aire |  | [fuente](https://static.nhtsa.gov/odi/tsbs/2024/MC-11010428-0001.pdf) |
-| International | ProStar | Bolsas de aire |  | [fuente](https://rm.pensketruckleasing.com/pdfs/2011IHCProStar73HRSleeper450.pdf) |
-| International | 9400i | Por confirmar |  |  |
-| International | HX | Por confirmar |  |  |
-| Volvo | VNL | Bolsas de aire |  | [fuente](https://www.volvotrucks.us/trucks/all-new-vnl/files/updated-files/volvo-rear-air-suspension-sales-sheet.pdf) |
-| Volvo | FH | Por confirmar |  |  |
-| Mack | Anthem | Por confirmar |  |  |
-| Mack | Granite | Por confirmar |  |  |
-| Foton | Auman EST | Por confirmar | Diésel | [fuente](https://navitrans.azurewebsites.net/wp-content/uploads/2023/04/Ficha-tenica-tracto-EST-AMT.pdf) |
-| Foton | Auman EST GNV | Por confirmar | Gas | [fuente](https://navitrans.azurewebsites.net/wp-content/uploads/2023/04/Ficha-tenica-tracto-EST-GNV.pdf) |
-| Sitrak | G7S | Por confirmar |  |  |
-| Sitrak | G7H | Por confirmar |  |  |
-| Sinotruk | Howo T7H | Por confirmar |  |  |
-| Scania | R 460 | Por confirmar |  |  |
-| Scania | G 410 | Por confirmar |  |  |
-| DAF | CF 480 | Por confirmar |  |  |
-| Mercedes-Benz | Actros | Por confirmar |  |  |
-| JAC | Gallop | Por confirmar |  |  |
+| Cummins X15 | 40.000 a 80.000 km | Cada 800.000 km | Los kilómetros de aceite son de un tercero; las válvulas, de Cummins. Refrigerante: 400.000 km o 48 meses. | [mart.cummins.com](https://mart.cummins.com/imagelibrary/data/assetfiles/0059609.pdf) |
+| Cummins ISX15 | 40.000 a 80.000 km | Cada 800.000 km | Los kilómetros de aceite son de un tercero. Desde 2010 usa el filtro LF14000NN. | [mart.cummins.com](https://mart.cummins.com/imagelibrary/data/assetfiles/0059609.pdf) |
+| PACCAR MX-13 | 40.000 a 96.000 km | La primera a los 96.000 km y luego cada 480.000 km | El plan de 2025 permite 96.000 km en carretera; en trabajo pesado, 40.000. | [paccarpowertrain.com](https://paccarpowertrain.com/wp-content/uploads/2025/06/MX-MaintenanceIntervalsEnglish_06242025.pdf) |
+| Mack MP8 | 48.000 a 96.000 km | La primera a los 240.000 km y luego cada 500.000 km | Con aceite EOS-4.5. Si pasa más del 30 % del tiempo en ralentí, use el intervalo menor. | [macktrucks.com](https://www.macktrucks.com/media/files/parts-and-service/support/2010-2016-mack-trucks-granite-pinnacle-granite-terrapro-titan-anthem-service-maintenance-schedules.pdf) |
+| Mack MP7 | 48.000 a 96.000 km | La primera a los 240.000 km y luego cada 500.000 km | Con aceite EOS-4.5. Si pasa más del 30 % del tiempo en ralentí, use el intervalo menor. | [macktrucks.com](https://www.macktrucks.com/media/files/parts-and-service/support/2010-2016-mack-trucks-granite-pinnacle-granite-terrapro-titan-anthem-service-maintenance-schedules.pdf) |
+| Cummins ISM | Sin ficha |  |  |  |
+| Caterpillar C15 | Sin ficha |  |  |  |
+| Cummins ISG | Sin ficha |  |  |  |
+| Cummins X15N | Sin ficha |  | Motor a gas: use aceite para gas. El de diésel acorta la vida de la bujía. | [cummins.com](https://www.cummins.com/es-la/engines/products/isx12n-2018) |
+| Detroit DD15 | Sin ficha |  |  |  |
+| Volvo D13 | Sin ficha |  |  |  |
+| International S13 | Sin ficha |  |  |  |
+| Isuzu 4HK1 | Sin ficha |  |  |  |
 
-Kenworth vende el T800 con [suspensión de aire AG400L](https://kenworth.com/about-us/news/ag400l-suspension) y con otras, por eso no se sugiere ninguna.
+El menor es para trabajo pesado y el mayor para carretera, con los aceites y el combustible de Estados Unidos. Aquí conviene empezar por el menor.
+
+## Cuánto suele durar
+
+Con estos kilómetros la app avisa que un repuesto se acerca al final y compara las marcas. El administrador los cambia en el catálogo.
+
+| Clase | Referencia en la app | Lo que dicen las fuentes |
+| --- | --- | --- |
+| Llanta | 240.000 km | 240.000 a 400.000 en tracción y 240.000 a 320.000 en dirección, según [un distribuidor colombiano](https://www.hanksugi.com/co/llantas/larga-distancia.html); otras hablan de 130.000 a 190.000 |
+| Bandas | 160.000 km | [160.000 a 240.000](https://oxmaint.com/industries/fleet-management/fleet-brake-system-maintenance-service-intervals-guide); en montaña o con sobrepeso, [40.000 a 60.000](https://www.camel-truck.com/industry-news/heavy-truck-0.html) |
+| Campana | 400.000 km | [400.000](https://oxmaint.com/industries/fleet-management/fleet-brake-system-maintenance-service-intervals-guide) |
+| Embrague | 400.000 km | [400.000 a 800.000](https://heavydutyjournal.com/clutch-maintenance-heavy-duty-truck-clutch-maintenance/); en trabajo pesado, 240.000 a 400.000 |
+| Amortiguador | 240.000 km | [240.000 a 400.000](https://www.4statetrucks.com/blog/what-are-the-most-frequently-replaced-semi-truck-parts/) |
+| Bolsas de aire, baterías, turbo, alternador, arranque, bomba | Sin referencia | No se encontró una cifra con respaldo |
+
+Son de vendedores y programas de mantenimiento, no de fabricantes, y casi todas de carretera plana. Lo que mida cada flota vale más: está en Repuestos, Cuánto duran.
 
 ## Repuestos con referencia
 
-| Repuesto | Marca | Referencia | Para | Fuente |
-| --- | --- | --- | --- | --- |
-| Llanta | Kumho | KRS03 295/80R22.5 | Eje direccional | [fuente](https://www.homecenter.com.co) |
-| Llanta | Kumho | KXS10 295/80R22.5 | Eje direccional | [fuente](https://www.homecenter.com.co) |
-| Llanta | Triangle | TRS02 295/80R22.5 |  | [fuente](https://www.alkosto.com) |
-| Llanta | Triangle | TRD06 295/80R22.5 |  | [fuente](https://www.alkosto.com) |
-| Llanta | Triangle | TR688 295/80R22.5 |  | [fuente](https://www.alkosto.com) |
-| Llanta | Supercargo | SC519 295/80R22.5 | Eje direccional | [fuente](https://www.homecenter.com.co) |
-| Llanta | Supercargo | SC668 295/80R22.5 | Eje direccional | [fuente](https://www.homecenter.com.co) |
-| Llanta | Zeta | ZHD05 295/80R22.5 | Ejes de tracción | [fuente](https://www.homecenter.com.co) |
-| Filtro de aceite | Fleetguard | LF14000NN | Cummins ISX15 desde 2010 | [fuente](https://www.truckinginfo.com/products/new-lube-filter-for-isx15-addresses-changes-in-engine-design-and-oils) |
-| Filtro de aceite | Donaldson | P559000 | Cambia por LF14000NN | [fuente](https://www.finditparts.com/products/7893158/fleetguard-lf14000nn) |
-| Filtro de aceite | WIX | 57744XE | Cambia por LF14000NN | [fuente](https://www.finditparts.com/products/7893158/fleetguard-lf14000nn) |
-| Filtro de combustible | Fleetguard | FS20121 | Separador de agua, Cummins desde 2018 | [fuente](https://finditparts.com/t/237/manufacturer/fleetguard) |
-| Embrague | Eaton Fuller | 308925-51 | Easy Pedal Advantage, 15,5 pulgadas, ajuste manual | [fuente](https://www.eaton.com/us/en-us/skuPage.308925-51.html) |
-| Embrague | Eaton Fuller | 108925-25AM | Easy Pedal, 15,5 pulgadas, ajuste manual | [fuente](https://www.ebay.com/p/738929259) |
-| Amortiguador | Gabriel | 85937 | Kenworth T680, T800, T880, W900 | [fuente](https://www.finditparts.com/products/31638/gabriel-85937) |
-| Amortiguador | Monroe | 65523 | Cambia por Gabriel 85937 | [fuente](https://www.finditparts.com/products/31638/gabriel-85937) |
-| Amortiguador | Gabriel | 85069 | Kenworth T680 | [fuente](https://www.finditparts.com/products/31440/gabriel-85069) |
-| Amortiguador | Monroe | 65508 | Kenworth T800 | [fuente](https://finditparts.com/products/395921/monroe-65508) |
-| Amortiguador | Gabriel | 83142 | Freightliner Cascadia | [fuente](https://www.woffordtruckparts.com/products/steering-suspension/shock-absorbers/suspension-shock-absorber/83142) |
-| Motor de arranque | Delco Remy | 8200308 | 39MT, Cummins ISX | [fuente](https://www.delcoremy.com/find-a-part) |
-| Motor de arranque | Delco Remy | 61013765 | 39MT, Freightliner con Cummins ISX 15 | [fuente](https://www.delcoremy.com/the-latest/2020/march-2020/new-part-numbers) |
-| Alternador | Delco Remy | 8600201 | 28SI, 160 A | [fuente](https://www.delcoremy.com/the-latest) |
-| Bujías | Cummins | 5633754 | ISX12 G e ISX12N, a gas | [fuente](https://www.fridayparts.com/spark-plug-4309391-5633754-for-cummins-engine-isx12g-isx12n-qsx) |
-| Correa y tensor | Gates | 38610 | Tensor, Cascadia con Cummins ISX15 | [fuente](https://www.woffordtruckparts.com/products/belts-and-cooling/drive-belt-tensioner-assembly/accessory-drive-belt-tensioner-assembly/38610) |
-| Correa y tensor | Gates | 38587 | Tensor, International ProStar con Cummins ISX15 | [fuente](https://www.woffordtruckparts.com/products/belts-and-cooling/drive-belt-tensioner-assembly/accessory-drive-belt-tensioner-assembly/38587) |
-| Turbo | Holset | 5459710 | HE400VG, Cummins ISX15 y X15 de 2016 a 2025 | [fuente](https://www.dieselpowersource.com/he400vg-turbo-isx15-5459710/) |
-| Bandas | Fras-le | 4515 | Freno Meritor de 16,5 x 7 pulgadas | [fuente](https://grcautopartes.com.mx/website/catalogos/guia_blocks.pdf) |
-| Bandas | Fras-le | 4707 | Freno Meritor Q Plus de 16,5 x 7 pulgadas | [fuente](https://grcautopartes.com.mx/website/catalogos/guia_blocks.pdf) |
+"Le sirve a" es lo que la app usa para marcar "Para este vehículo". Vacío: la fuente no lo dice y se muestra a todos.
+
+| Repuesto | Marca | Referencia | Detalle | Le sirve a | Fuente |
+| --- | --- | --- | --- | --- | --- |
+| Llanta | Kumho | KRS03 295/80R22.5 | Eje direccional | Tractocamión, Remolque, Camión, Bus | [homecenter.com.co](https://www.homecenter.com.co) |
+| Llanta | Kumho | KXS10 295/80R22.5 | Eje direccional | Tractocamión, Remolque, Camión, Bus | [homecenter.com.co](https://www.homecenter.com.co) |
+| Llanta | Triangle | TRS02 295/80R22.5 |  | Tractocamión, Remolque, Camión, Bus | [alkosto.com](https://www.alkosto.com) |
+| Llanta | Triangle | TRD06 295/80R22.5 |  | Tractocamión, Remolque, Camión, Bus | [alkosto.com](https://www.alkosto.com) |
+| Llanta | Triangle | TR688 295/80R22.5 |  | Tractocamión, Remolque, Camión, Bus | [alkosto.com](https://www.alkosto.com) |
+| Llanta | Supercargo | SC519 295/80R22.5 | Eje direccional | Tractocamión, Remolque, Camión, Bus | [homecenter.com.co](https://www.homecenter.com.co) |
+| Llanta | Supercargo | SC668 295/80R22.5 | Eje direccional | Tractocamión, Remolque, Camión, Bus | [homecenter.com.co](https://www.homecenter.com.co) |
+| Llanta | Zeta | ZHD05 295/80R22.5 | Ejes de tracción | Tractocamión, Remolque, Camión, Bus | [homecenter.com.co](https://www.homecenter.com.co) |
+| Filtro de aceite | Fleetguard | LF16233 | Cambia por PACCAR 1948921 | PACCAR MX-13 | [allprodiesel.net](https://www.allprodiesel.net/products/fleetguard-lf16233-oil-filter) |
+| Filtro de aceite | PACCAR | 1948921 | PACCAR MX-13 | PACCAR MX-13 | [allprodiesel.net](https://www.allprodiesel.net/products/fleetguard-lf16233-oil-filter) |
+| Filtro de aceite | Donaldson | P551807 | Cambia por LF17503 | Mack MP7, Mack MP8, Volvo D13 | [allprodiesel.net](https://www.allprodiesel.net/products/fleetguard-lf17503) |
+| Filtro de aceite | Fleetguard | LF17503 | Mack MP7 y MP8, Volvo D13 | Mack MP7, Mack MP8, Volvo D13 | [allprodiesel.net](https://www.allprodiesel.net/products/fleetguard-lf17503) |
+| Filtro de aceite | Fleetguard | LF14000NN | Cummins ISX15 desde 2010 | Cummins ISX15, Cummins X15 | [truckinginfo.com](https://www.truckinginfo.com/products/new-lube-filter-for-isx15-addresses-changes-in-engine-design-and-oils) |
+| Filtro de aceite | Donaldson | P559000 | Cambia por LF14000NN | Cummins ISX15, Cummins X15 | [finditparts.com](https://www.finditparts.com/products/7893158/fleetguard-lf14000nn) |
+| Filtro de aceite | WIX | 57744XE | Cambia por LF14000NN | Cummins ISX15, Cummins X15 | [finditparts.com](https://www.finditparts.com/products/7893158/fleetguard-lf14000nn) |
+| Filtro de combustible | Baldwin | BF46129 | Cambia por FF5825NN | Cummins ISX15, Cummins X15 | [allprodiesel.net](https://www.allprodiesel.net/products/fleetguard-ff5825nn-fuel-filter-replaces-ff5776) |
+| Filtro de combustible | Fleetguard | FF5825NN | Cummins ISX15 y X15 | Cummins ISX15, Cummins X15 | [allprodiesel.net](https://www.allprodiesel.net/products/fleetguard-ff5825nn-fuel-filter-replaces-ff5776) |
+| Filtro de combustible | Fleetguard | FS36401 | PACCAR MX-13, separador de agua | PACCAR MX-13 | [allprodiesel.net](https://www.allprodiesel.net/products/paccar-k37-1004-fuel-filter-element) |
+| Filtro de combustible | Donaldson | P581298 | Cambia por FS20173 | PACCAR MX-13 | [fleetruntruckparts.com](https://fleetruntruckparts.com/products/paccar-k37-1012-paccar-mx-13-fuel-filter-fleetguard-fs20173-fleetrun-fr-fltr762) |
+| Filtro de combustible | Fleetguard | FS20173 | PACCAR MX-13, primario | PACCAR MX-13 | [fleetruntruckparts.com](https://fleetruntruckparts.com/products/paccar-k37-1012-paccar-mx-13-fuel-filter-fleetguard-fs20173-fleetrun-fr-fltr762) |
+| Filtro de combustible | Mack | 21380521 | Separador de agua, Mack MP7 y MP8 | Mack MP7, Mack MP8 | [wattstruckcenter.com](https://wattstruckcenter.com/portal/engine/filter-kits/) |
+| Filtro de combustible | Mack | 20972295 | Mack MP7 y MP8 | Mack MP7, Mack MP8 | [wattstruckcenter.com](https://wattstruckcenter.com/portal/engine/filter-kits/) |
+| Filtro de combustible | Fleetguard | FS20121 | Separador de agua, Cummins desde 2018 | Cummins X15 | [finditparts.com](https://finditparts.com/t/237/manufacturer/fleetguard) |
+| Filtro de aire | Donaldson | P621725 | Kenworth T680 y T880, 2015 a 2021 | Kenworth T680, Kenworth T880 | [steinbergus.com](https://www.steinbergus.com/collections/cummins-isx-15-filters) |
+| Embrague | Eaton Fuller | 308925-51 | Easy Pedal Advantage, 15,5 pulgadas, ajuste manual | Tractocamión | [eaton.com](https://www.eaton.com/us/en-us/skuPage.308925-51.html) |
+| Embrague | Eaton Fuller | 108925-25AM | Easy Pedal, 15,5 pulgadas, ajuste manual | Tractocamión | [ebay.com](https://www.ebay.com/p/738929259) |
+| Amortiguador | Gabriel | 85061 | Cambia por Monroe 65494 | Volvo VNL, Mack Anthem, Mack Pinnacle | [allprodiesel.net](https://www.allprodiesel.net/products/monroe-65494-shock-absorber) |
+| Amortiguador | Monroe | 65494 | Delantero, Mack Anthem y Pinnacle, Volvo VNL | Volvo VNL, Mack Anthem, Mack Pinnacle | [allprodiesel.net](https://www.allprodiesel.net/products/monroe-65494-shock-absorber) |
+| Amortiguador | Monroe | 65486 | Cambia por Gabriel 85066 | Volvo VNL, Mack Pinnacle | [woffordtruckparts.com](https://www.woffordtruckparts.com/products/steering-suspension/shock-absorbers/suspension-shock-absorber/85066) |
+| Amortiguador | Gabriel | 85066 | Trasero, Volvo VNL y Mack Pinnacle (CHU, CXU) | Volvo VNL, Mack Pinnacle | [woffordtruckparts.com](https://www.woffordtruckparts.com/products/steering-suspension/shock-absorbers/suspension-shock-absorber/85066) |
+| Amortiguador | Gabriel | 85937 | Kenworth T680, T800, T880, W900 | Kenworth T680, Kenworth T800, Kenworth T880, Kenworth W900, Kenworth T660 | [finditparts.com](https://www.finditparts.com/products/31638/gabriel-85937) |
+| Amortiguador | Monroe | 65523 | Cambia por Gabriel 85937 | Kenworth T680, Kenworth T800, Kenworth T880, Kenworth W900, Kenworth T660 | [finditparts.com](https://www.finditparts.com/products/31638/gabriel-85937) |
+| Amortiguador | Gabriel | 85069 | Kenworth T680 | Kenworth T680 | [finditparts.com](https://www.finditparts.com/products/31440/gabriel-85069) |
+| Amortiguador | Monroe | 65508 | Kenworth T800 | Kenworth T800 | [finditparts.com](https://finditparts.com/products/395921/monroe-65508) |
+| Amortiguador | Gabriel | 83142 | Freightliner Cascadia | Freightliner Cascadia | [woffordtruckparts.com](https://www.woffordtruckparts.com/products/steering-suspension/shock-absorbers/suspension-shock-absorber/83142) |
+| Bolsa de aire | Firestone | W01-358-9781 | Freightliner Columbia y M2, eje motriz | Freightliner Columbia, Freightliner M2 112 | [partstop.net](https://www.partstop.net/cross-reference/firestone) |
+| Bolsa de aire | Goodyear | 1R12-668 | Cambia por W01-358-9978 | Remolque | [torqueusa.com](https://www.torqueusa.com/product/trailer-air-spring-replaces-1r12-668-w01-358-9978-67588-9978) |
+| Bolsa de aire | Firestone | W01-358-9978 | Remolque, Hendrickson INTRAAX | Remolque | [torqueusa.com](https://www.torqueusa.com/product/trailer-air-spring-replaces-1r12-668-w01-358-9978-67588-9978) |
+| Motor de arranque | Delco Remy | 8200308 | 39MT, Cummins ISX | Cummins ISX15 | [delcoremy.com](https://www.delcoremy.com/find-a-part) |
+| Motor de arranque | Delco Remy | 61013765 | 39MT, Freightliner con Cummins ISX 15 | Cummins ISX15; Freightliner Cascadia | [delcoremy.com](https://www.delcoremy.com/the-latest/2020/march-2020/new-part-numbers) |
+| Alternador | Delco Remy | 8600201 | 28SI, 160 A |  | [delcoremy.com](https://www.delcoremy.com/the-latest) |
+| Bujías | Cummins | 5633754 | ISX12 G e ISX12N, a gas | Cummins ISX12N | [fridayparts.com](https://www.fridayparts.com/spark-plug-4309391-5633754-for-cummins-engine-isx12g-isx12n-qsx) |
+| Correa y tensor | Gates | 38610 | Tensor, Cascadia con Cummins ISX15 | Cummins ISX15 | [woffordtruckparts.com](https://www.woffordtruckparts.com/products/belts-and-cooling/drive-belt-tensioner-assembly/accessory-drive-belt-tensioner-assembly/38610) |
+| Correa y tensor | Gates | 38587 | Tensor, International ProStar con Cummins ISX15 | Cummins ISX15 | [woffordtruckparts.com](https://www.woffordtruckparts.com/products/belts-and-cooling/drive-belt-tensioner-assembly/accessory-drive-belt-tensioner-assembly/38587) |
+| Turbo | Holset | 5459710 | HE400VG, Cummins ISX15 y X15 de 2016 a 2025 | Cummins ISX15, Cummins X15 | [dieselpowersource.com](https://www.dieselpowersource.com/he400vg-turbo-isx15-5459710/) |
+| Bandas | Fras-le | 4515 | Freno Meritor de 16,5 x 7 pulgadas |  | [grcautopartes.com.mx](https://grcautopartes.com.mx/website/catalogos/guia_blocks.pdf) |
+| Bandas | Fras-le | 4707 | Freno Meritor Q Plus de 16,5 x 7 pulgadas |  | [grcautopartes.com.mx](https://grcautopartes.com.mx/website/catalogos/guia_blocks.pdf) |
 
 ## Marcas sin referencia
 
@@ -99,19 +138,91 @@ Kenworth vende el T800 con [suspensión de aire AG400L](https://kenworth.com/abo
 - **Batería:** MAC, Willard, Bosch
 - **Quinta rueda:** Jost, Fontaine, Holland
 
-## Revisiones de motor y transmisión
+## Modelos
 
-Los intervalos son un punto de partida y el administrador los cambia en el catálogo. **Faltan por validar con un taller.**
+Con fuente, la app sugiere la suspensión, el combustible o los frenos. "Por confirmar": la persona mira el vehículo y elige.
+
+| Tipo | Marca | Modelo | Suspensión | Combustible | Frenos | Fuente |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tractocamión | Kenworth | T680 | Bolsas de aire |  |  | [ttnews.com](https://www.ttnews.com/articles/kenworth-makes-proprietary-suspension-standard-t680) |
+| Tractocamión | Kenworth | T800 | Por confirmar |  |  |  |
+| Tractocamión | Kenworth | T880 | Por confirmar |  |  |  |
+| Tractocamión | Kenworth | W900 | Por confirmar |  |  |  |
+| Tractocamión | Kenworth | T660 | Por confirmar |  |  |  |
+| Tractocamión | Freightliner | Cascadia | Bolsas de aire |  |  | [freightliner.com](https://freightliner.com/trucks/cascadia/specifications/) |
+| Tractocamión | Freightliner | Columbia | Por confirmar |  |  |  |
+| Tractocamión | Freightliner | Coronado | Por confirmar |  |  |  |
+| Tractocamión | Freightliner | M2 112 | Por confirmar |  |  |  |
+| Tractocamión | International | LT | Bolsas de aire |  |  | [static.nhtsa.gov](https://static.nhtsa.gov/odi/tsbs/2024/MC-11010428-0001.pdf) |
+| Tractocamión | International | ProStar | Bolsas de aire |  |  | [rm.pensketruckleasing.com](https://rm.pensketruckleasing.com/pdfs/2011IHCProStar73HRSleeper450.pdf) |
+| Tractocamión | International | 9400i | Por confirmar |  |  |  |
+| Tractocamión | International | HX | Por confirmar |  |  |  |
+| Tractocamión | Volvo | VNL | Bolsas de aire |  |  | [volvotrucks.us](https://www.volvotrucks.us/trucks/all-new-vnl/files/updated-files/volvo-rear-air-suspension-sales-sheet.pdf) |
+| Tractocamión | Volvo | FH | Por confirmar |  |  |  |
+| Tractocamión | Mack | Anthem | Bolsas de aire |  |  | [macktrucks.com.co](https://www.macktrucks.com.co/trucks/anthem/) |
+| Tractocamión | Mack | Pinnacle | Por confirmar |  |  |  |
+| Tractocamión | Mack | Vision | Por confirmar |  |  |  |
+| Tractocamión | Mack | Granite | Por confirmar |  |  |  |
+| Tractocamión | Foton | Auman EST | Por confirmar | Diésel |  | [navitrans.azurewebsites.net](https://navitrans.azurewebsites.net/wp-content/uploads/2023/04/Ficha-tenica-tracto-EST-AMT.pdf) |
+| Tractocamión | Foton | Auman EST GNV | Por confirmar | Gas |  | [navitrans.azurewebsites.net](https://navitrans.azurewebsites.net/wp-content/uploads/2023/04/Ficha-tenica-tracto-EST-GNV.pdf) |
+| Tractocamión | Sitrak | G7S | Por confirmar |  |  |  |
+| Tractocamión | Sitrak | G7H | Por confirmar |  |  |  |
+| Tractocamión | Sinotruk | Howo T7H | Por confirmar |  |  |  |
+| Tractocamión | Scania | R 460 | Por confirmar |  |  |  |
+| Tractocamión | Scania | G 410 | Por confirmar |  |  |  |
+| Tractocamión | DAF | CF 480 | Por confirmar |  |  |  |
+| Tractocamión | Mercedes-Benz | Actros | Por confirmar |  |  |  |
+| Tractocamión | JAC | Gallop | Por confirmar |  |  |  |
+| Camión | Chevrolet | NHR | Por confirmar |  |  |  |
+| Camión | Chevrolet | NLR | Por confirmar |  |  |  |
+| Camión | Chevrolet | NKR | Por confirmar |  |  |  |
+| Camión | Chevrolet | NPR | Por confirmar |  | De aire | [elcarrocolombiano.com](https://www.elcarrocolombiano.com/?p=9606) |
+| Camión | Chevrolet | NQR | Por confirmar |  | De aire | [elcarrocolombiano.com](https://www.elcarrocolombiano.com/?p=9606) |
+| Camión | Chevrolet | FRR | Por confirmar |  |  |  |
+| Camión | Chevrolet | FVR | Por confirmar |  |  |  |
+| Camión | JMC | Carrying | Por confirmar |  |  |  |
+| Camión | JAC | JHR | Por confirmar |  |  |  |
+| Camión | Foton | Aumark | Por confirmar |  |  |  |
+| Camión | Hino | Dutro | Por confirmar |  |  |  |
+| Camión | Hino | FC | Por confirmar |  |  |  |
+| Camión | Mitsubishi Fuso | Canter | Por confirmar |  |  |  |
+| Camión | Hyundai | HD | Por confirmar |  |  |  |
+| Camión | Volkswagen | Delivery | Por confirmar |  |  |  |
+| Camión | International | MV | Por confirmar |  |  |  |
+| Camión | Kenworth | T370 | Por confirmar |  |  |  |
+| Bus | Scania | K | Bolsas de aire |  | De aire | [scania.com](https://www.scania.com/content/dam/www/market/mx/fichas-técnicas-buses-euro-6/K500C%20B4X2%20NB_FORANEO_TURISMO.pdf) |
+| Bus | Chevrolet | NPR | Por confirmar |  |  |  |
+| Bus | Chevrolet | MS | Por confirmar |  |  |  |
+| Bus | Mercedes-Benz | OF | Por confirmar |  |  |  |
+| Bus | Mercedes-Benz | O 500 | Por confirmar |  |  |  |
+| Bus | Mercedes-Benz | Sprinter | Por confirmar |  |  |  |
+| Bus | Hino | RK8 | Por confirmar |  |  |  |
+| Bus | Volkswagen | Volksbus | Por confirmar |  |  |  |
+| Bus | Foton | Busetón | Por confirmar |  |  |  |
+| Bus | Volvo | B | Por confirmar |  |  |  |
+| Bus | Renault | Master | Por confirmar |  |  |  |
+| Camión | Mack | Granite | Por confirmar |  |  |  |
+| Camión | Kenworth | T800 | Por confirmar |  |  |  |
+| Camión | Kenworth | T880 | Por confirmar |  |  |  |
+
+## Suspensión
+
+- **Ballesta:** las hojas de acero cargan el peso. Se revisan hojas, grapas en U, bujes y pasadores.
+- **Bolsas de aire:** el aire carga el peso y una válvula mantiene la altura. Llevan amortiguadores hidráulicos, que controlan el rebote pero no cargan. Se revisan fugas, roces y altura.
+
+## Intervalos del catálogo inicial
+
+Los del motor son para empezar; la ficha de cada vehículo muestra los de su fabricante. **Faltan por validar con un taller.**
 
 | Revisión | Intervalo | De dónde sale |
 | --- | --- | --- |
-| Calibración de válvulas | 800.000 km | [Cummins X15](https://mart.cummins.com/imagelibrary/data/assetfiles/0059609.pdf) |
-| Cambio de bujías (gas) | 1.500 horas de motor | [Cummins L9N](https://www.cummins.com/es-la/engines/products/l9n-2018), motor de la misma familia; el del ISX12N no se encontró |
-| Aceite de motor y filtro | 25.000 km o 180 días | Catálogo inicial; Cummins da unos 40.000 km para trabajo severo del X15 |
-| Aceite de caja | 95.000 km o 1 año | [Eaton](https://www.eaton.com.cn/cn/zh-cn/products/transmissions/lubricants/eaton-transmission-and-clutch-lubrication-specifications.html), aceite mineral: 60.000 millas. Con sintético, hasta 800.000 km en carretera |
-| Aceite de diferencial | 160.000 km o 1 año | [Prevost](https://techpub.prevostcar.com/content/media/18816/view), aceite mineral: 100.000 millas. Con sintético, hasta 800.000 km en carretera |
-| Cambio de refrigerante | 400.000 km o 4 años | [Cummins X15](https://mart.cummins.com/imagelibrary/data/assetfiles/0059609.pdf): 250.000 millas o 48 meses |
-| Filtro de combustible | 40.000 km | Trabajo severo del Cummins X15, unas 25.000 millas |
-| Revisión de refrigerante | 180 días | [Resumen de un tercero](https://heavyvehicleinspection.com/blog/post/cummins-isx15-maintenance-schedule) |
-| Embrague | 30.000 km o 180 días | Cercano al engrase de [Eaton](https://www.eaton.com.cn/cn/zh-cn/products/transmissions/lubricants/eaton-transmission-and-clutch-lubrication-specifications.html), 32.000 km; las fuentes no coinciden |
-| Niveles y fugas, filtro de aire, correa, turbo, crucetas, bolsas de aire, amortiguadores, bandas | Ver el catálogo | Supuestos nuestros, sin fuente |
+| Aceite de motor, tractocamión | 25.000 km o 180 días | Por debajo de lo que piden Cummins, Mack y PACCAR |
+| Aceite de motor, camión o bus | 10.000 km o 180 días | Supuesto nuestro: no se encontró el plan de Chevrolet para la serie N |
+| Aceite de caja | 95.000 km o 1 año | [Eaton](https://www.eaton.com.cn/cn/zh-cn/products/transmissions/lubricants/eaton-transmission-and-clutch-lubrication-specifications.html), mineral. Con sintético, hasta 800.000 km en carretera |
+| Aceite de diferencial | 160.000 km o 1 año | [Prevost](https://techpub.prevostcar.com/content/media/18816/view), mineral. Con sintético, hasta 800.000 km en carretera |
+| Refrigerante | 400.000 km o 4 años | [Cummins X15](https://mart.cummins.com/imagelibrary/data/assetfiles/0059609.pdf) |
+| Válvulas | 800.000 km | Cummins X15. Mack y PACCAR piden la primera mucho antes: vea la tabla de motores |
+| Bujías, gas o gasolina | 1.500 horas | [Cummins L9N](https://www.cummins.com/es-la/engines/products/l9n-2018), motor a gas de la misma familia |
+| Requinteo de ruedas | 100 km después del cambio | Las fuentes piden entre 80 y 160 km |
+| Requinteo de grapas | 800 km después del cambio | International pide a los 1.600 km y luego cada 58.000 |
+| Las demás | Ver el catálogo | Supuestos nuestros, sin fuente |

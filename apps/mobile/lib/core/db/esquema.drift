@@ -10,7 +10,8 @@ CREATE TABLE usuarios (
 CREATE TABLE vehiculos (
   id TEXT NOT NULL PRIMARY KEY, tipo TEXT NOT NULL, placa TEXT NOT NULL, marca TEXT, modelo TEXT, anio INTEGER, vin TEXT,
   configuracion TEXT, km_actual INTEGER NOT NULL DEFAULT 0, activo BOOLEAN NOT NULL DEFAULT 1, conductor_id TEXT,
-  horas_actual INTEGER, suspension TEXT NOT NULL DEFAULT 'ballesta', combustible TEXT NOT NULL DEFAULT 'diesel'
+  horas_actual INTEGER, suspension TEXT NOT NULL DEFAULT 'ballesta', combustible TEXT NOT NULL DEFAULT 'diesel',
+  frenos TEXT NOT NULL DEFAULT 'aire', motor TEXT
 );
 CREATE TABLE acoples (
   id TEXT NOT NULL PRIMARY KEY, tracto_id TEXT NOT NULL, remolque_id TEXT NOT NULL, desde TEXT NOT NULL, hasta TEXT
@@ -33,7 +34,8 @@ CREATE TABLE tipos_pieza (
 CREATE TABLE plantillas_tarea (
   id TEXT NOT NULL PRIMARY KEY, codigo TEXT NOT NULL, nombre TEXT NOT NULL, sistema TEXT NOT NULL, tipo_posicion TEXT,
   intervalo_km INTEGER, intervalo_dias INTEGER, intervalo_horas INTEGER, aviso_pct INTEGER NOT NULL DEFAULT 10,
-  disparador TEXT, km_tras_disparo INTEGER, datos_requeridos TEXT NOT NULL DEFAULT '[]', activo BOOLEAN NOT NULL DEFAULT 1
+  disparador TEXT, km_tras_disparo INTEGER, datos_requeridos TEXT NOT NULL DEFAULT '[]', activo BOOLEAN NOT NULL DEFAULT 1,
+  aplica_a TEXT -- lista JSON de tipos de vehículo; NULL, todos
 );
 CREATE TABLE proveedores (id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, nit TEXT);
 CREATE TABLE piezas (
@@ -83,7 +85,7 @@ CREATE TABLE avisados (id TEXT NOT NULL PRIMARY KEY, estado TEXT NOT NULL);
 CREATE TABLE estado_sync (id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1), cursor INTEGER NOT NULL DEFAULT 0, dispositivo_id TEXT, ultima TEXT);
 
 -- El kilometraje vigente incluye las lecturas que este celular todavía no ha enviado (RN-03).
-flota: SELECT v.id, v.tipo, v.placa, v.marca, v.modelo, v.anio, v.vin, v.configuracion, v.conductor_id, v.suspension, v.combustible,
+flota: SELECT v.id, v.tipo, v.placa, v.marca, v.modelo, v.anio, v.vin, v.configuracion, v.conductor_id, v.suspension, v.combustible, v.frenos, v.motor,
     (SELECT u.nombre FROM usuarios u WHERE u.id = v.conductor_id) AS conductor,
     coalesce(max(v.km_actual, (SELECT max(l.km) FROM lecturas_km l
       WHERE l.vehiculo_id = v.id AND NOT l.por_revisar AND l.anulado_por IS NULL)), v.km_actual) AS km,
@@ -129,7 +131,7 @@ tecnicos: SELECT id, nombre FROM usuarios WHERE rol = 'tecnico' AND activo ORDER
 
 posicionesDe: SELECT * FROM posiciones WHERE vehiculo_id = :vehiculo AND activo;
 
-piezaInstalada: SELECT i.id AS instalacion, i.pieza_id, p.tipo_pieza_id, tp.nombre AS tipo, p.codigo, p.marca, p.referencia, p.costo_cop,
+piezaInstalada: SELECT i.id AS instalacion, i.pieza_id, p.tipo_pieza_id, tp.nombre AS tipo, p.codigo, p.marca, p.referencia, p.costo_cop, tp.vida_util_km,
     i.desde, i.km_desde
   FROM instalaciones i INNER JOIN piezas p ON p.id = i.pieza_id INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id
   WHERE i.posicion_id = :posicion AND i.hasta IS NULL ORDER BY i.por_revisar, i.desde DESC LIMIT 1;
@@ -158,13 +160,13 @@ resumenRepuestos: SELECT lugar, count(*) AS cuantos, coalesce(sum(costo_cop), 0)
       WHEN p.estado = 'en_bodega' THEN 'en_bodega' ELSE 'retirada' END AS lugar FROM piezas p) GROUP BY lugar;
 
 -- Lo que lleva puesto un vehículo, con su precio.
-repuestosDe: SELECT p.id, p.codigo, p.marca, p.referencia, p.costo_cop, tp.nombre AS tipo, pos.nombre AS posicion, i.km_desde
+repuestosDe: SELECT p.id, p.codigo, p.marca, p.referencia, p.costo_cop, tp.nombre AS tipo, tp.vida_util_km, pos.nombre AS posicion, i.km_desde
   FROM instalaciones i INNER JOIN piezas p ON p.id = i.pieza_id INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id
     INNER JOIN posiciones pos ON pos.id = i.posicion_id
   WHERE pos.vehiculo_id = :vehiculo AND i.hasta IS NULL AND NOT i.por_revisar ORDER BY tp.nombre, pos.eje, pos.nombre;
 
 -- Cuánto duró cada marca, contando solo lo que se retiró por desgaste (como tt.desgaste_piezas).
-duracionPorMarca: SELECT tp.nombre AS tipo, trim(p.marca) AS marca, count(*) AS piezas, avg(i.km_hasta - i.km_desde) AS km,
+duracionPorMarca: SELECT tp.nombre AS tipo, tp.vida_util_km, trim(p.marca) AS marca, count(*) AS piezas, avg(i.km_hasta - i.km_desde) AS km,
     sum(CASE WHEN p.costo_cop IS NOT NULL THEN p.costo_cop END) * 1000.0
       / nullif(sum(CASE WHEN p.costo_cop IS NOT NULL THEN i.km_hasta - i.km_desde END), 0) AS costo_mil_km
   FROM instalaciones i INNER JOIN piezas p ON p.id = i.pieza_id INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id
@@ -184,7 +186,8 @@ codigoUsado: SELECT count(*) FROM piezas WHERE upper(codigo) = :codigo;
 
 -- El requinteo que creará el servidor al recibir el cambio (tt.crear_tareas_derivadas).
 derivadasDe: SELECT nombre, km_tras_disparo FROM plantillas_tarea
-  WHERE activo AND disparador = 'cambio:' || :tipo AND km_tras_disparo IS NOT NULL;
+  WHERE activo AND disparador = 'cambio:' || :tipo AND km_tras_disparo IS NOT NULL
+    AND (aplica_a IS NULL OR aplica_a LIKE '%"' || (SELECT v.tipo FROM vehiculos v WHERE v.id = :vehiculo) || '"%');
 
 trabajosDe: SELECT i.id, i.tipo, i.km, i.realizado_en, i.resultado, i.observaciones, pt.nombre AS tarea, u.nombre AS quien,
     (SELECT count(*) FROM fotos f WHERE f.intervencion_id = i.id) AS fotos

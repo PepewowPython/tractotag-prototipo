@@ -11,7 +11,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/avisos/segundo_plano.dart';
 import '../core/db/base_local.dart';
 import '../core/domain/catalogo_referencia.dart';
+import '../core/domain/ficha_tecnica.dart';
 import '../core/domain/plantilla.dart';
+import '../core/domain/vehiculo.dart';
 import '../core/network/cliente_api.dart';
 import '../core/platform/boveda.dart';
 import '../core/platform/camara.dart';
@@ -208,9 +210,13 @@ Future<String> _texto(String archivo) async {
   return utf8.decode(d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes));
 }
 
-/// Las listas que trae la app: modelos de tractocamión y repuestos.
+/// Las listas que trae la app: modelos de vehículo y repuestos.
 final modelosConocidosProvider = FutureProvider<List<ModeloConocido>>(
   (ref) async => ModeloConocido.deJson(await _texto('assets/catalogo/modelos.json')),
+  retry: (_, _) => null,
+);
+final fichaTecnicaProvider = FutureProvider<FichaTecnica>(
+  (ref) async => FichaTecnica.deJson(await _texto('assets/catalogo/ficha.json')),
   retry: (_, _) => null,
 );
 final repuestosConocidosProvider = FutureProvider<List<RepuestoConocido>>(
@@ -259,8 +265,8 @@ final trabajosProvider = StreamProvider.autoDispose.family<List<TrabajosDeResult
 
 /// El dibujo de una configuración, o null si la app no lo trae.
 final plantillaProvider = FutureProvider.family<Plantilla?, String?>((ref, configuracion) async {
-  if (configuracion != '3S2') return null;
-  return Plantilla.deJson(await _texto('assets/plantillas/3s2.json'));
+  if (!configuraciones.containsKey(configuracion)) return null;
+  return Plantilla.deJson(await _texto('assets/plantillas/${configuracion!.toLowerCase()}.json'));
 }, retry: (_, _) => null);
 
 /// La flota con su estado, lo más urgente primero.

@@ -18,7 +18,7 @@ Si se cumplen los cinco, el piloto es exitoso. Si falla el primero, el problema 
 
 ## Alcance, participantes y preparación
 
-**Alcance:** 1 a 3 tractocamiones 3S2 de un solo cliente, con sus remolques. Solo las funciones del MVP (ver el backlog); nada de checklist diario completo, multiempresa ni panel de costos.
+**Alcance:** 1 a 3 vehículos de un solo cliente: tractocamiones 3S2 con sus remolques, camiones o buses. Solo las funciones del MVP (ver el backlog); nada de checklist diario completo.
 
 | Participante | Qué hace en el piloto |
 | --- | --- |
@@ -30,7 +30,8 @@ Si se cumplen los cinco, el piloto es exitoso. Si falla el primero, el problema 
 **Preparación (la semana antes):**
 
 - [ ] Firmar la carta de intención y la aceptación de la política de datos
-- [ ] Ajustar el catálogo y los intervalos con el jefe de taller
+- [ ] Ajustar el catálogo, los intervalos y la duración de los repuestos con el jefe de taller
+- [ ] Confirmar con el manual los torques de cada modelo, sobre todo donde la app dice "Sin ficha"
 - [ ] Registrar los vehículos y cargar solo las piezas que se conozcan (el resto se completa en el camino)
 - [ ] Instalar la app desde la pista de pruebas de Google Play en los celulares de todos
 - [ ] Capacitación de 30 minutos en el taller, con un registro de prueba por persona

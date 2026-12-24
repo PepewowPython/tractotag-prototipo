@@ -35,11 +35,11 @@ erDiagram
 | Grupo | Tabla | Qué guarda |
 | --- | --- | --- |
 | Organización | `empresas`, `usuarios`, `dispositivos` | Cada empresa, su gente con rol y sus celulares |
-| Flota | `configuraciones` | Plantillas de ejes (3S2). Global, sin empresa. Una posición con `solo` existe únicamente en los vehículos con esa suspensión o ese combustible |
-| | `vehiculos`, `posiciones` | Tractos y remolques con su conductor, suspensión y combustible, y cada lugar donde va una pieza |
+| Flota | `configuraciones` | Plantillas de ejes, una por archivo de `plantillas/`. Global, sin empresa. Una posición con `solo` existe únicamente en los vehículos con ese equipo |
+| | `vehiculos`, `posiciones` | Tractocamiones, camiones, buses y remolques con su conductor, motor, suspensión, frenos y combustible, y cada lugar donde va una pieza |
 | | `acoples` | Qué remolque lleva cada tracto y desde cuándo |
 | | `lecturas_km` | Kilometrajes y, si el tablero las muestra, horas de motor; lo vigente queda en `vehiculos.km_actual` y `horas_actual` |
-| Catálogo | `tipos_pieza`, `plantillas_tarea`, `proveedores` | Qué se instala, cada cuánto se revisa y quién lo vende |
+| Catálogo | `tipos_pieza`, `plantillas_tarea`, `proveedores` | Qué se instala y cuánto suele durar, cada cuánto se revisa y en qué tipos de vehículo (`aplica_a`), y quién lo vende |
 | Piezas | `piezas`, `instalaciones` | Cada pieza física y dónde ha estado |
 | Mantenimiento | `tareas_programadas` | Lo que hay que hacer, con vencimiento por km, fecha u horas; si se canceló, por qué |
 | | `intervenciones` | Lo que se hizo. Es un hecho: no se edita, se anula |
@@ -57,7 +57,8 @@ La vista `estado_posiciones` calcula el color de cada posición (RN-06). La vist
 | Función | Cuándo corre | Efecto |
 | --- | --- | --- |
 | `aplicar_lectura_km` | Nueva lectura | Sube el kilometraje vigente; si es menor, la deja `por_revisar` (RN-03) |
-| `ajustar_posiciones` | Cambia la suspensión o el combustible | Crea las posiciones que faltan, apaga las que sobran y cierra lo que tenían abierto (RN-11) |
+| `validar_acople` | Se engancha un remolque | Exige un tractocamión y un remolque (RN-14) |
+| `ajustar_posiciones` | Cambian los ejes, la suspensión, los frenos o el combustible | Crea las posiciones que faltan, apaga las que sobran y cierra lo que tenían abierto (RN-11) |
 | `validar_tarea` | Se crea o cambia una tarea | Exige vencimiento, motivo al cancelar y que la posición sea del vehículo (RN-10) |
 | `crear_tareas_derivadas` | Cambio de pieza | Programa el requinteo (RN-07) |
 | `cerrar_tarea` | Intervención con `tarea_id` | Cierra la tarea y programa la siguiente (RN-05) |

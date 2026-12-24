@@ -21,6 +21,7 @@ import '../features/registros/pantalla_fotos.dart';
 import '../features/registros/pantalla_inspeccion.dart';
 import '../features/registros/pantalla_novedad.dart';
 import '../features/registros/pantalla_tarea.dart';
+import '../features/vehiculo/pantalla_ficha.dart';
 import '../features/vehiculo/pantalla_reporte.dart';
 import '../features/tareas/formulario_tarea.dart';
 import '../features/tareas/pantalla_tareas.dart';
@@ -66,6 +67,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => FormularioVehiculo(id: s.pathParameters['id']),
       ),
       GoRoute(path: '/vehiculo/:id', builder: (_, s) => PantallaVehiculo(s.pathParameters['id']!)),
+      GoRoute(path: '/vehiculo/:id/ficha', builder: (_, s) => PantallaFicha(s.pathParameters['id']!)),
       GoRoute(path: '/vehiculo/:id/repuestos', builder: (_, s) => RepuestosDelVehiculo(s.pathParameters['id']!)),
       GoRoute(
         path: '/tarea-nueva',

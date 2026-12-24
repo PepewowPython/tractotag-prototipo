@@ -6,7 +6,7 @@ Cada decisión técnica importante queda aquí con su contexto, lo que se descar
 
 ## Índice
 
-La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo. Las decisiones 004 y 008 fueron reemplazadas por la 009 y la 010 después de la segunda sesión del consejo.
+La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo. Las decisiones 004 y 008 fueron reemplazadas por la 009 y la 010 después de revisar la arquitectura.
 
 | ADR | Decisión | Estado |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 ## ADR 009 — NestJS con Kysely, pg-boss y migraciones en SQL con dbmate
 
-**Contexto.** La segunda sesión del consejo señaló que el riesgo técnico más serio es una fuga de datos entre empresas: la API debe fijar `app.empresa_id` dentro de la misma transacción que hace las consultas, y con Prisma y un pool de conexiones eso no estaba probado. Además, Redis era un componente más que operar y pagar.
+**Contexto.** El riesgo técnico más serio es una fuga de datos entre empresas: la API debe fijar `app.empresa_id` dentro de la misma transacción que hace las consultas, y con Prisma y un pool de conexiones eso no estaba probado. Además, Redis era un componente más que operar y pagar.
 
 **Decisión.** Un solo servicio NestJS, como en la ADR 004, con estos cambios:
 
@@ -130,11 +130,11 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 **Alternativas descartadas.** AWS o Azure: igual de válidos, pero separan la cuenta de Firebase. Un servidor virtual administrado a mano: más barato, pero no hay quién lo opere.
 
-**Consecuencias.** Hay que cotizar la nube mínima (el consejo fijó revisar la arquitectura si pasa de 2.000.000 COP al mes). Docker permite cambiar de proveedor si la cotización no cierra.
+**Consecuencias.** Hay que cotizar la nube mínima (se revisa la arquitectura si pasa de 2.000.000 COP al mes). Docker permite cambiar de proveedor si la cotización no cierra.
 
 ## ADR 011 — Semana S0 y desarrollo a costo cero hasta la primera carta de intención
 
-**Contexto.** El 29 de noviembre de 2026 no hay presupuesto ni cliente. El consejo pidió hacer la semana S0 sin datos reales y no empezar S1 sin 3 cartas de intención.
+**Contexto.** El 29 de noviembre de 2026 no hay presupuesto ni cliente. Se decidió hacer la semana S0 sin datos reales y no empezar S1 sin 3 cartas de intención.
 
 **Decisión.** Mientras no haya una carta de intención firmada, nada se paga:
 
@@ -302,3 +302,27 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 **Alternativas descartadas.** Descargar e instalar desde la app: exige el permiso de instalar paquetes, que Google Play restringe.
 
 **Consecuencias.** Android solo instala encima si las dos versiones tienen la misma firma. La llave va en los secretos de GitHub y la crea el dueño; mientras falte, el aviso explica que hay que desinstalar primero.
+
+## ADR 022 — Camiones y buses con el mismo modelo
+
+**Estado.** Decidida el 24 de diciembre de 2026.
+
+**Contexto.** Se pidió manejar también camiones pequeños y buses. Todo suponía un tractocamión 3S2.
+
+**Decisión.** `camion` y `bus` son tipos nuevos de `vehiculos`. Cada configuración de ejes es una plantilla y dice para qué tipos sirve. Los frenos, de aire o hidráulicos, y la gasolina se suman al equipo que decide las posiciones. Una tarea del catálogo puede limitarse a unos tipos con `aplica_a`: un camión cambia el aceite antes que un tractocamión y sus ruedas llevan menos torque.
+
+**Alternativas descartadas.** Un catálogo por tipo de vehículo: casi todas las tareas se repetirían. Una app para buses: duplica todo.
+
+**Consecuencias.** El diagrama del bus dibuja el motor atrás; en los que lo llevan adelante cambia el dibujo, no las piezas. No hay vehículos eléctricos, articulados ni otras combinaciones de remolque. El plan individual permite un vehículo con motor, sea cual sea.
+
+## ADR 023 — Torques y compatibilidad con fuente, o no se muestran
+
+**Estado.** Decidida el 24 de diciembre de 2026.
+
+**Contexto.** Se pidió recomendar torques y repuestos según el modelo. Un torque equivocado puede soltar una rueda o partir un tornillo.
+
+**Decisión.** Cada torque guarda para qué modelo, marca o tipo es, la medida del tornillo y la dirección de donde salió. La app usa el más específico. Si se buscó un modelo y no apareció, queda anotado y la app dice que no hay ficha en vez de dar el de otro. Los muestra en N·m y en lb-pie, avisa si lo escrito se sale y deja guardar, porque el manual del vehículo manda. Un repuesto se marca "Para este vehículo" solo si coinciden el motor y el modelo que dice la fuente.
+
+**Alternativas descartadas.** Usar 450 a 500 lb-pie para todos: es demasiado para una NPR. Bloquear lo que esté fuera del rango: la ficha puede estar equivocada.
+
+**Consecuencias.** Faltan torques importantes, como las grapas de Kenworth. Los catálogos van en la app, así que corregir uno exige publicar una versión.

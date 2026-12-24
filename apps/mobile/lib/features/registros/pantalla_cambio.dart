@@ -35,7 +35,7 @@ final _datosProvider = FutureProvider.autoDispose.family<_Datos?, String>((ref, 
     tipos,
     await base.piezaInstalada(id).getSingleOrNull(),
     await base.piezasDeTipo([for (final t in tipos) t.id]).get(),
-    await base.derivadasDe(p.tipo).get(),
+    await base.derivadasDe(p.tipo, p.vehiculoId).get(),
   );
 }, retry: (_, _) => null);
 
@@ -350,6 +350,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
           SugerenciasRepuesto(
             tipo: d.posicion.tipo,
             marca: _marca.text,
+            vehiculo: (tipo: v.tipo, marca: v.marca, modelo: v.modelo, motor: v.motor),
             alElegir: (r) => setState(() {
               _marca.text = r.marca;
               if (r.referencia != null) _referencia.text = r.referencia!;

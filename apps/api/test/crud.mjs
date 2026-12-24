@@ -52,7 +52,7 @@ ok((await llamar('POST', '/v1/vehiculos', { token: jefe, cuerpo: { tipo: 'remolq
    'una placa repetida responde 409');
 ok((await llamar('POST', '/v1/vehiculos', { token: tecnico, cuerpo: { tipo: 'remolque', placa: `R${sufijo}` } })).status === 403,
    'el técnico no registra vehículos (403)');
-ok((await llamar('POST', '/v1/vehiculos', { token: jefe, cuerpo: { tipo: 'bus', placa: `B${sufijo}` } })).status === 400,
+ok((await llamar('POST', '/v1/vehiculos', { token: jefe, cuerpo: { tipo: 'lancha', placa: `B${sufijo}` } })).status === 400,
    'un tipo de vehículo inválido responde 400');
 const edit = await llamar('PATCH', `/v1/vehiculos/${vid}`, { token: jefe, cuerpo: { marca: 'Kenworth' } });
 ok(edit.status === 200 && edit.json.marca === 'Kenworth', 'el jefe corrige la marca');
@@ -126,6 +126,17 @@ await llamar('PATCH', `/v1/vehiculos/${conAire.json.id}`, { token: jefe, cuerpo:
 cods = await codigos();
 ok(cods.includes('T-MOT-INY') && !cods.includes('T-MOT-CHI'), 'al pasar a diésel cambia bujías por inyectores');
 ok((await llamar('PATCH', `/v1/vehiculos/${conAire.json.id}`, { token: jefe, cuerpo: { suspension: 'magica' } })).status === 400, 'una suspensión que no existe responde 400');
+
+console.log('Camiones y buses (RF-37)');
+const bus = await llamar('POST', '/v1/vehiculos', { token: jefe, cuerpo: { tipo: 'bus', placa: `B${sufijo.slice(0, 5)}`, configuracion: 'B3',
+  km_inicial: 1000, suspension: 'neumatica' } });
+const delBus = (await llamar('GET', `/v1/vehiculos/${bus.json.id}`, { token: jefe })).json;
+ok(bus.status === 201 && delBus.posiciones.some((p) => p.codigo === 'T-PUE') && delBus.posiciones.filter((p) => p.tipo === 'LLA').length === 8,
+   'un bus de 3 ejes nace con 8 llantas y puertas');
+ok((await llamar('POST', '/v1/vehiculos', { token: jefe, cuerpo: { tipo: 'camion', placa: `C${sufijo.slice(0, 5)}`, configuracion: 'B2' } })).status >= 400,
+   'un camión no se registra con ejes de bus');
+ok((await llamar('POST', '/v1/vehiculos', { token: jefe, cuerpo: { tipo: 'lancha', placa: `L${sufijo.slice(0, 5)}` } })).status === 400, 'un tipo que no existe responde 400');
+ok((await llamar('POST', `/v1/vehiculos/${bus.json.id}/km`, { token: jefe, cuerpo: { km: 1100, horas: 30 } })).status === 200, 'un bus registra horas de motor');
 
 console.log('Versión de la app y datos de desgaste (RF-29, RF-30)');
 const version = await llamar('GET', '/v1/version');

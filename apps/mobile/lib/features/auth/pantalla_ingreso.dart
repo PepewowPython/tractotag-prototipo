@@ -53,7 +53,7 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
       final crear = await confirmar(
         context,
         '¿Maneja su propio camión?',
-        '${quien.correo} no está registrado. Puede crear una cuenta para usted solo, con un tractocamión y sus remolques. '
+        '${quien.correo} no está registrado. Puede crear una cuenta para usted solo, con un vehículo y sus remolques. '
             'Si trabaja en una empresa, pida al administrador que lo agregue.',
         'Crear mi cuenta',
       );

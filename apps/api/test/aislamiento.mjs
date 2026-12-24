@@ -1,4 +1,4 @@
-// Prueba de aislamiento entre empresas contra la API corriendo (condición del consejo antes de S1).
+// Prueba de aislamiento entre empresas contra la API corriendo.
 // Sin dependencias: solo Node 20+.  Uso:  API_URL=http://127.0.0.1:3000 node test/aislamiento.mjs
 // Requiere la base con las semillas ficticias (make db). Escribe lecturas de km de prueba.
 

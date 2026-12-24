@@ -15,7 +15,8 @@ interface Fila {
   responsable: string; detalle: string; anulado: boolean; fotos: string[];
 }
 interface Novedad { fecha: string; km: number | null; descripcion: string; reporta: string; estado: string }
-interface Datos { novedades: Novedad[]; empresa: string; nit: string | null; placa: string; vehiculo: string; km: number; periodo: string; generado: string; filas: Fila[] }
+interface Repuesto { clase: string; repuesto: string; posicion: string; km: number; referencia: number | null }
+interface Datos { repuestos: Repuesto[]; novedades: Novedad[]; empresa: string; nit: string | null; placa: string; vehiculo: string; km: number; periodo: string; generado: string; filas: Fila[] }
 
 export const rutaReporte = (r: { id: string; empresa_id: string; formato: string }) => `${r.empresa_id}/reportes/${r.id}.${r.formato}`;
 
@@ -80,8 +81,16 @@ export class ReportesService {
          ORDER BY n.reportado_en DESC, n.id DESC LIMIT ${MAX_FILAS + 1}`,
         [r.vehiculo_id, r.desde, r.hasta, v.zona_horaria])).rows;
       if (novedades.length > MAX_FILAS) throw new Error(`Más de ${MAX_FILAS} novedades: hay que pedir un período más corto`);
+      // RF-33: lo que lleva puesto y cuánto ha rodado frente a lo que suele durar su clase.
+      const repuestos = (await c.query(
+        `SELECT tp.nombre AS clase, concat_ws(' ', p.marca, p.referencia, p.codigo) AS repuesto, pos.nombre AS posicion,
+                greatest(v.km_actual - i.km_desde, 0) AS km, tp.vida_util_km AS referencia
+         FROM tt.instalaciones i JOIN tt.piezas p ON p.id = i.pieza_id JOIN tt.tipos_pieza tp ON tp.id = p.tipo_pieza_id
+         JOIN tt.posiciones pos ON pos.id = i.posicion_id JOIN tt.vehiculos v ON v.id = pos.vehiculo_id
+         WHERE pos.vehiculo_id = $1 AND i.hasta IS NULL AND NOT i.por_revisar ORDER BY tp.nombre, pos.eje, pos.nombre`,
+        [r.vehiculo_id])).rows;
       return {
-        novedades, empresa: v.empresa, nit: v.nit, placa: v.placa, vehiculo: v.vehiculo, km: v.km_actual, generado: v.generado,
+        repuestos, novedades, empresa: v.empresa, nit: v.nit, placa: v.placa, vehiculo: v.vehiculo, km: v.km_actual, generado: v.generado,
         periodo: r.desde || r.hasta ? `${r.desde ?? 'el inicio'} a ${r.hasta ?? 'hoy'}` : 'todo el historial',
         filas: filas.map((f): Fila => ({
           id: f.id, fecha: f.fecha, km: f.km, trabajo: f.plantilla ?? TIPOS[f.tipo], posicion: f.posicion ?? 'Vehículo',
@@ -114,6 +123,12 @@ export class ReportesService {
     for (const x of d.novedades) n.addRow([x.fecha, x.km, x.descripcion, x.reporta, x.estado]);
     [17, 11, 70, 26, 14].forEach((w, i) => { n.getColumn(i + 1).width = w; });
     n.getColumn(2).numFmt = '#,##0';
+    const p = libro.addWorksheet('Repuestos instalados', { views: [{ state: 'frozen', ySplit: 1 }] });
+    p.addRow(['Clase', 'Repuesto', 'Posición', 'Km rodados', 'Suele durar (km)', 'Usado']).font = { bold: true };
+    for (const x of d.repuestos) p.addRow([x.clase, x.repuesto, x.posicion, x.km, x.referencia, x.referencia ? x.km / x.referencia : null]);
+    [28, 34, 38, 13, 17, 9].forEach((w, i) => { p.getColumn(i + 1).width = w; });
+    [4, 5].forEach((i) => { p.getColumn(i).numFmt = '#,##0'; });
+    p.getColumn(6).numFmt = '0%';
     return Buffer.from(await libro.xlsx.writeBuffer());
   }
 
@@ -162,6 +177,19 @@ export class ReportesService {
     if (d.novedades.length === 0) doc.font('Helvetica').fontSize(10).text('No se reportaron novedades en este período.');
     else fila(deNovedad, deNovedad.map((c) => c[0]), true);
     for (const n of d.novedades) fila(deNovedad, [n.fecha, n.km === null ? '' : n.km.toLocaleString('es-CO'), n.descripcion, n.reporta, n.estado], false);
+
+    if (d.repuestos.length > 0) {
+      doc.moveDown(2);
+      if (doc.y + 60 > abajo) doc.addPage();
+      doc.x = 40;
+      doc.font('Helvetica-Bold').fontSize(13).fillColor('#1B1F1D').text('Repuestos instalados').moveDown(0.5);
+      const deRepuesto: Columna[] = [['Clase', 110], ['Repuesto', ancho - 380], ['Posición', 130], ['Km rodados', 60], ['Suele durar', 80]];
+      fila(deRepuesto, deRepuesto.map((c) => c[0]), true);
+      for (const x of d.repuestos) {
+        fila(deRepuesto, [x.clase, x.repuesto, x.posicion, x.km.toLocaleString('es-CO'),
+          x.referencia ? `${x.referencia.toLocaleString('es-CO')} (${Math.round((x.km / x.referencia) * 100)} %)` : ''], false);
+      }
+    }
 
     const fotos = d.filas.flatMap((f) => f.fotos.map((ruta) => ({ ruta, pie: `${f.fecha}. ${f.trabajo}, ${f.posicion}` })));
     for (const [n, foto] of fotos.slice(0, MAX_FOTOS).entries()) {

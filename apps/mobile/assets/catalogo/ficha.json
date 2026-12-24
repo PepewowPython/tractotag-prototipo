@@ -1,0 +1,368 @@
+{
+ "torques": [
+  {
+   "que": "rueda",
+   "tipos": [
+    "tractocamion",
+    "remolque"
+   ],
+   "tornillo": "M22 x 1,5, rin centrado en la maza",
+   "min": 610,
+   "max": 680,
+   "nota": "Vuelva a apretar entre los 80 y los 160 km.",
+   "fuente": "https://new.truck.net.au/wp-content/uploads/2025/05/TAP-Wheel-End-Security-November-2024-Final.pdf"
+  },
+  {
+   "que": "rueda",
+   "para": [
+    {
+     "marca": "Kenworth"
+    },
+    {
+     "marca": "Freightliner"
+    },
+    {
+     "marca": "Volvo"
+    }
+   ],
+   "tornillo": "M22 x 1,5, rin centrado en la maza",
+   "min": 610,
+   "max": 680,
+   "nota": "Vuelva a apretar entre los 80 y los 160 km.",
+   "fuente": "https://new.truck.net.au/wp-content/uploads/2025/05/TAP-Wheel-End-Security-November-2024-Final.pdf"
+  },
+  {
+   "que": "rueda",
+   "para": [
+    {
+     "marca": "Mack"
+    }
+   ],
+   "tornillo": "M22 x 1,5, rin centrado en la maza",
+   "min": 610,
+   "max": 678,
+   "nota": "Vuelva a apretar entre los 80 y los 160 km.",
+   "fuente": "https://calibr.pro/tables/wheel-torque-chart/"
+  },
+  {
+   "que": "rueda",
+   "para": [
+    {
+     "marca": "International"
+    }
+   ],
+   "tornillo": "M22 x 1,5, rin centrado en la maza",
+   "min": 610,
+   "max": 678,
+   "nota": "Con la rosca limpia y seca. Vuelva a apretar entre los 80 y los 160 km.",
+   "fuente": "https://repairius.com/specs/international/lt/2021/torque-specs"
+  },
+  {
+   "que": "rueda",
+   "para": [
+    {
+     "marca": "Chevrolet",
+     "modelo": "NPR"
+    },
+    {
+     "marca": "Chevrolet",
+     "modelo": "NQR"
+    },
+    {
+     "marca": "Isuzu",
+     "modelo": "NPR"
+    },
+    {
+     "marca": "Isuzu",
+     "modelo": "NQR"
+    }
+   ],
+   "min": 490,
+   "max": 500,
+   "nota": "Algunos tornillos son de rosca izquierda, marcados con L. Vuelva a apretar entre los 80 y los 160 km.",
+   "fuente": "https://www.isuzucv.com/pdfs/manuals/2007_N_Series_Diesel_NPR.pdf"
+  },
+  {
+   "que": "rueda",
+   "para": [
+    {
+     "marca": "Chevrolet",
+     "modelo": "NHR"
+    },
+    {
+     "marca": "Chevrolet",
+     "modelo": "NLR"
+    },
+    {
+     "marca": "Chevrolet",
+     "modelo": "NKR"
+    },
+    {
+     "marca": "Chevrolet",
+     "modelo": "FRR"
+    },
+    {
+     "marca": "Chevrolet",
+     "modelo": "FVR"
+    },
+    {
+     "marca": "Chevrolet",
+     "modelo": "MS"
+    }
+   ]
+  },
+  {
+   "que": "grapas",
+   "para": [
+    {
+     "marca": "Freightliner",
+     "modelo": "Cascadia"
+    }
+   ],
+   "tornillo": "5/8-18",
+   "min": 245,
+   "max": 313,
+   "nota": "Apriete en diagonal.",
+   "fuente": "https://dtnacontent-dtna.prd.freightliner.com/content/dam/public/dtna-servicelit/dtna/pdfs/en_us/freightliner/drivers-manuals/New%20Cascadia%20Maintenance%20Manual_.pdf"
+  },
+  {
+   "que": "grapas",
+   "para": [
+    {
+     "marca": "Freightliner",
+     "modelo": "Cascadia"
+    }
+   ],
+   "tornillo": "3/4-16",
+   "min": 367,
+   "max": 449,
+   "nota": "Apriete en diagonal.",
+   "fuente": "https://dtnacontent-dtna.prd.freightliner.com/content/dam/public/dtna-servicelit/dtna/pdfs/en_us/freightliner/drivers-manuals/New%20Cascadia%20Maintenance%20Manual_.pdf"
+  },
+  {
+   "que": "grapas",
+   "para": [
+    {
+     "marca": "Freightliner",
+     "modelo": "Cascadia"
+    }
+   ],
+   "tornillo": "7/8-14",
+   "min": 571,
+   "max": 680,
+   "nota": "Apriete en diagonal.",
+   "fuente": "https://dtnacontent-dtna.prd.freightliner.com/content/dam/public/dtna-servicelit/dtna/pdfs/en_us/freightliner/drivers-manuals/New%20Cascadia%20Maintenance%20Manual_.pdf"
+  },
+  {
+   "que": "grapas",
+   "para": [
+    {
+     "marca": "Freightliner",
+     "modelo": "Cascadia"
+    }
+   ],
+   "tornillo": "1-14",
+   "min": 707,
+   "max": 816,
+   "nota": "Apriete en diagonal.",
+   "fuente": "https://dtnacontent-dtna.prd.freightliner.com/content/dam/public/dtna-servicelit/dtna/pdfs/en_us/freightliner/drivers-manuals/New%20Cascadia%20Maintenance%20Manual_.pdf"
+  },
+  {
+   "que": "grapas",
+   "para": [
+    {
+     "marca": "Freightliner",
+     "modelo": "Cascadia"
+    }
+   ],
+   "tornillo": "M20",
+   "min": 292,
+   "max": 372,
+   "nota": "Apriete en diagonal.",
+   "fuente": "https://dtnacontent-dtna.prd.freightliner.com/content/dam/public/dtna-servicelit/dtna/pdfs/en_us/freightliner/drivers-manuals/New%20Cascadia%20Maintenance%20Manual_.pdf"
+  },
+  {
+   "que": "grapas",
+   "para": [
+    {
+     "marca": "Mack",
+     "modelo": "Anthem"
+    },
+    {
+     "marca": "Mack",
+     "modelo": "Pinnacle"
+    },
+    {
+     "marca": "Mack",
+     "modelo": "Granite"
+    }
+   ],
+   "tornillo": "M20 grado 10.9",
+   "min": 465,
+   "max": 615,
+   "nota": "Solo con suspensión y tornillos Hendrickson de 38.000 libras.",
+   "fuente": "https://www.macktrucks.com/media/files/body-builder/2023/mack-section-6-axle-and-suspension-new.pdf"
+  },
+  {
+   "que": "grapas",
+   "para": [
+    {
+     "marca": "Chevrolet",
+     "modelo": "NPR"
+    },
+    {
+     "marca": "Isuzu",
+     "modelo": "NPR"
+    }
+   ],
+   "min": 177,
+   "max": 177,
+   "nota": "Eje trasero.",
+   "fuente": "https://isuzu.oemdtc.com/304/2015-2021-isuzu-v2103-rear-axle-u-bolt-nuts-inspection/"
+  },
+  {
+   "que": "grapas",
+   "para": [
+    {
+     "marca": "Chevrolet",
+     "modelo": "NQR"
+    },
+    {
+     "marca": "Isuzu",
+     "modelo": "NQR"
+    }
+   ],
+   "min": 284,
+   "max": 284,
+   "nota": "Eje trasero.",
+   "fuente": "https://isuzu.oemdtc.com/304/2015-2021-isuzu-v2103-rear-axle-u-bolt-nuts-inspection/"
+  }
+ ],
+ "motores": [
+  {
+   "nombre": "Cummins X15",
+   "marcas": [
+    "Kenworth",
+    "Freightliner",
+    "International"
+   ],
+   "aceite_km": [
+    40000,
+    80000
+   ],
+   "valvulas": "Cada 800.000 km",
+   "nota": "Los kilómetros de aceite son de un tercero; las válvulas, de Cummins. Refrigerante: 400.000 km o 48 meses.",
+   "fuente": "https://mart.cummins.com/imagelibrary/data/assetfiles/0059609.pdf"
+  },
+  {
+   "nombre": "Cummins ISX15",
+   "marcas": [
+    "Kenworth",
+    "Freightliner",
+    "International"
+   ],
+   "aceite_km": [
+    40000,
+    80000
+   ],
+   "valvulas": "Cada 800.000 km",
+   "nota": "Los kilómetros de aceite son de un tercero. Desde 2010 usa el filtro LF14000NN.",
+   "fuente": "https://mart.cummins.com/imagelibrary/data/assetfiles/0059609.pdf"
+  },
+  {
+   "nombre": "PACCAR MX-13",
+   "marcas": [
+    "Kenworth",
+    "DAF"
+   ],
+   "aceite_km": [
+    40000,
+    96000
+   ],
+   "valvulas": "La primera a los 96.000 km y luego cada 480.000 km",
+   "nota": "El plan de 2025 permite 96.000 km en carretera; en trabajo pesado, 40.000.",
+   "fuente": "https://paccarpowertrain.com/wp-content/uploads/2025/06/MX-MaintenanceIntervalsEnglish_06242025.pdf"
+  },
+  {
+   "nombre": "Mack MP8",
+   "marcas": [
+    "Mack"
+   ],
+   "aceite_km": [
+    48000,
+    96000
+   ],
+   "valvulas": "La primera a los 240.000 km y luego cada 500.000 km",
+   "nota": "Con aceite EOS-4.5. Si pasa más del 30 % del tiempo en ralentí, use el intervalo menor.",
+   "fuente": "https://www.macktrucks.com/media/files/parts-and-service/support/2010-2016-mack-trucks-granite-pinnacle-granite-terrapro-titan-anthem-service-maintenance-schedules.pdf"
+  },
+  {
+   "nombre": "Mack MP7",
+   "marcas": [
+    "Mack"
+   ],
+   "aceite_km": [
+    48000,
+    96000
+   ],
+   "valvulas": "La primera a los 240.000 km y luego cada 500.000 km",
+   "nota": "Con aceite EOS-4.5. Si pasa más del 30 % del tiempo en ralentí, use el intervalo menor.",
+   "fuente": "https://www.macktrucks.com/media/files/parts-and-service/support/2010-2016-mack-trucks-granite-pinnacle-granite-terrapro-titan-anthem-service-maintenance-schedules.pdf"
+  },
+  {
+   "nombre": "Cummins ISM",
+   "marcas": [
+    "Kenworth",
+    "International",
+    "Freightliner"
+   ]
+  },
+  {
+   "nombre": "Caterpillar C15",
+   "marcas": [
+    "Kenworth",
+    "International"
+   ]
+  },
+  {
+   "nombre": "Cummins ISG",
+   "marcas": [
+    "Foton"
+   ]
+  },
+  {
+   "nombre": "Cummins X15N",
+   "marcas": [
+    "Foton",
+    "Kenworth"
+   ],
+   "nota": "Motor a gas: use aceite para gas. El de diésel acorta la vida de la bujía.",
+   "fuente": "https://www.cummins.com/es-la/engines/products/isx12n-2018"
+  },
+  {
+   "nombre": "Detroit DD15",
+   "marcas": [
+    "Freightliner"
+   ]
+  },
+  {
+   "nombre": "Volvo D13",
+   "marcas": [
+    "Volvo"
+   ]
+  },
+  {
+   "nombre": "International S13",
+   "marcas": [
+    "International"
+   ]
+  },
+  {
+   "nombre": "Isuzu 4HK1",
+   "marcas": [
+    "Chevrolet",
+    "Isuzu"
+   ]
+  }
+ ]
+}

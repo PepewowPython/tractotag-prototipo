@@ -65,7 +65,7 @@ class BaseLocal extends _$BaseLocal {
   static const _propias = {'outbox', 'estado_sync', 'fotos_pendientes', 'avisados'};
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -83,6 +83,12 @@ class BaseLocal extends _$BaseLocal {
         await m.addColumn(vehiculos, vehiculos.combustible);
         await m.addColumn(tareasProgramadas, tareasProgramadas.motivoCancelacion);
         await m.addColumn(empresas, empresas.comparteDesgaste);
+      }
+      // 5: camiones y buses.
+      if (desde < 5) {
+        await m.addColumn(vehiculos, vehiculos.frenos);
+        await m.addColumn(vehiculos, vehiculos.motor);
+        await m.addColumn(plantillasTarea, plantillasTarea.aplicaA);
       }
     },
   );

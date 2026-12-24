@@ -381,8 +381,8 @@ def extraer_infra() -> None:
             enlace(fp, nodo(slug('py', modulo), modulo, 'concept', 'Dependencias externas', external=True), 'imports')
     plantilla = RAIZ / 'plantillas/3s2.json'
     fpl = archivo(plantilla, 'Datos ficticios y plantillas')
-    if (RAIZ / 'tools/gen_3s2.py').exists():
-        enlace(slug('f', 'tools/gen_3s2.py'), fpl, 'generates')
+    if (RAIZ / 'tools/gen_plantillas.py').exists():
+        enlace(slug('f', 'tools/gen_plantillas.py'), fpl, 'generates')
     enlace(slug('f', 'db/semillas/00_configuraciones.sql'), fpl, 'loads')
     enlace(fpl, tabla('configuraciones'), 'stored_in')
 

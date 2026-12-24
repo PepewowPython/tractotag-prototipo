@@ -1,19 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/domain/catalogo_referencia.dart';
+import '../../core/domain/ficha_tecnica.dart';
+import '../../core/domain/vencimientos.dart';
 import '../registros/formulario.dart';
 
 /// La lista predeterminada de repuestos para una posición. Elegir uno llena la marca y la referencia; siempre se puede escribir otro.
 class SugerenciasRepuesto extends ConsumerStatefulWidget {
-  const SugerenciasRepuesto({required this.tipo, required this.marca, required this.alElegir, super.key});
+  const SugerenciasRepuesto({required this.tipo, required this.marca, required this.alElegir, this.vehiculo, super.key});
   final String? tipo;
 
   /// Lo que hay escrito en la marca: con eso se filtra.
   final String marca;
   final ValueChanged<RepuestoConocido> alElegir;
+
+  /// Si se conoce, primero sale lo que le sirve y se esconde lo que no.
+  final Equipo? vehiculo;
 
   @override
   ConsumerState<SugerenciasRepuesto> createState() => _SugerenciasRepuestoState();
@@ -25,15 +31,20 @@ class _SugerenciasRepuestoState extends ConsumerState<SugerenciasRepuesto> {
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
+    final v = widget.vehiculo;
     final escrito = widget.marca.trim().toLowerCase();
     final suyos = [
       for (final r in ref.watch(repuestosConocidosProvider).value ?? const <RepuestoConocido>[])
-        if (r.tipo == widget.tipo) r,
+        if (r.tipo == widget.tipo && (v == null || sirve(r, v) != Sirve.no)) r,
     ];
     if (suyos.isEmpty) return const SizedBox.shrink();
     final deMarca = suyos.where((r) => r.marca.toLowerCase().contains(escrito)).toList();
     final vistos = deMarca.isEmpty ? suyos : deMarca;
-    final conReferencia = vistos.where((r) => r.referencia != null).toList();
+    bool leSirve(RepuestoConocido r) => v != null && sirve(r, v) == Sirve.si;
+    final conReferencia = [
+      ...vistos.where((r) => r.referencia != null && leSirve(r)),
+      ...vistos.where((r) => r.referencia != null && !leSirve(r)),
+    ];
     final marcas = {for (final r in vistos) r.marca: r};
     return Campo(
       'Repuestos conocidos',
@@ -53,6 +64,7 @@ class _SugerenciasRepuestoState extends ConsumerState<SugerenciasRepuesto> {
                         children: [
                           Text('${r.marca} ${r.referencia}', style: textos.titleSmall),
                           if (r.para != null) Text(r.para!, style: textos.bodySmall),
+                          if (leSirve(r)) const TextoEstado(Estado.verde, texto: 'Para este vehículo'),
                         ],
                       ),
                     ),
