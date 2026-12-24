@@ -21,7 +21,7 @@ const sistemas = {
   'acople': 'Acople',
 };
 
-/// Los tipos de posición de la plantilla 3S2 y el sistema al que pertenecen.
+/// Los tipos de posición de la plantilla y el sistema al que pertenecen.
 const lugares = {
   'LLA': ('Llanta', 'ruedas'),
   'BAL': ('Ballesta', 'suspension'),
@@ -36,6 +36,25 @@ const lugares = {
   'DIF': ('Diferencial', 'transmision'),
   'BAT': ('Baterías', 'electrico'),
   'LUC': ('Luces', 'electrico'),
+  'BOL': ('Bolsa de aire', 'suspension'),
+  'VAL': ('Válvula niveladora', 'suspension'),
+  'BAN': ('Bandas', 'frenos'),
+  'CAM': ('Campana', 'frenos'),
+  'EMB': ('Embrague', 'transmision'),
+  'CAR': ('Cardán', 'transmision'),
+  'FIA': ('Filtro de aceite', 'motor'),
+  'FIC': ('Filtro de combustible', 'motor'),
+  'FIR': ('Filtro de aire', 'motor'),
+  'COR': ('Correa', 'motor'),
+  'BOM': ('Bomba de agua', 'motor'),
+  'RAD': ('Radiador', 'motor'),
+  'TUR': ('Turbo', 'motor'),
+  'INY': ('Inyectores', 'motor'),
+  'CHI': ('Bujías', 'motor'),
+  'POS': ('Filtro de partículas', 'motor'),
+  'SOP': ('Soportes de motor', 'motor'),
+  'ALT': ('Alternador', 'electrico'),
+  'ARR': ('Arranque', 'electrico'),
   'PLU': ('Plumillas', 'cabina'),
   'QUI': ('Quinta rueda', 'acople'),
 };

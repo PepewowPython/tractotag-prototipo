@@ -2,7 +2,7 @@
 -- Las fechas con hora se guardan en UTC (ISO 8601), para poder ordenarlas como texto.
 -- No hay llaves foráneas: las páginas del pull pueden traer un hijo antes que su padre.
 
-CREATE TABLE empresas (id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL);
+CREATE TABLE empresas (id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, comparte_desgaste BOOLEAN NOT NULL DEFAULT 0);
 CREATE TABLE usuarios (
   id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, rol TEXT NOT NULL, activo BOOLEAN NOT NULL DEFAULT 1,
   correo TEXT, telefono TEXT
@@ -10,7 +10,7 @@ CREATE TABLE usuarios (
 CREATE TABLE vehiculos (
   id TEXT NOT NULL PRIMARY KEY, tipo TEXT NOT NULL, placa TEXT NOT NULL, marca TEXT, modelo TEXT, anio INTEGER, vin TEXT,
   configuracion TEXT, km_actual INTEGER NOT NULL DEFAULT 0, activo BOOLEAN NOT NULL DEFAULT 1, conductor_id TEXT,
-  horas_actual INTEGER
+  horas_actual INTEGER, suspension TEXT NOT NULL DEFAULT 'ballesta', combustible TEXT NOT NULL DEFAULT 'diesel'
 );
 CREATE TABLE acoples (
   id TEXT NOT NULL PRIMARY KEY, tracto_id TEXT NOT NULL, remolque_id TEXT NOT NULL, desde TEXT NOT NULL, hasta TEXT
@@ -47,7 +47,8 @@ CREATE TABLE instalaciones (
 CREATE INDEX instalaciones_posicion ON instalaciones (posicion_id);
 CREATE TABLE tareas_programadas (
   id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT NOT NULL, posicion_id TEXT, plantilla_id TEXT NOT NULL, vence_km INTEGER,
-  vence_fecha TEXT, estado TEXT NOT NULL DEFAULT 'pendiente', asignada_a TEXT, origen_id TEXT, vence_horas INTEGER
+  vence_fecha TEXT, estado TEXT NOT NULL DEFAULT 'pendiente', asignada_a TEXT, origen_id TEXT, vence_horas INTEGER,
+  motivo_cancelacion TEXT
 );
 CREATE INDEX tareas_vehiculo ON tareas_programadas (vehiculo_id, estado);
 CREATE TABLE intervenciones (
@@ -82,7 +83,7 @@ CREATE TABLE avisados (id TEXT NOT NULL PRIMARY KEY, estado TEXT NOT NULL);
 CREATE TABLE estado_sync (id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1), cursor INTEGER NOT NULL DEFAULT 0, dispositivo_id TEXT, ultima TEXT);
 
 -- El kilometraje vigente incluye las lecturas que este celular todavía no ha enviado (RN-03).
-flota: SELECT v.id, v.tipo, v.placa, v.marca, v.modelo, v.anio, v.vin, v.configuracion, v.conductor_id,
+flota: SELECT v.id, v.tipo, v.placa, v.marca, v.modelo, v.anio, v.vin, v.configuracion, v.conductor_id, v.suspension, v.combustible,
     (SELECT u.nombre FROM usuarios u WHERE u.id = v.conductor_id) AS conductor,
     coalesce(max(v.km_actual, (SELECT max(l.km) FROM lecturas_km l
       WHERE l.vehiculo_id = v.id AND NOT l.por_revisar AND l.anulado_por IS NULL)), v.km_actual) AS km,
@@ -93,7 +94,7 @@ flota: SELECT v.id, v.tipo, v.placa, v.marca, v.modelo, v.anio, v.vin, v.configu
 
 -- Una tarea ya registrada en este celular se da por cerrada (como tt.cerrar_tarea) aunque falte enviarla.
 -- Si el servidor rechaza el registro, la fila se borra y la tarea vuelve a aparecer.
-tareasAbiertas: SELECT t.id, t.vehiculo_id, t.posicion_id, t.vence_km, t.vence_fecha, t.vence_horas, t.asignada_a, p.nombre AS tarea,
+tareasAbiertas: SELECT t.id, t.vehiculo_id, t.posicion_id, t.vence_km, t.vence_fecha, t.vence_horas, t.asignada_a, t.plantilla_id, p.nombre AS tarea,
     p.intervalo_km, p.km_tras_disparo, p.intervalo_dias, p.intervalo_horas, p.aviso_pct, p.datos_requeridos, p.sistema,
     pos.nombre AS posicion, pos.eje, u.nombre AS tecnico
   FROM tareas_programadas t INNER JOIN plantillas_tarea p ON p.id = t.plantilla_id LEFT JOIN posiciones pos ON pos.id = t.posicion_id
@@ -128,7 +129,8 @@ tecnicos: SELECT id, nombre FROM usuarios WHERE rol = 'tecnico' AND activo ORDER
 
 posicionesDe: SELECT * FROM posiciones WHERE vehiculo_id = :vehiculo AND activo;
 
-piezaInstalada: SELECT i.id AS instalacion, i.pieza_id, p.tipo_pieza_id, tp.nombre AS tipo, p.codigo, p.marca, p.referencia, i.desde, i.km_desde
+piezaInstalada: SELECT i.id AS instalacion, i.pieza_id, p.tipo_pieza_id, tp.nombre AS tipo, p.codigo, p.marca, p.referencia, p.costo_cop,
+    i.desde, i.km_desde
   FROM instalaciones i INNER JOIN piezas p ON p.id = i.pieza_id INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id
   WHERE i.posicion_id = :posicion AND i.hasta IS NULL ORDER BY i.por_revisar, i.desde DESC LIMIT 1;
 
@@ -143,12 +145,31 @@ piezasDeTipo: SELECT p.id, p.tipo_pieza_id, p.codigo, p.marca, p.referencia, p.e
   WHERE p.tipo_pieza_id IN :tipos AND p.codigo IS NOT NULL GROUP BY p.id ORDER BY p.codigo;
 
 -- El estado sale de las instalaciones: un cambio que no se ha enviado todavía no actualiza piezas.estado.
-buscarPiezas: SELECT p.id, p.codigo, p.marca, p.referencia, tp.nombre AS tipo, v.placa, pos.nombre AS posicion,
+buscarPiezas: SELECT p.id, p.codigo, p.marca, p.referencia, p.costo_cop, tp.nombre AS tipo, v.placa, pos.nombre AS posicion,
     CASE WHEN i.id IS NOT NULL THEN 'instalada' WHEN p.estado = 'en_bodega' THEN 'en_bodega' ELSE 'retirada' END AS lugar
   FROM piezas p INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id LEFT JOIN instalaciones i ON i.pieza_id = p.id AND i.hasta IS NULL
     LEFT JOIN posiciones pos ON pos.id = i.posicion_id LEFT JOIN vehiculos v ON v.id = pos.vehiculo_id
   WHERE coalesce(p.codigo, '') || ' ' || coalesce(p.marca, '') || ' ' || tp.nombre LIKE '%' || :texto || '%'
-    AND lugar = :lugar GROUP BY p.id ORDER BY p.codigo LIMIT 100;
+    AND lugar = :lugar AND (NOT :sin_precio OR p.costo_cop IS NULL) GROUP BY p.id ORDER BY p.codigo LIMIT 100;
+
+-- Cuántos repuestos hay en cada lugar, cuánto costaron y a cuántos les falta el precio.
+resumenRepuestos: SELECT lugar, count(*) AS cuantos, coalesce(sum(costo_cop), 0) AS costo, sum(costo_cop IS NULL) AS sin_precio FROM (
+    SELECT p.costo_cop, CASE WHEN EXISTS (SELECT 1 FROM instalaciones i WHERE i.pieza_id = p.id AND i.hasta IS NULL) THEN 'instalada'
+      WHEN p.estado = 'en_bodega' THEN 'en_bodega' ELSE 'retirada' END AS lugar FROM piezas p) GROUP BY lugar;
+
+-- Lo que lleva puesto un vehículo, con su precio.
+repuestosDe: SELECT p.id, p.codigo, p.marca, p.referencia, p.costo_cop, tp.nombre AS tipo, pos.nombre AS posicion, i.km_desde
+  FROM instalaciones i INNER JOIN piezas p ON p.id = i.pieza_id INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id
+    INNER JOIN posiciones pos ON pos.id = i.posicion_id
+  WHERE pos.vehiculo_id = :vehiculo AND i.hasta IS NULL AND NOT i.por_revisar ORDER BY tp.nombre, pos.eje, pos.nombre;
+
+-- Cuánto duró cada marca, contando solo lo que se retiró por desgaste (como tt.desgaste_piezas).
+duracionPorMarca: SELECT tp.nombre AS tipo, trim(p.marca) AS marca, count(*) AS piezas, avg(i.km_hasta - i.km_desde) AS km,
+    sum(CASE WHEN p.costo_cop IS NOT NULL THEN p.costo_cop END) * 1000.0
+      / nullif(sum(CASE WHEN p.costo_cop IS NOT NULL THEN i.km_hasta - i.km_desde END), 0) AS costo_mil_km
+  FROM instalaciones i INNER JOIN piezas p ON p.id = i.pieza_id INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id
+  WHERE i.hasta IS NOT NULL AND NOT i.por_revisar AND i.km_hasta > i.km_desde AND i.motivo_retiro = 'Desgaste' AND trim(coalesce(p.marca, '')) <> ''
+  GROUP BY tp.nombre, upper(trim(p.marca)) ORDER BY tp.nombre, km DESC;
 
 fichaDePieza: SELECT p.*, tp.nombre AS tipo, pr.nombre AS proveedor
   FROM piezas p INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id LEFT JOIN proveedores pr ON pr.id = p.proveedor_id WHERE p.id = :id;

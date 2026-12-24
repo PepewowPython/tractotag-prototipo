@@ -1,12 +1,12 @@
 # Tractotag — Estado de los requerimientos
 
-22 de diciembre de 2026. Compara `docs/matriz-de-requerimientos.md` con lo que existe en el código. Actualizar en cada PR que cambie un estado.
+24 de diciembre de 2026. Compara `docs/matriz-de-requerimientos.md` con lo que existe en el código. Actualizar en cada PR que cambie un estado.
 
 - **Cumple:** se puede hacer desde la app y hay pruebas. Falta comprobarlo en un celular (día 5 de S0).
 - **Falta pantalla:** el servidor lo hace y hay una prueba, pero la app no lo ofrece.
 - **Parcial:** falta una parte del criterio de aceptación.
 
-De los 19 requerimientos funcionales del MVP (18 de la matriz y RF-21): 18 cumplen y 1 está parcial.
+De los 28 requerimientos funcionales del MVP (los 18 iniciales, RF-21 y 9 agregados en diciembre): 26 cumplen y 2 están parciales, RF-15 y RF-30. "Cumple" es según las pruebas automáticas; ninguno se ha comprobado en un taller.
 
 ## Funcionales del MVP
 
@@ -15,12 +15,12 @@ De los 19 requerimientos funcionales del MVP (18 de la matriz y RF-21): 18 cumpl
 | RF-01 Vehículos | Cumple | El jefe y el administrador registran, editan, dan de baja y reactivan desde la app (`app-pruebas`, `app-api`). Registrar necesita señal, porque el servidor crea las posiciones y las primeras tareas; lo demás, no |
 | RF-02 Acoples | Cumple | Enganchar, cambiar y soltar sin señal; un remolque nunca queda en dos tractos (`app-pruebas`, `app-api`). El diagrama muestra el remolque |
 | RF-03 Kilometraje | Cumple | En línea rechaza un valor menor; sin señal lo deja por revisar y los vencimientos se recalculan (`api-reglas`, `app-api`) |
-| RF-04 Diagrama | Cumple | Dibuja el 3S2; se toca por eje y abre la pieza instalada y sus trabajos (`app-pruebas`). Falta medir el tiempo (RNF-06) |
+| RF-04 Diagrama | Cumple | Dibuja el 3S2 con su suspensión; se toca por eje y abre la pieza instalada y sus trabajos (`app-pruebas`). Falta medir el tiempo (RNF-06) |
 | RF-05 Colores | Cumple | Los mismos colores que `estado_posiciones` (`app-pruebas`, `app-api`) |
 | RF-07 Catálogo | Cumple | El administrador edita y agrega tareas con su intervalo y clases de pieza, sin señal (`app-pruebas`). Una tarea nueva se programa en toda la flota (`api-roles`). Los intervalos son por km, días u horas de motor |
 | RF-08 Piezas | Cumple | Se registran en bodega con marca, proveedor, lote, costo y fecha, o al instalarlas; se buscan por código, marca o clase y tienen ficha (`app-pruebas`, `app-api`) |
 | RF-09 Mover pieza | Cumple | Al cambiar una pieza se puede traer una instalada en otro lado: se retira de allí en el mismo registro. La ficha muestra dónde ha estado y cuánto rodó, con los últimos 12 meses en el celular (`app-pruebas`, `app-api`) |
-| RF-10 Cambio de pieza | Cumple | Sin señal, con motivo y kilometraje; la que sale queda retirada y la que entra, instalada (`app-pruebas`, `app-api`). **Excepto** motor, freno, aire y luces si el catálogo tiene varias clases para esa posición: la base solo admite una pieza instalada por posición |
+| RF-10 Cambio de pieza | Cumple | Sin señal, con motivo y kilometraje; la que sale queda retirada y la que entra, instalada (`app-pruebas`, `app-api`). Los filtros, las bandas y las demás piezas de motor y freno tienen posición propia. Si el administrador agrega varias clases directamente en motor, freno, aire o luces, esas no se pueden cambiar: la base admite una pieza por posición |
 | RF-11 Tarea ejecutada | Cumple | Se registra sin señal, exige los datos de la plantilla y programa la siguiente (`app-pruebas`, `api-roles`). El servidor no valida esos datos |
 | RF-12 Fotos | Cumple | En trabajos y novedades; un resultado rechazado exige una (`app-pruebas`, `app-api`). Falta probar la cámara en un celular y pasar los archivos a Cloud Storage |
 | RF-13 Próxima ejecución | Cumple | Por km, fecha u horas de motor, lo primero que se cumpla (`verificar-db`, `api-servidor`, `api-reglas`, `app-pruebas`). Las horas se escriben junto con el kilometraje y son opcionales (ADR 013) |
@@ -31,12 +31,22 @@ De los 19 requerimientos funcionales del MVP (18 de la matriz y RF-21): 18 cumpl
 | RF-21 Reporte PESV | Cumple | El jefe y el administrador lo piden desde el vehículo, en PDF o Excel, con período, fotos y novedades del conductor (`app-pruebas`, `app-api`, `api-servidor`). Necesita señal |
 | RF-22 Usuarios y roles | Cumple | Permisos por rol; el administrador crea, edita y desactiva usuarios y da contraseñas, y cada uno cambia la suya (`app-pruebas`, `app-api`, `api-roles`). Al desactivar a alguien, su acceso termina en 15 minutos como máximo |
 | RF-23 Varias empresas | Cumple | Sin fugas en 50 peticiones simultáneas (`api-aislamiento`). Pentest de aislamiento, fuerza bruta, inyección SQL, tokens y permisos: 43/43 (`api-seguridad`, [pentest](pentest.md)) |
+| RF-26 Gestión de tareas | Cumple | Crear, asignar, reprogramar y cancelar desde el camión, desde una pieza y desde la lista, sin señal (`app-pruebas`, `app-api`, `verificar-db`). El administrador hace todo menos asignar |
+| RF-27 Suspensión y motor | Cumple | Se elige al registrar o editar y el diagrama cambia (`app-pruebas`, `app-api`, `api-crud`, `verificar-db`). Los intervalos de las revisiones nuevas son de referencia: falta validarlos con un taller |
+| RF-28 Modelos y repuestos | Cumple | 27 modelos y 86 repuestos, con fuente donde la hay ([lista](repuestos-y-modelos.md)). Las referencias vienen de catálogos y tiendas en línea; ninguna se comprobó en un camión |
+| RF-30 Actualizaciones | Parcial | La app avisa y abre la descarga (`app-pruebas`, `api-crud`). Falta la llave de firma fija: sin ella Android obliga a desinstalar antes de actualizar |
+| RF-31 Novedades | Cumple | Con foto y sin señal; el técnico o el jefe la marca atendida (`app-pruebas`, `api-servidor`) |
+| RF-32 Inspecciones | Cumple | Cualquier posición; rechazada queda en rojo hasta que otra la apruebe (`app-pruebas`) |
+| RF-33 Precios | Cumple | Pestaña Repuestos con total, precio por fila y filtro de los que no tienen; repuestos por vehículo y duración por marca (`app-pruebas`). Adelanta parte de RF-20 |
+| RF-35 Horas de motor | Cumple | Ver RF-13 |
+| RF-36 Demostración | Cumple | Probada en emulador con Android 9 y 15, sin red (`demo.yml`) |
 
-También hay un plan individual para quien maneja su propio camión, con registro por Google (`api-google`, `app-pruebas`, ADR 017). Está apagado hasta configurar `GOOGLE_CLIENT_ID` y falta probarlo con una cuenta real.
+RF-29 (datos de desgaste) está en exploración: la base guarda la duración y el administrador da o retira el permiso, pero no se vende nada ni hay a quién.
 
-La novedad del conductor con foto (historia HU-18) también entró al MVP y se reporta desde la app sin señal, y el técnico o el jefe la marca atendida. También se puede inspeccionar cualquier posición: si no pasa, queda en rojo hasta que otra inspección la apruebe (RN-06).
+También hay un plan individual (RF-34) para quien maneja su propio camión, con registro por Google (`api-google`, `app-pruebas`, ADR 017). Está apagado hasta configurar `GOOGLE_CLIENT_ID` y falta probarlo con una cuenta real.
 
-RF-21 entró al MVP por decisión del consejo. RF-06, RF-17, el checklist de RF-18, RF-20, RF-24 y RF-25 son de la fase Crecimiento y no se han empezado.
+
+RF-21 entró al MVP por decisión del consejo. RF-06, RF-17, el checklist de RF-18, el resto de RF-20, RF-24 y RF-25 son de la fase Crecimiento y no se han empezado.
 
 ## Reglas de negocio
 
@@ -50,6 +60,10 @@ RF-21 entró al MVP por decisión del consejo. RF-06, RF-17, el checklist de RF-
 | RN-07 | Cumple | `crear_tareas_derivadas` |
 | RN-08 | Cumple | `sync_push` |
 | RN-09 | Cumple | `prohibir_borrado` y `bitacora` |
+| RN-10 | Cumple | `validar_tarea` |
+| RN-11 | Cumple | `ajustar_posiciones` |
+| RN-12 | Cumple | La app no envía la intervención; sin ella no hay tarea derivada |
+| RN-13 | Cumple | `desgaste_agregado` |
 
 ## No funcionales
 

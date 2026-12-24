@@ -7,6 +7,7 @@ import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/domain/vencimientos.dart';
 import '../../core/sync/motor_sync.dart';
+import '../cuenta/actualizacion.dart';
 import '../vehiculo/diagrama.dart';
 import 'resumen.dart';
 
@@ -60,6 +61,7 @@ class PantallaFlota extends ConsumerWidget {
                       ],
                     ),
                     const AvisoSesionVencida(),
+                    const AvisoActualizacion(),
                   ],
                 ),
               ),

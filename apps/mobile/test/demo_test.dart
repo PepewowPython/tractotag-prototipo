@@ -100,7 +100,7 @@ void main() {
       final v = (await e.base.flota().get()).firstWhere((x) => x.placa == 'TFC427');
       final p = (await e.base.posicionesDe(v.id).get()).firstWhere((x) => x.codigo == 'T2-I-LLA-EXT');
       final sale = await e.base.piezaInstalada(p.id).getSingle();
-      final entra = (await e.base.buscarPiezas('LL-90', 'en_bodega').get()).first;
+      final entra = (await e.base.buscarPiezas('LL-90', 'en_bodega', false).get()).first;
       final ahora = DateTime.now().toUtc().toIso8601String();
       await guardar([
         CambioLocal('instalaciones', 'cerrar', sale.instalacion, {'hasta': ahora, 'km_hasta': v.km, 'motivo_retiro': 'Desgaste'}),
@@ -140,7 +140,7 @@ void main() {
     test('registrar un vehículo crea sus posiciones y sus tareas; también usuarios y tareas del catálogo', () async {
       final linea = EnLineaDemo(() async => e);
       await linea.crearVehiculo({'id': 'nuevo', 'tipo': 'tractocamion', 'placa': 'NUE001', 'configuracion': '3S2', 'km_inicial': 1000});
-      expect(await e.base.posicionesDe('nuevo').get(), hasLength(51));
+      expect(await e.base.posicionesDe('nuevo').get(), hasLength(77));
       final suyas = (await e.base.tareasAbiertas().get()).where((t) => t.vehiculoId == 'nuevo').toList();
       expect(suyas, isNotEmpty);
       expect((await _flota(e.base)).firstWhere((x) => x.datos.id == 'nuevo').estado, Estado.verde);
@@ -161,6 +161,40 @@ void main() {
       ]);
       final tractos = (await e.base.flota().get()).where((x) => x.tipo == 'tractocamion').length;
       expect((await e.base.tareasAbiertas().get()).where((t) => t.tarea == 'Engrase'), hasLength(tractos));
+    });
+
+    test('pasar a suspensión de aire cambia las posiciones, cancela lo abierto y retira las ballestas', () async {
+      final v = (await e.base.flota().get()).firstWhere((x) => x.placa == 'TFD536');
+      expect(v.suspension, 'ballesta');
+      final antes = await e.base.posicionesDe(v.id).get();
+      final bal = antes.firstWhere((p) => p.codigo == 'T2-I-BAL');
+      final pieza = await e.base.piezaInstalada(bal.id).getSingle();
+      await guardar([
+        CambioLocal('vehiculos', 'update', v.id, const {'suspension': 'neumatica'}),
+      ]);
+      final codigos = {for (final p in await e.base.posicionesDe(v.id).get()) p.codigo};
+      expect(codigos, hasLength(70));
+      expect(codigos, contains('T2-I-BOL'));
+      expect(codigos, isNot(contains('T2-I-BAL-GRA')));
+      final tareas = (await e.base.tareasAbiertas().get()).where((t) => t.vehiculoId == v.id);
+      expect(tareas.where((t) => t.posicionId == bal.id), isEmpty);
+      expect(tareas.map((t) => t.tarea), contains('Inspección de bolsas de aire (fugas, roces, altura)'));
+      expect((await e.base.select(e.base.piezas).get()).firstWhere((x) => x.id == pieza.piezaId).estado, 'retirada');
+      // Y de vuelta: son las mismas posiciones, no otras repetidas.
+      await guardar([
+        CambioLocal('vehiculos', 'update', v.id, const {'suspension': 'ballesta'}),
+      ]);
+      expect({for (final p in await e.base.posicionesDe(v.id).get()) p.id}, {for (final p in antes) p.id});
+    });
+
+    test('la flota trae precios, marcas para comparar y suspensiones distintas', () async {
+      expect({for (final v in await e.base.flota().get()) (v.suspension, v.combustible)}, hasLength(3));
+      final resumen = {for (final r in await e.base.resumenRepuestos().get()) r.lugar: r};
+      expect(resumen['instalada']!.costo, greaterThan(100000000));
+      expect(resumen['instalada']!.sinPrecio, greaterThan(0));
+      final duracion = await e.base.duracionPorMarca().get();
+      expect(duracion.where((d) => d.tipo == 'Llanta'), hasLength(3));
+      expect(duracion.every((d) => d.km! > 40000 && d.costoMilKm! > 0), isTrue);
     });
   });
 

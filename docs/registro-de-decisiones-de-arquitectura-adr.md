@@ -268,3 +268,37 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 **Alternativas descartadas.** Publicar el servidor para mostrarla: tiene costo y no hay carta de intención. Mantener la demo como una app aparte: cada cambio se haría dos veces.
 
 **Consecuencias.** Si cambia una de las reglas que imita, hay que cambiarla también ahí; `test/demo_test.dart` comprueba las principales. No hay forma de pasar los datos de una demo a una cuenta real.
+
+## ADR 019 — El equipo del vehículo decide sus posiciones
+
+**Estado.** Decidida el 24 de diciembre de 2026.
+
+**Contexto.** La plantilla suponía ballestas en todos los ejes. Muchos tractocamiones llevan bolsas de aire atrás, con amortiguadores hidráulicos que controlan el rebote; el peso lo cargan las bolsas. Los motores a gas llevan bujías y los diésel no.
+
+**Decisión.** Una sola plantilla 3S2. Las posiciones que dependen del equipo llevan `solo` y se crean según `vehiculos.suspension` y `vehiculos.combustible`. El eje direccional conserva ballesta y amortiguador. Las piezas de motor cuelgan de la posición Motor y no se dibujan. La suspensión se pregunta siempre: el modelo solo la sugiere.
+
+**Alternativas descartadas.** Una plantilla por combinación: cuatro archivos casi iguales que mantener. Deducirla del modelo: un mismo modelo se vende con las dos.
+
+**Consecuencias.** Un tracto pasa de 51 a entre 69 y 77 posiciones y tiene más tareas al día, que se muestran plegadas. La demo repite esta regla en `lib/demo/demo.dart`.
+
+## ADR 020 — El desgaste se guarda siempre y se comparte solo con permiso
+
+**Estado.** En exploración. La autorización y el cálculo existen; no se vende nada.
+
+**Decisión.** La duración sale de `instalaciones`, sin copiarla a otra tabla. La empresa autoriza desde la app y puede retirarse. `desgaste_agregado()` solo devuelve promedios de al menos 5 empresas y 30 repuestos, aunque se le pida menos, y deja por fuera los planes individuales. La API no tiene permiso para llamarla.
+
+**Alternativas descartadas.** Copiar los datos sin nombre a una tabla aparte: retirar el permiso obligaría a buscarlos y borrarlos. Activado por defecto: el cliente se enteraría tarde.
+
+**Consecuencias.** Los promedios se calculan al momento. Lo que ya se haya entregado a un comprador no se puede recoger, y la app lo dice.
+
+## ADR 021 — La app avisa que hay una versión nueva; Android la instala
+
+**Estado.** Decidida el 24 de diciembre de 2026.
+
+**Contexto.** Todavía no se distribuye por Google Play, que actualiza sola.
+
+**Decisión.** Cada APK lleva un número de construcción. La app completa pregunta en `GET /v1/version`; la demo lee `version.json` junto a su descarga. Si hay una más nueva, lo avisa y abre la descarga en el navegador. Solo se aceptan direcciones `https`.
+
+**Alternativas descartadas.** Descargar e instalar desde la app: exige el permiso de instalar paquetes, que Google Play restringe.
+
+**Consecuencias.** Android solo instala encima si las dos versiones tienen la misma firma. La llave va en los secretos de GitHub y la crea el dueño; mientras falte, el aviso explica que hay que desinstalar primero.

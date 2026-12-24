@@ -7,6 +7,9 @@ Convención de códigos:  {UNIDAD}{EJE}-{LADO}-{TIPO}[-{SUB}]
   TIPO:   LLA llanta, BAL ballesta, FRE freno, AMO amortiguador, ... (ver SISTEMAS)
   SUB:    EXT / INT para llantas dobles; GRA grapas en U, BUJ bujes, PAS pasadores y gemelos (hijos de BAL)
 
+"solo" dice qué vehículos tienen esa posición: los de suspensión de ballesta o neumática, los diésel o a gas. Sin "solo", todos.
+La suspensión es la trasera: el eje direccional siempre lleva ballesta y amortiguador.
+
 Coordenadas: vista en planta, lienzo de 300 x 940, cabina arriba. Las posiciones hijas (padre != null)
 no se dibujan: se abren al tocar su posición padre.
 """
@@ -20,8 +23,27 @@ SISTEMAS = {
     "BUJ": "suspension",
     "PAS": "suspension",
     "AMO": "suspension",
+    "BOL": "suspension",
+    "VAL": "suspension",
     "FRE": "frenos",
+    "BAN": "frenos",
+    "CAM": "frenos",
     "MOT": "motor",
+    "FIA": "motor",
+    "FIC": "motor",
+    "FIR": "motor",
+    "COR": "motor",
+    "BOM": "motor",
+    "RAD": "motor",
+    "TUR": "motor",
+    "INY": "motor",
+    "CHI": "motor",
+    "POS": "motor",
+    "SOP": "motor",
+    "ALT": "electrico",
+    "ARR": "electrico",
+    "EMB": "transmision",
+    "CAR": "transmision",
     "CAJ": "transmision",
     "DIF": "transmision",
     "QUI": "acople",
@@ -38,8 +60,27 @@ NOMBRES = {
     "BUJ": "Bujes de ballesta",
     "PAS": "Pasadores y gemelos",
     "AMO": "Amortiguador",
+    "BOL": "Bolsa de aire",
+    "VAL": "Válvula niveladora",
     "FRE": "Freno (bandas, campana, racha)",
+    "BAN": "Bandas o pastillas",
+    "CAM": "Campana o disco",
     "MOT": "Motor (aceite, filtros, correas, refrigerante)",
+    "FIA": "Filtro de aceite",
+    "FIC": "Filtro de combustible",
+    "FIR": "Filtro de aire",
+    "COR": "Correa y tensor",
+    "BOM": "Bomba de agua",
+    "RAD": "Radiador, mangueras y termostato",
+    "TUR": "Turbo",
+    "INY": "Inyectores",
+    "CHI": "Bujías y bobinas",
+    "POS": "Filtro de partículas y urea",
+    "SOP": "Soportes de motor",
+    "ALT": "Alternador",
+    "ARR": "Motor de arranque",
+    "EMB": "Embrague (clutch)",
+    "CAR": "Cardán y crucetas",
     "CAJ": "Caja de cambios (aceite)",
     "DIF": "Diferencial (aceite)",
     "QUI": "Quinta rueda",
@@ -54,7 +95,7 @@ LADOS = {"I": "izquierdo", "D": "derecho"}
 posiciones = []
 
 
-def add(codigo, tipo, unidad, eje=None, lado=None, sub=None, x=0, y=0, w=0, h=0, padre=None, orden=None):
+def add(codigo, tipo, unidad, eje=None, lado=None, sub=None, x=0, y=0, w=0, h=0, padre=None, orden=None, solo=None):
     nombre = NOMBRES[tipo]
     if sub in ("EXT", "INT"):
         nombre += " exterior" if sub == "EXT" else " interior"
@@ -62,7 +103,7 @@ def add(codigo, tipo, unidad, eje=None, lado=None, sub=None, x=0, y=0, w=0, h=0,
         nombre += f", eje {eje}"
     if lado is not None:
         nombre += f", lado {LADOS[lado]}"
-    posiciones.append({
+    p = {
         "codigo": codigo,
         "nombre": nombre,
         "unidad": unidad,
@@ -73,11 +114,14 @@ def add(codigo, tipo, unidad, eje=None, lado=None, sub=None, x=0, y=0, w=0, h=0,
         "padre": padre,
         "forma": None if padre else {"x": x, "y": y, "w": w, "h": h},
         "orden": orden if orden is not None else len(posiciones),
-    })
+    }
+    if solo:
+        p["solo"] = solo
+    posiciones.append(p)
 
 
-def eje(unidad, n, y, dobles, amortiguador=False):
-    """Agrega llantas, frenos, ballestas (con sus hijos) y amortiguadores de un eje.
+def eje(unidad, n, y, dobles, direccional=False):
+    """Agrega llantas, frenos, ballestas (con sus hijos) o bolsas de aire, y amortiguadores de un eje.
 
     Columnas (x): llantas en los bordes, luego freno, luego ballesta; el centro (128-172) queda libre
     para diferencial, caja, motor y quinta rueda.
@@ -90,22 +134,35 @@ def eje(unidad, n, y, dobles, amortiguador=False):
         else:
             add(f"{unidad}{n}-{lado}-LLA", "LLA", unidad, n, lado, None, 30 if izq else 242, y - 26, 28, 52)
         add(f"{unidad}{n}-{lado}-FRE", "FRE", unidad, n, lado, None, 78 if izq else 204, y - 9, 18, 18)
+        for sub in ("BAN", "CAM"):
+            add(f"{unidad}{n}-{lado}-FRE-{sub}", sub, unidad, n, lado, padre=f"{unidad}{n}-{lado}-FRE")
         bal = f"{unidad}{n}-{lado}-BAL"
-        add(bal, "BAL", unidad, n, lado, None, 100 if izq else 176, y - 25, 24, 50)
+        solo = None if direccional else {"suspension": "ballesta"}
+        add(bal, "BAL", unidad, n, lado, None, 100 if izq else 176, y - 25, 24, 50, solo=solo)
         for sub in ("GRA", "BUJ", "PAS"):
-            add(f"{bal}-{sub}", sub, unidad, n, lado, sub, padre=bal)
-        if amortiguador:
+            add(f"{bal}-{sub}", sub, unidad, n, lado, sub, padre=bal, solo=solo)
+        if direccional:
             add(f"{unidad}{n}-{lado}-AMO", "AMO", unidad, n, lado, None, 100 if izq else 176, y + 30, 24, 20)
+        else:
+            aire = {"suspension": "neumatica"}
+            add(f"{unidad}{n}-{lado}-BOL", "BOL", unidad, n, lado, None, 100 if izq else 176, y - 25, 24, 27, solo=aire)
+            add(f"{unidad}{n}-{lado}-AMO", "AMO", unidad, n, lado, None, 100 if izq else 176, y + 5, 24, 20, solo=aire)
 
 
 # Tractocamión: eje 1 direccional (sencillo), ejes 2 y 3 motrices en tándem (dobles)
 add("T-PLU", "PLU", "T", x=60, y=2, w=180, h=10)
 add("T-MOT", "MOT", "T", x=128, y=20, w=44, h=50)
-eje("T", 1, 90, dobles=False, amortiguador=True)
+eje("T", 1, 90, dobles=False, direccional=True)
+for sub in ("FIA", "FIC", "FIR", "COR", "BOM", "RAD", "TUR", "INY", "CHI", "POS", "SOP", "ALT", "ARR"):
+    solo = {"INY": {"combustible": "diesel"}, "POS": {"combustible": "diesel"}, "CHI": {"combustible": "gas"}}.get(sub)
+    add(f"T-MOT-{sub}", sub, "T", padre="T-MOT", solo=solo)
+add("T-EMB", "EMB", "T", x=134, y=120, w=32, h=22)
 add("T-CAJ", "CAJ", "T", x=128, y=150, w=44, h=40)
 add("T-BAT", "BAT", "T", x=20, y=160, w=40, h=40)
 add("T-AIR", "AIR", "T", x=230, y=150, w=50, h=26)
 add("T-LUC", "LUC", "T", x=230, y=190, w=50, h=20)
+add("T-CAR", "CAR", "T", x=140, y=200, w=20, h=46)
+add("T-VAL", "VAL", "T", x=230, y=216, w=50, h=20, solo={"suspension": "neumatica"})
 eje("T", 2, 270, dobles=True)
 eje("T", 3, 340, dobles=True)
 add("T2-DIF", "DIF", "T", eje=2, x=128, y=258, w=44, h=24)
@@ -115,12 +172,13 @@ add("T-QUI", "QUI", "T", x=128, y=294, w=44, h=26)
 # Semirremolque: dos ejes en tándem (dobles)
 eje("R", 1, 790, dobles=True)
 eje("R", 2, 860, dobles=True)
+add("R-VAL", "VAL", "R", x=128, y=818, w=44, h=14, solo={"suspension": "neumatica"})
 add("R-LUC", "LUC", "R", x=110, y=900, w=80, h=20)
 
 plantilla = {
     "codigo": "3S2",
     "nombre": "Tractocamión de 3 ejes con semirremolque de 2 ejes",
-    "version": 1,
+    "version": 2,
     "lienzo": {"ancho": 300, "alto": 940},
     "unidades": [
         {"codigo": "T", "nombre": "Tractocamión", "contorno": {"x": 16, "y": 0, "w": 268, "h": 380}},

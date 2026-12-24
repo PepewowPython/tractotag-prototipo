@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
+import 'actualizacion.dart';
 import 'pantalla_por_enviar.dart';
 
 const _roles = {'conductor': 'Conductor', 'tecnico': 'Técnico', 'jefe_taller': 'Jefe de taller', 'administrador': 'Administrador'};
@@ -80,6 +81,8 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
               ),
             ),
             const Divider(thickness: 8, height: 8, color: Colores.fondo),
+            if (ref.watch(actualizacionProvider).value != null)
+              const Padding(padding: EdgeInsets.fromLTRB(Medidas.margen, Medidas.margen, Medidas.margen, 0), child: AvisoActualizacion()),
             if (demo)
               const Fila(child: _Dato('Demostración', 'La flota es ficticia y lo que registre queda solo en este celular'))
             else
@@ -112,12 +115,15 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
                 ),
               ),
             if (s.contacto.isNotEmpty) Fila(child: _Dato(s.contacto.contains('@') ? 'Correo' : 'Teléfono', s.contacto)),
-            if (!s.esConductor)
-              Fila(alTocar: () => context.push('/piezas'), child: const _Enlace('Piezas', 'Bodega, instaladas y su historial')),
             if (s.esAdministrador)
               Fila(alTocar: () => context.push('/usuarios'), child: const _Enlace('Usuarios', 'Crear, editar y desactivar')),
             if (s.editaCatalogo)
               Fila(alTocar: () => context.push('/catalogo'), child: const _Enlace('Catálogo', 'Tareas, intervalos y clases de pieza')),
+            if (s.esAdministrador)
+              Fila(
+                alTocar: () => context.push('/datos-desgaste'),
+                child: const _Enlace('Datos de desgaste', 'Decidir si se comparten promedios'),
+              ),
             // Quien se registró con Google no tiene una contraseña de Tractotag.
             if (!s.individual && !demo) Fila(alTocar: () => context.push('/clave'), child: const _Enlace('Contraseña', 'Cambiarla')),
             if (!demo)
@@ -165,7 +171,7 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
 }
 
 /// La misma de pubspec.yaml; una prueba comprueba que coincidan.
-const versionApp = '0.1.0';
+const versionApp = '0.2.0';
 
 class _Enlace extends StatelessWidget {
   const _Enlace(this.titulo, this.valor);

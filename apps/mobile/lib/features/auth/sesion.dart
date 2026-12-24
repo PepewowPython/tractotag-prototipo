@@ -71,6 +71,9 @@ class Sesion {
 
   bool get asignaTareas => rol == 'jefe_taller' && !individual;
 
+  /// Crear tareas, cambiarles el vencimiento y cancelarlas.
+  bool get gestionaTareas => editaFlota;
+
   bool get editaCatalogo => esAdministrador || individual;
 
   bool get reportaNovedades => rol != 'administrador';

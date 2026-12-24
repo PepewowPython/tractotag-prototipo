@@ -2,13 +2,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show BooleanExpressionOperators;
+import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 import '../app/proveedores.dart';
 import '../core/db/base_local.dart';
 import '../core/network/cliente_api.dart';
 import '../features/auth/sesion.dart';
+import '../features/cuenta/actualizacion.dart';
 
 /// La versión para mostrar la app sin servidor: `--dart-define=DEMO=true`. Trae una flota ficticia y todo queda en el celular.
 /// Lo que normalmente hace la base del servidor (cerrar una tarea, programar la siguiente) lo imita [ApiDemo].
@@ -62,7 +65,7 @@ const personasDemo = [
       refreshToken: '',
     ),
     'Administradora',
-    'Maneja los usuarios y el catálogo',
+    'Ve los repuestos y sus precios, los usuarios y el catálogo',
   ),
 ];
 
@@ -118,6 +121,10 @@ class ApiDemo implements ApiSync {
           (efectos['tareas_programadas'] ??= []).addAll([...await _alCerrar(id, d), ...await _alCambiarPieza(id, d)]);
         case ('instalaciones', _):
           (efectos['piezas'] ??= []).add(await _estadoDePieza(id));
+        case ('vehiculos', 'update') when d.containsKey('suspension') || d.containsKey('combustible'):
+          for (final MapEntry(key: t, value: filas) in (await _ajustarPosiciones(id)).entries) {
+            (efectos[t] ??= []).addAll(filas);
+          }
         case ('plantillas_tarea', 'insert'):
           (efectos['tareas_programadas'] ??= []).addAll(await _enLaFlota(id));
       }
@@ -196,6 +203,75 @@ class ApiDemo implements ApiSync {
     return {'id': p.id, 'tipo_pieza_id': p.tipoPiezaId, 'estado': abierta.isEmpty ? 'retirada' : 'instalada'};
   }
 
+  /// Como tt.ajustar_posiciones: enciende las posiciones que le tocan al vehículo, apaga las demás y cierra lo que tenían abierto.
+  Future<Map<String, List<Registro>>> _ajustarPosiciones(String vehiculo) async {
+    final v = (await _base.flota().get()).firstWhere((x) => x.id == vehiculo);
+    final validas = await posicionesDemo(vehiculo, v.tipo, v.suspension, v.combustible);
+    final codigos = {for (final p in validas) p['codigo']};
+    final antes = await (_base.select(_base.posiciones)..where((p) => p.vehiculoId.equals(vehiculo))).get();
+    final idDe = {for (final p in antes) p.codigo: p.id};
+    final ahora = DateTime.now().toUtc().toIso8601String();
+    final sobran = [
+      for (final p in antes)
+        if (p.activo && !codigos.contains(p.codigo)) p,
+    ];
+    final nuevas = [
+      for (final p in validas)
+        {...p, 'id': idDe[p['codigo']] ?? p['id'], 'padre_id': p['padre_codigo'] == null ? null : idDe[p['padre_codigo']] ?? p['padre_id']},
+    ];
+    final encendidas = nuevas.where((p) => !antes.any((a) => a.codigo == p['codigo'] && a.activo)).toList();
+    final apagadas = {for (final p in sobran) p.id};
+    final instaladas = [
+      for (final i in await _base.select(_base.instalaciones).get())
+        if (i.hasta == null && apagadas.contains(i.posicionId)) i,
+    ];
+    return {
+      'posiciones': [
+        ...nuevas,
+        for (final p in sobran)
+          {
+            'id': p.id,
+            'vehiculo_id': vehiculo,
+            'codigo': p.codigo,
+            'nombre': p.nombre,
+            'sistema': p.sistema,
+            'tipo': p.tipo,
+            'activo': false,
+          },
+      ],
+      'tareas_programadas': [
+        for (final t in await _base.tareasAbiertas().get())
+          if (apagadas.contains(t.posicionId))
+            {
+              'id': t.id,
+              'vehiculo_id': vehiculo,
+              'posicion_id': t.posicionId,
+              'plantilla_id': t.plantillaId,
+              'estado': 'cancelada',
+              'motivo_cancelacion': 'El vehículo cambió de suspensión o de combustible',
+            },
+        ...await primerasTareas(vehiculo, v.km, posiciones: encendidas),
+      ],
+      'instalaciones': [
+        for (final i in instaladas)
+          {
+            'id': i.id,
+            'pieza_id': i.piezaId,
+            'posicion_id': i.posicionId,
+            'desde': i.desde,
+            'km_desde': i.kmDesde,
+            'hasta': ahora,
+            'km_hasta': v.km,
+            'motivo_retiro': 'Cambio de suspensión o de combustible',
+          },
+      ],
+      'piezas': [
+        for (final p in await _base.select(_base.piezas).get())
+          if (instaladas.any((i) => i.piezaId == p.id)) {'id': p.id, 'tipo_pieza_id': p.tipoPiezaId, 'estado': 'retirada'},
+      ],
+    };
+  }
+
   Future<List<Registro>> _enLaFlota(String plantilla) async => [
     for (final v in await _base.flota().get()) ...await primerasTareas(v.id, v.km, solo: plantilla),
   ];
@@ -228,6 +304,25 @@ class ApiDemo implements ApiSync {
   }
 }
 
+/// Las posiciones que le tocan a un vehículo, como tt.instanciar_posiciones: las que tienen "solo" dependen de su equipo.
+Future<List<Registro>> posicionesDemo(String vehiculo, String tipo, String suspension, String combustible) async {
+  final plantilla = jsonDecode(await rootBundle.loadString('assets/plantillas/3s2.json')) as Map<String, dynamic>;
+  final equipo = {'suspension': suspension, 'combustible': combustible};
+  final unidad = tipo == 'remolque' ? 'R' : 'T';
+  return [
+    for (final p in (plantilla['posiciones'] as List).cast<Map<String, dynamic>>())
+      if (p['unidad'] == unidad && ((p['solo'] as Map?) ?? const {}).entries.every((s) => equipo[s.key] == s.value))
+        {
+          for (final c in ['codigo', 'nombre', 'sistema', 'tipo', 'eje', 'lado']) c: p[c],
+          'id': _id('$vehiculo/${p['codigo']}'),
+          'vehiculo_id': vehiculo,
+          'padre_codigo': p['padre'],
+          'padre_id': p['padre'] == null ? null : _id('$vehiculo/${p['padre']}'),
+          'activo': true,
+        },
+  ];
+}
+
 /// Lo que en la app normal exige señal.
 class EnLineaDemo implements EnLinea {
   EnLineaDemo(this._espacio);
@@ -240,24 +335,19 @@ class EnLineaDemo implements EnLinea {
   Future<void> crearVehiculo(Map<String, Object?> d) async {
     final id = d['id']! as String;
     final km = d['km_inicial'] as int? ?? 0;
-    final unidad = d['tipo'] == 'remolque' ? 'R' : 'T';
-    final plantilla = jsonDecode(await rootBundle.loadString('assets/plantillas/3s2.json')) as Map<String, dynamic>;
-    final posiciones = [
-      for (final p in (plantilla['posiciones'] as List).cast<Map<String, dynamic>>())
-        if (p['unidad'] == unidad)
-          <String, Object?>{
-            for (final c in ['codigo', 'nombre', 'sistema', 'tipo', 'eje', 'lado']) c: p[c],
-            'id': _id('$id/${p['codigo']}'),
-            'vehiculo_id': id,
-            'padre_id': p['padre'] == null ? null : _id('$id/${p['padre']}'),
-            'activo': true,
-          },
-    ];
+    final posiciones = await posicionesDemo(
+      id,
+      d['tipo']! as String,
+      d['suspension'] as String? ?? 'ballesta',
+      d['combustible'] as String? ?? 'diesel',
+    );
     final tareas = await ApiDemo((await _espacio()).base, () async => const {}).primerasTareas(id, km, posiciones: posiciones);
     await _escribir({
       'vehiculos': [
         {
           for (final c in ['id', 'tipo', 'placa', 'configuracion', 'marca', 'modelo', 'anio', 'vin']) c: d[c],
+          'suspension': d['suspension'] ?? 'ballesta',
+          'combustible': d['combustible'] ?? 'diesel',
           'km_actual': km,
           'activo': true,
         },
@@ -299,5 +389,29 @@ class EnLineaDemo implements EnLinea {
       throw const ErrorApi(400, 'El reporte lo arma el servidor, y esta demostración funciona sin él.');
 
   @override
-  Future<bool> abrir(String url) async => false;
+  Future<void> compartirDesgaste(bool comparte) async {
+    final base = (await _espacio()).base;
+    final e = await base.select(base.empresas).getSingle();
+    await _escribir({
+      'empresas': [
+        {'id': e.id, 'nombre': e.nombre, 'comparte_desgaste': comparte},
+      ],
+    });
+  }
+
+  /// Lo único que la demostración consulta en internet, y solo si hay señal. No envía nada.
+  @override
+  Future<VersionPublicada?> version() async {
+    try {
+      final r = await Dio(
+        BaseOptions(connectTimeout: const Duration(seconds: 8), receiveTimeout: const Duration(seconds: 8)),
+      ).get<String>('https://github.com/PepewowPython/tractotag-prototipo/releases/download/demo/version.json');
+      return VersionPublicada.deJson(jsonDecode(r.data!) as Map<String, dynamic>);
+    } on Exception {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> abrir(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 }

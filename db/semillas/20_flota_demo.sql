@@ -42,6 +42,10 @@ INSERT INTO vehiculos (id, empresa_id, tipo, placa, marca, modelo, anio, configu
 SELECT pg_temp.demo(f.n), e.id, f.tipo::tipo_unidad, f.placa, f.marca, f.modelo, f.anio, '3S2', pg_temp.demo(f.conductor), e.jefe
 FROM flota f, e ON CONFLICT (id) DO NOTHING;
 
+-- Unos llevan bolsas de aire atrás y uno es a gas: así se ven los diagramas distintos (RF-27).
+UPDATE vehiculos v SET suspension = 'neumatica', combustible = CASE WHEN f.n = 205 THEN 'gas' ELSE 'diesel' END
+FROM flota f WHERE v.id = pg_temp.demo(f.n) AND f.n IN (202, 203, 205, 213) AND v.suspension <> 'neumatica';
+
 -- Un año de kilometrajes, uno por mes. El último es el de hoy.
 INSERT INTO lecturas_km (id, empresa_id, vehiculo_id, km, leido_en, creado_por)
 SELECT pg_temp.demo(f.n * 100 + m), e.id, pg_temp.demo(f.n), f.km - m * 7300, now() - make_interval(months => m), e.jefe
@@ -73,6 +77,32 @@ INSERT INTO instalaciones (id, empresa_id, pieza_id, posicion_id, desde, km_desd
 SELECT pg_temp.demo(60000 + k), e.id, pg_temp.demo(50000 + k), posicion, now() - make_interval(days => 60 + k % 90), greatest(km - 14000 - (k % 90) * 240, 0)
 FROM puestas, e WHERE NOT EXISTS (SELECT 1 FROM instalaciones i WHERE i.posicion_id = puestas.posicion AND i.hasta IS NULL)
 ON CONFLICT (id) DO NOTHING;
+
+-- Repuestos de motor, frenos y suspensión de aire. Precios inventados; a uno de cada nueve le falta, para que se note.
+CREATE TEMP TABLE otros ON COMMIT DROP AS
+SELECT row_number() OVER (ORDER BY f.n, p.codigo)::int AS k, p.id AS posicion, p.tipo, f.km, f.n AS vehiculo, tp.id AS tipo_pieza, x.precio
+FROM flota f JOIN posiciones p ON p.vehiculo_id = pg_temp.demo(f.n) AND p.activo
+JOIN (VALUES ('EMB', 4800000), ('TUR', 9200000), ('FIA', 145000), ('FIC', 120000), ('FIR', 310000), ('ALT', 2100000), ('ARR', 2900000),
+             ('BAT', 1250000), ('BOL', 890000), ('AMO', 420000), ('BAN', 380000), ('CHI', 1600000)) AS x(tipo, precio) ON x.tipo = p.tipo
+JOIN e ON true JOIN tipos_pieza tp ON tp.empresa_id = e.id AND tp.tipo_posicion = p.tipo;
+INSERT INTO piezas (id, empresa_id, tipo_pieza_id, codigo, marca, referencia, costo_cop, fecha_compra, creado_por)
+SELECT pg_temp.demo(51000 + k), e.id, tipo_pieza, tipo || '-' || (2000 + k), (ARRAY['Marca Norte', 'Marca Sur', 'Marca Andes'])[1 + k % 3], NULL,
+       CASE WHEN k % 9 = 0 THEN NULL ELSE precio + (k % 4) * 15000 END, current_date - 100 - k % 60, e.jefe
+FROM otros, e ON CONFLICT (id) DO NOTHING;
+INSERT INTO instalaciones (id, empresa_id, pieza_id, posicion_id, desde, km_desde)
+SELECT pg_temp.demo(61000 + k), e.id, pg_temp.demo(51000 + k), posicion, now() - make_interval(days => 40 + k % 80), greatest(km - 9000 - (k % 80) * 240, 0)
+FROM otros, e WHERE NOT EXISTS (SELECT 1 FROM instalaciones i WHERE i.posicion_id = otros.posicion AND i.hasta IS NULL)
+ON CONFLICT (id) DO NOTHING;
+
+-- Llantas y ballestas que ya se gastaron, para comparar cuánto dura cada marca.
+INSERT INTO piezas (id, empresa_id, tipo_pieza_id, codigo, marca, costo_cop, creado_por)
+SELECT pg_temp.demo(52000 + k), e.id, tipo_pieza, 'RET-' || (1000 + k), (ARRAY['Marca Norte', 'Marca Sur', 'Marca Andes'])[1 + k % 3],
+       CASE tipo WHEN 'LLA' THEN 1600000 + (k % 3) * 110000 ELSE 1150000 END, e.jefe
+FROM puestas, e WHERE k % 4 = 0 AND vehiculo <> 205 ON CONFLICT (id) DO NOTHING;
+INSERT INTO instalaciones (id, empresa_id, pieza_id, posicion_id, desde, km_desde, hasta, km_hasta, motivo_retiro)
+SELECT pg_temp.demo(62000 + k), e.id, pg_temp.demo(52000 + k), posicion, now() - make_interval(days => 330 + k % 30),
+       km - 120000, now() - make_interval(days => 152), km - 120000 + 52000 + (k % 3) * 9000 + (k % 7) * 1100, 'Desgaste'
+FROM puestas, e WHERE k % 4 = 0 AND vehiculo <> 205 AND km > 130000 ON CONFLICT (id) DO NOTHING;
 -- Repuestos en bodega, para probar el cambio de pieza.
 INSERT INTO piezas (id, empresa_id, tipo_pieza_id, codigo, marca, referencia, costo_cop, fecha_compra, creado_por)
 SELECT pg_temp.demo(59000 + k), e.id, tp.id, 'LL-90' || lpad(k::text, 2, '0'), 'Marca Andes', '295/80 R22.5', 1800000, current_date - 10, e.jefe

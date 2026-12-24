@@ -12,7 +12,9 @@ import '../../core/domain/vencimientos.dart';
 import '../auth/sesion.dart';
 import '../cuenta/pantalla_por_enviar.dart' show confirmar;
 import '../flota/resumen.dart';
+import '../piezas/costos.dart';
 import '../registros/pantalla_cambio.dart';
+import '../tareas/acciones_tarea.dart';
 import 'diagrama.dart';
 import 'remolque.dart';
 
@@ -63,7 +65,10 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
     for (final p in v.pendientes) {
       if (porId[p.posicionId]?.codigo case final c?) estados[c] = peor([estados[c] ?? Estado.verde, p.estado]);
     }
-    final plantilla = ref.watch(plantillaProvider(v.datos.configuracion)).value;
+    final plantilla = ref
+        .watch(plantillaProvider(v.datos.configuracion))
+        .value
+        ?.para(suspension: v.datos.suspension, combustible: v.datos.combustible);
     final unidad = v.datos.tipo == 'remolque' ? 'R' : 'T';
     final posicion = porId[_posicionId];
     // Las grapas y los bujes no se dibujan: se resalta la ballesta que los contiene.
@@ -223,7 +228,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
           padding: EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 0),
           child: Text('No hay nada vencido ni próximo. Toque un eje para ver sus piezas.'),
         ),
-      for (final p in urgentes) _pendiente(p, linea: p != urgentes.last),
+      for (final p in urgentes) _pendiente(v.datos, p, linea: p != urgentes.last),
       if (programadas.isNotEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -243,7 +248,12 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
           ),
         ),
       if (_verProgramadas)
-        for (final p in programadas) _pendiente(p, linea: p != programadas.last),
+        for (final p in programadas) _pendiente(v.datos, p, linea: p != programadas.last),
+      if (sesion?.gestionaTareas ?? false)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 0),
+          child: OutlinedButton(onPressed: () => context.push('/tarea-nueva?vehiculo=${d.id}'), child: const Text('Crear tarea')),
+        ),
       if (novedades.isNotEmpty || taller)
         Padding(
           padding: const EdgeInsets.fromLTRB(Medidas.margen, 20, Medidas.margen, 0),
@@ -305,15 +315,35 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
         'Ficha',
         [?d.marca, ?d.modelo, if (d.anio != null) '${d.anio}', if (d.vin != null) 'VIN ${d.vin}'].join(', ').ifEmpty('Sin marca ni modelo'),
         alTocar: sesion.editaFlota ? () => context.push('/vehiculo/${d.id}/editar') : null,
-        linea: sesion.editaFlota,
       ),
-      if (sesion.editaFlota)
+      dato(
+        'Suspensión trasera',
+        suspensiones[d.suspension] ?? d.suspension,
+        alTocar: sesion.editaFlota ? () => context.push('/vehiculo/${d.id}/editar') : null,
+        linea: !esRemolque || sesion.editaFlota,
+      ),
+      if (!esRemolque) dato('Combustible', combustibles[d.combustible] ?? d.combustible, linea: sesion.editaFlota),
+      if (sesion.editaFlota) ...[
+        dato('Repuestos instalados', _resumenRepuestos(d.id), alTocar: () => context.push('/vehiculo/${d.id}/repuestos')),
         dato('Reporte para auditoría', 'Historial en PDF o Excel', alTocar: () => context.push('/reporte/${d.id}'), linea: false),
+      ],
     ];
   }
 
+  String _costo(PiezaInstaladaResult p, int km) {
+    if (p.costoCop == null) return 'Sin precio';
+    final rodo = km - p.kmDesde;
+    return rodo < 1000 ? pesos(p.costoCop!) : '${pesos(p.costoCop!)}, ${pesos(p.costoCop! * 1000 / rodo)} cada 1.000 km';
+  }
+
+  String _resumenRepuestos(String vehiculo) {
+    final r = ref.watch(repuestosDeProvider(vehiculo)).value ?? const <RepuestosDeResult>[];
+    if (r.isEmpty) return 'Ninguno registrado';
+    return '${r.length}, ${pesos(r.fold(0.0, (n, x) => n + (x.costoCop ?? 0)))}';
+  }
+
   /// Quien puede registrar trabajos va directo al formulario; los demás ven la pieza.
-  Widget _pendiente(Pendiente p, {required bool linea, bool conPosicion = true}) {
+  Widget _pendiente(FlotaResult v, Pendiente p, {required bool linea, bool conPosicion = true}) {
     final textos = Theme.of(context).textTheme;
     final registra = p.tareaId != null && (ref.watch(sesionProvider)?.registraTrabajos ?? false);
     final posicion = conPosicion ? ref.watch(posicionesProvider(_id)).value?.where((x) => x.id == p.posicionId).firstOrNull : null;
@@ -334,7 +364,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                 if (conPosicion && p.posicion != null && p.posicion != p.titulo) Text(p.posicion!, style: textos.bodySmall),
                 const SizedBox(height: 2),
                 TextoEstado(p.estado, texto: p.detalle),
-                if (p.tecnico != null) Text('Asignada a ${p.tecnico}', style: textos.bodySmall),
+                AccionesTarea(v, p),
               ],
             ),
           ),
@@ -431,8 +461,11 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
     Map<String, Estado> estados,
   ) {
     final visibles = plantilla?.estadosVisibles(unidad, estados) ?? estados;
-    final deZona = posiciones.where((p) => (p.eje ?? zonaChasis) == _zona && p.padreId == null).toList()
-      ..sort((a, b) => _orden(plantilla, a.codigo) - _orden(plantilla, b.codigo));
+    // Al cambiar la suspensión sin señal, las posiciones viejas siguen en el celular hasta sincronizar: manda la plantilla.
+    final suyas = plantilla == null ? null : {for (final p in plantilla.piezas) p.codigo};
+    final deZona =
+        posiciones.where((p) => (p.eje ?? zonaChasis) == _zona && p.padreId == null && (suyas?.contains(p.codigo) ?? true)).toList()
+          ..sort((a, b) => _orden(plantilla, a.codigo) - _orden(plantilla, b.codigo));
     Estado de(Posicione p) => visibles[p.codigo] ?? Estado.verde;
     final centro = deZona.where((p) => p.lado == null).toList();
     final izquierda = deZona.where((p) => p.lado == 'I').toList();
@@ -499,12 +532,24 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
     );
     return [
       _encabezado(p.nombre, de(p.id)),
-      for (final x in pendientes) _pendiente(x, linea: x != pendientes.last, conPosicion: false),
-      titulo('Pieza instalada'),
+      for (final x in pendientes) _pendiente(v.datos, x, linea: x != pendientes.last, conPosicion: false),
+      if (ref.watch(sesionProvider)?.gestionaTareas ?? false)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => context.push('/tarea-nueva?vehiculo=${v.datos.id}&posicion=${p.id}'),
+              icon: const Icon(Icons.add, size: 20),
+              label: const Text('Crear tarea aquí'),
+            ),
+          ),
+        ),
+      titulo('Repuesto instalado'),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: Medidas.margen),
         child: pieza == null
-            ? Text('No hay una pieza registrada en esta posición.', style: textos.bodySmall)
+            ? Text('No hay un repuesto registrado en esta posición.', style: textos.bodySmall)
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -514,6 +559,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                     'Instalada a los ${miles(pieza.kmDesde)} km, ${_fecha(pieza.desde)}. Ha rodado ${miles((v.datos.km - pieza.kmDesde).clamp(0, 1 << 31))} km.',
                     style: textos.bodySmall,
                   ),
+                  if (ref.watch(sesionProvider)?.editaFlota ?? false) Text(_costo(pieza, v.datos.km), style: textos.titleSmall),
                 ],
               ),
       ),
@@ -535,7 +581,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
           padding: const EdgeInsets.fromLTRB(Medidas.margen, 8, Medidas.margen, 0),
           child: OutlinedButton(
             onPressed: () => context.push('/cambio/${p.id}'),
-            child: Text(pieza == null ? 'Registrar pieza' : 'Cambiar pieza'),
+            child: Text(pieza == null ? 'Registrar repuesto' : 'Cambiar repuesto'),
           ),
         ),
       if (hijas.isNotEmpty) ...[
@@ -575,6 +621,9 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
 extension on String {
   String ifEmpty(String otro) => isEmpty ? otro : this;
 }
+
+const suspensiones = {'ballesta': 'Ballestas', 'neumatica': 'Bolsas de aire y amortiguadores'};
+const combustibles = {'diesel': 'Diésel', 'gas': 'Gas natural'};
 
 const _tipos = {'inspeccion': 'Inspección', 'cambio_pieza': 'Cambio de pieza', 'tarea': 'Tarea'};
 

@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../registros/formulario.dart';
 import '../registros/pantalla_cambio.dart' show codigoInterno;
+import 'sugerencias.dart';
 
 /// Registrar una pieza en bodega o corregir sus datos (RF-08). Jefe y administrador; funciona sin señal.
 class FormularioPieza extends ConsumerStatefulWidget {
@@ -46,7 +47,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
     final repetido = escrito.isNotEmpty && escrito != a?.codigo?.toUpperCase() && await base.codigoUsado(escrito).getSingle() > 0;
     if (!mounted) return;
     final error = a == null && _tipo == null
-        ? 'Elija qué clase de pieza es.'
+        ? 'Elija qué clase de repuesto es.'
         : a != null && escrito.isEmpty
         ? 'Escriba el código.'
         : repetido
@@ -100,7 +101,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
       espacio.motor.sincronizar().ignore();
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pieza ${datos['codigo']} guardada')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Repuesto ${datos['codigo']} guardado')));
     context.pop();
   }
 
@@ -141,9 +142,9 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
       ),
     );
     return Formulario(
-      titulo: a == null ? 'Registrar pieza' : 'Editar pieza',
+      titulo: a == null ? 'Registrar repuesto' : 'Editar repuesto',
       detalle: a == null ? 'Queda en bodega hasta que se instale.' : a.tipo,
-      accion: 'Guardar pieza',
+      accion: 'Guardar repuesto',
       alGuardar: _guardando ? null : () => _guardar(proveedores),
       error: _error,
       campos: [
@@ -160,6 +161,14 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
             ),
           ),
         campo('Código', 'codigo', _codigo, ayuda: a == null ? 'Vacío: la app le pone uno' : null),
+        SugerenciasRepuesto(
+          tipo: ref.watch(tiposPiezaProvider).value?.where((t) => t.id == (a?.tipoPiezaId ?? _tipo)).firstOrNull?.tipoPosicion,
+          marca: _marca.text,
+          alElegir: (r) => setState(() {
+            _marca.text = r.marca;
+            if (r.referencia != null) _referencia.text = r.referencia!;
+          }),
+        ),
         campo('Marca (opcional)', 'marca', _marca),
         campo('Referencia (opcional)', 'referencia', _referencia),
         campo('Proveedor (opcional)', 'proveedor', _proveedor),
@@ -172,7 +181,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
           ),
         ],
         campo('Lote (opcional)', 'lote', _lote),
-        campo('Costo (opcional)', 'costo', _costo, numero: true),
+        campo('Precio (opcional)', 'costo', _costo, numero: true),
         Campo(
           'Fecha de compra (opcional)',
           OutlinedButton(

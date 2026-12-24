@@ -21,8 +21,8 @@ DO $$
 DECLARE iid uuid := '00000000-0000-7000-8000-0000000001a9';
 BEGIN
   -- La app puede crear las posiciones y registrar hechos con solo los permisos de la migración.
-  IF tt.instanciar_posiciones('00000000-0000-7000-8000-0000000000c9') <> 51 THEN
-    RAISE EXCEPTION 'PERMISOS: el tracto 3S2 debería tener 51 posiciones';
+  IF tt.instanciar_posiciones('00000000-0000-7000-8000-0000000000c9') <> 77 THEN
+    RAISE EXCEPTION 'PERMISOS: el tracto 3S2 debería tener 77 posiciones';
   END IF;
   INSERT INTO tt.intervenciones (id, empresa_id, vehiculo_id, tipo, km, realizado_en, realizado_por, resultado)
   VALUES (iid, '00000000-0000-7000-8000-000000000009', '00000000-0000-7000-8000-0000000000c9',

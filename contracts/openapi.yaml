@@ -318,6 +318,42 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /version:
+    get:
+      tags: [flota]
+      summary: Versión publicada de la app (RF-30). No necesita sesión
+      security: []
+      responses:
+        '200':
+          description: Números de construcción (versionCode de Android)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [minima, ultima, url]
+                properties:
+                  minima: { type: integer }
+                  ultima: { type: integer }
+                  url: { type: [string, 'null'], format: uri }
+
+  /empresa:
+    patch:
+      tags: [flota]
+      summary: Autorizar o retirar el uso del desgaste en promedios (RF-29). Solo administrador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [comparte_desgaste]
+              additionalProperties: false
+              properties:
+                comparte_desgaste: { type: boolean }
+      responses:
+        '200': { description: Guardado }
+        '422': { description: El plan individual no comparte datos }
+
   /vehiculos:
     get:
       tags: [flota]
@@ -1028,6 +1064,8 @@ components:
         anio: { type: [integer, 'null'] }
         vin: { type: [string, 'null'] }
         configuracion: { type: [string, 'null'], example: 3S2 }
+        suspension: { type: string, enum: [ballesta, neumatica], default: ballesta, description: Suspensión trasera. Con el combustible decide qué posiciones tiene (RF-27) }
+        combustible: { type: string, enum: [diesel, gas], default: diesel }
         km_actual: { type: integer, readOnly: true }
         horas_actual: { type: [integer, 'null'], readOnly: true, description: Horas de motor de la última lectura; null si nunca se han leído }
         conductor_id:

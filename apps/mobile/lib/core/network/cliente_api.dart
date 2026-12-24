@@ -112,6 +112,10 @@ class ClienteApi implements ApiSync {
 
   Future<void> crearVehiculo(Map<String, Object?> datos) => _conSesion('POST', '/vehiculos', cuerpo: datos);
 
+  Future<void> compartirDesgaste(bool comparte) => _conSesion('PATCH', '/empresa', cuerpo: {'comparte_desgaste': comparte});
+
+  Future<Map<String, dynamic>> version() => _pedir('GET', '/version');
+
   Future<void> crearUsuario(Map<String, Object?> datos) => _conSesion('POST', '/usuarios', cuerpo: datos);
   Future<void> editarUsuario(String id, Map<String, Object?> datos) => _conSesion('PATCH', '/usuarios/$id', cuerpo: datos);
 

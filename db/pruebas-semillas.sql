@@ -11,7 +11,7 @@ BEGIN
   IF n <> 4 THEN RAISE EXCEPTION 'SEMILLAS: Transportes Demo debería ver 4 vehículos, ve %', n; END IF;
 
   SELECT count(*) INTO n FROM tt.posiciones;
-  IF n <> 160 THEN RAISE EXCEPTION 'SEMILLAS: se esperaban 160 posiciones (2×51 + 2×29), hay %', n; END IF;
+  IF n <> 228 THEN RAISE EXCEPTION 'SEMILLAS: se esperaban 228 posiciones (2×77 + 2×37), hay %', n; END IF;
 
   SELECT km_actual INTO n FROM tt.vehiculos WHERE placa = 'TDM101';
   IF n <> 412300 THEN RAISE EXCEPTION 'SEMILLAS: TDM101 debería ir en 412300 km, va en %', n; END IF;

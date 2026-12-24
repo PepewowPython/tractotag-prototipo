@@ -178,7 +178,7 @@ await enviar(s.tecnico, ['instalaciones', 'insert', i1, { pieza_id: llanta, posi
 const hp = (await llamar('GET', `/v1/piezas/${llanta}/historial`, s.tecnico.token)).json;
 ok(hp.instalaciones.length === 2 && hp.km_recorridos === 2000 + 100, 'la pieza suma los km de sus dos instalaciones, la abierta hasta hoy');
 const conf = await llamar('GET', '/v1/configuraciones/3S2', c.token);
-ok(conf.json.posiciones.length === 80 && (await llamar('GET', '/v1/configuraciones/9X9', c.token)).status === 404, 'la plantilla 3S2 trae sus 80 posiciones');
+ok(conf.json.posiciones.length === 133 && (await llamar('GET', '/v1/configuraciones/9X9', c.token)).status === 404, 'la plantilla 3S2 trae sus 133 posiciones, las de todas las variantes');
 
 console.log('Reportes (RF-21)');
 const pedir = (token, cuerpo, id = tracto.id) => llamar('POST', `/v1/reportes/vehiculo/${id}`, token, cuerpo);

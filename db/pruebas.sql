@@ -34,8 +34,8 @@ BEGIN
   n_r := tt.instanciar_posiciones('00000000-0000-7000-8000-0000000000c2');
   PERFORM tt.instanciar_posiciones('00000000-0000-7000-8000-0000000000d1');
   RAISE NOTICE 'Posiciones: tracto %, remolque %', n_t, n_r;
-  IF n_t + n_r <> 80 THEN RAISE EXCEPTION 'Se esperaban 80 posiciones en el 3S2, hay %', n_t + n_r; END IF;
-  IF (SELECT count(*) FROM tt.posiciones WHERE padre_id IS NOT NULL AND vehiculo_id = '00000000-0000-7000-8000-0000000000c1') <> 18 THEN
+  IF n_t + n_r <> 114 THEN RAISE EXCEPTION 'Se esperaban 114 posiciones en el 3S2, hay %', n_t + n_r; END IF;
+  IF (SELECT count(*) FROM tt.posiciones WHERE tipo IN ('GRA', 'BUJ', 'PAS') AND padre_id IS NOT NULL AND vehiculo_id = '00000000-0000-7000-8000-0000000000c1') <> 18 THEN
     RAISE EXCEPTION 'Las 6 ballestas del tracto deberían tener 3 hijos cada una';
   END IF;
 END $$;

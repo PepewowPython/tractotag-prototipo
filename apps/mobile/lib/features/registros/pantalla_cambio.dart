@@ -10,6 +10,7 @@ import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
+import '../piezas/sugerencias.dart';
 import 'campo_fotos.dart';
 import 'formulario.dart';
 
@@ -66,6 +67,12 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
   final _marca = TextEditingController();
   final _referencia = TextEditingController();
   final _km = TextEditingController();
+  final _costo = TextEditingController();
+  final _remanente = TextEditingController();
+
+  /// Solo se anota lo que el vehículo ya traía: no es un trabajo, así que no programa requinteo.
+  bool _yaEstaba = false;
+  DateTime? _desde;
   List<FotoTomada> _fotos = const [];
   String? _motivo;
   String? _tipoId;
@@ -75,7 +82,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
 
   @override
   void dispose() {
-    for (final c in [_codigo, _marca, _referencia, _km]) {
+    for (final c in [_codigo, _marca, _referencia, _km, _costo, _remanente]) {
       c.dispose();
     }
     super.dispose();
@@ -105,6 +112,8 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
         ? 'Escriba el kilometraje que marca el tablero.'
         : sale != null && km < sale.kmDesde
         ? 'La pieza que sale se instaló a los ${miles(sale.kmDesde)} km. El kilometraje no puede ser menor.'
+        : _yaEstaba && km > v.km
+        ? 'Va en ${miles(v.km)} km. Si ya estaba puesto, se instaló antes de ese kilometraje.'
         : null;
     if (!mounted) return;
     setState(() {
@@ -117,6 +126,9 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
     final ahora = DateTime.now().toUtc().toIso8601String();
     final entra = existente?.id ?? nuevoId();
     final id = nuevoId();
+    final desde = _yaEstaba ? (_desde ?? DateTime.now()).toUtc().toIso8601String() : ahora;
+    final costo = int.tryParse(_costo.text);
+    final remanente = num.tryParse(_remanente.text.replaceAll(',', '.'));
     String? texto(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     // El orden importa: la posición debe quedar libre antes de instalar la que entra (docs/sincronizacion.md).
     await base.guardar(
@@ -132,6 +144,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
               'codigo': _escrito.isEmpty ? codigoInterno() : _escrito,
               'marca': ?texto(_marca),
               'referencia': ?texto(_referencia),
+              'costo_cop': ?costo,
             },
             soloLocal: {'estado': 'instalada'},
           ),
@@ -148,28 +161,32 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
           'instalaciones',
           'insert',
           nuevoId(),
-          {'pieza_id': entra, 'posicion_id': d.posicion.id, 'desde': ahora, 'km_desde': km},
+          {'pieza_id': entra, 'posicion_id': d.posicion.id, 'desde': desde, 'km_desde': km},
           soloLocal: {'por_revisar': false},
         ),
-        CambioLocal('intervenciones', 'insert', id, {
-          'vehiculo_id': v.id,
-          'posicion_id': d.posicion.id,
-          'tipo': 'cambio_pieza',
-          'pieza_sale_id': ?sale?.piezaId,
-          'pieza_entra_id': entra,
-          'km': km,
-          'realizado_en': ahora,
-          'realizado_por': usuario,
-        }),
+        if (!_yaEstaba)
+          CambioLocal('intervenciones', 'insert', id, {
+            'vehiculo_id': v.id,
+            'posicion_id': d.posicion.id,
+            'tipo': 'cambio_pieza',
+            'pieza_sale_id': ?sale?.piezaId,
+            'pieza_entra_id': entra,
+            'km': km,
+            'realizado_en': ahora,
+            'realizado_por': usuario,
+            if (sale != null && remanente != null) 'mediciones': {'remanente_mm': remanente},
+          }),
       ],
-      titulo: 'Cambio de ${_nombre(d.posicion)}',
+      titulo: _yaEstaba ? 'Repuesto instalado' : 'Cambio de ${_nombre(d.posicion)}',
       detalle: [placa(v.placa), d.posicion.nombre].join(', '),
-      fotos: _fotos,
+      fotos: _yaEstaba ? const [] : _fotos,
       fotosDe: ('intervencion_id', id),
     );
     espacio.motor.sincronizar().ignore();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cambio guardado en el celular')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(_yaEstaba ? 'Repuesto guardado en el celular' : 'Cambio guardado en el celular')));
     context.pop();
   }
 
@@ -208,7 +225,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
     return Formulario(
       titulo: '${sale == null ? 'Registrar' : 'Cambiar'} ${_nombre(d.posicion)}',
       detalle: [placa(v.placa), d.posicion.nombre].join(', '),
-      accion: 'Guardar cambio',
+      accion: _yaEstaba ? 'Guardar repuesto' : 'Guardar cambio',
       alGuardar: _guardando ? null : () => _guardar(d, v),
       error: _error,
       campos: [
@@ -216,11 +233,36 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
           'Sale',
           Text(
             sale == null
-                ? 'No hay una pieza registrada aquí. Solo se anota la que entra.'
+                ? 'No hay un repuesto registrado aquí. Solo se anota el que entra.'
                 : [sale.codigo ?? 'Sin código', ?sale.marca, ?sale.referencia, 'desde los ${miles(sale.kmDesde)} km'].join(', '),
             style: textos.bodyMedium,
           ),
         ),
+        if (sale == null)
+          Campo(
+            '¿Cuándo se instaló?',
+            Opciones(
+              opciones: const {false: 'Se instala ahora', true: 'Ya estaba puesto'},
+              elegida: _yaEstaba,
+              alElegir: (y) => setState(() {
+                _yaEstaba = y;
+                _error = null;
+              }),
+            ),
+          ),
+        if (_yaEstaba)
+          Campo(
+            'Fecha en que se instaló (opcional)',
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(Medidas.tactil)),
+              onPressed: () async {
+                final hoy = DateTime.now();
+                final f = await showDatePicker(context: context, initialDate: _desde ?? hoy, firstDate: DateTime(2000), lastDate: hoy);
+                if (f != null) setState(() => _desde = f);
+              },
+              child: Text(_desde == null ? 'Elegir fecha' : '${_desde!.day}/${_desde!.month}/${_desde!.year}'),
+            ),
+          ),
         if (sale != null)
           Campo(
             '¿Por qué se retira?',
@@ -231,6 +273,17 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
                 _motivo = m;
                 _error = null;
               }),
+            ),
+          ),
+        if ((sale == null ? null : const {'LLA': 'Labrado', 'BAN': 'Espesor'}[d.posicion.tipo]) case final medida?)
+          Campo(
+            '$medida que le quedaba (opcional)',
+            TextField(
+              key: const Key('remanente'),
+              controller: _remanente,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,2}([.,]\d?)?'))],
+              decoration: const InputDecoration(suffixText: 'mm'),
             ),
           ),
         Campo(
@@ -294,6 +347,14 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
                 }),
               ),
             ),
+          SugerenciasRepuesto(
+            tipo: d.posicion.tipo,
+            marca: _marca.text,
+            alElegir: (r) => setState(() {
+              _marca.text = r.marca;
+              if (r.referencia != null) _referencia.text = r.referencia!;
+            }),
+          ),
           Campo(
             'Marca (opcional)',
             TextField(
@@ -301,15 +362,27 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
               controller: _marca,
               textCapitalization: TextCapitalization.words,
               inputFormatters: [LengthLimitingTextInputFormatter(60)],
+              onChanged: (_) => limpiar(),
             ),
           ),
           Campo(
             'Referencia (opcional)',
             TextField(key: const Key('referencia'), controller: _referencia, inputFormatters: [LengthLimitingTextInputFormatter(60)]),
           ),
+          if (ref.watch(sesionProvider)?.editaFlota ?? false)
+            Campo(
+              'Precio (opcional)',
+              TextField(
+                key: const Key('precio'),
+                controller: _costo,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+                decoration: const InputDecoration(prefixText: '\$ '),
+              ),
+            ),
         ],
         Campo(
-          'Kilometraje',
+          _yaEstaba ? 'Kilometraje al que se instaló' : 'Kilometraje',
           TextField(
             key: const Key('km-cambio'),
             controller: _km,
@@ -319,8 +392,8 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
             decoration: const InputDecoration(suffixText: 'km'),
           ),
         ),
-        Campo('Fotos (opcional)', CampoFotos(fotos: _fotos, alCambiar: (f) => setState(() => _fotos = f))),
-        if (km != null)
+        if (!_yaEstaba) Campo('Fotos (opcional)', CampoFotos(fotos: _fotos, alCambiar: (f) => setState(() => _fotos = f))),
+        if (km != null && !_yaEstaba)
           for (final x in d.derivadas)
             Padding(
               padding: const EdgeInsets.only(top: 16),

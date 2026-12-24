@@ -5,13 +5,16 @@ import 'vencimientos.dart';
 
 /// Una pieza del dibujo. Las que no tienen [forma] se ven dentro de su padre (las grapas, en su ballesta).
 class PiezaDibujo {
-  const PiezaDibujo(this.codigo, this.unidad, this.tipo, this.eje, this.padre, this.forma);
+  const PiezaDibujo(this.codigo, this.unidad, this.tipo, this.eje, this.padre, this.forma, [this.solo = const {}]);
   final String codigo;
   final String unidad;
   final String tipo;
   final int? eje;
   final String? padre;
   final Rect? forma;
+
+  /// Qué vehículos la tienen: {'suspension': 'neumatica'}. Vacío, todos.
+  final Map<String, String> solo;
 }
 
 /// Plantilla de ejes (plantillas/3s2.json). Unidad T: tractocamión. Unidad R: remolque.
@@ -39,7 +42,17 @@ class Plantilla {
             ),
             _ => null,
           },
+          ((p['solo'] as Map?) ?? const {}).cast<String, String>(),
         ),
+    ]);
+  }
+
+  /// Solo las piezas de un vehículo con ese equipo, como tt.instanciar_posiciones.
+  Plantilla para({required String suspension, required String combustible}) {
+    final equipo = {'suspension': suspension, 'combustible': combustible};
+    return Plantilla(ancho, [
+      for (final p in piezas)
+        if (p.solo.entries.every((s) => equipo[s.key] == s.value)) p,
     ]);
   }
 

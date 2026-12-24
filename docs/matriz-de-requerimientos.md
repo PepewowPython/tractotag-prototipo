@@ -1,12 +1,12 @@
 # Tractotag — Matriz de requerimientos
 
-28 de noviembre de 2026
+28 de noviembre de 2026. Última revisión: 24 de diciembre de 2026 (se agregaron RF-26 a RF-36 y RN-10 a RN-13).
 
 Esta matriz traduce la propuesta de la app móvil Tractotag en requerimientos verificables, con prioridad y fase de entrega.
 
 ## Requerimientos funcionales
 
-Son 25 requerimientos en 9 módulos; 18 entran en el MVP. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
+Son 36 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30 los pidió el dueño del proyecto el 24 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
 
 | ID | Módulo | Requerimiento | Prioridad | Fase | Criterio de aceptación |
 | --- | --- | --- | --- | --- | --- |
@@ -35,6 +35,17 @@ Son 25 requerimientos en 9 módulos; 18 entran en el MVP. La prioridad sigue el 
 | RF-23 | Usuarios | Varias empresas en la misma plataforma, cada una con su flota | Debe | MVP | Un usuario no puede ver datos de otra empresa |
 | RF-24 | Integraciones | Identificar piezas o posiciones con etiquetas QR | Podría | Crecimiento | Al escanear el QR se abre la ficha de la pieza |
 | RF-25 | Integraciones | Actualizar el kilometraje desde GPS o telemetría | Podría | Crecimiento | El kilometraje se actualiza al menos una vez al día sin intervención |
+| RF-26 | Órdenes | Crear, consultar, reprogramar, asignar y cancelar tareas desde el camión y desde la lista | Debe | MVP | Las cinco acciones están en los dos lugares; una tarea cancelada guarda el motivo y no se borra |
+| RF-27 | Flota | Registrar la suspensión trasera (ballesta o bolsas de aire con amortiguadores) y el combustible (diésel o gas), y revisar las piezas de motor y transmisión que dependen de ellos | Debe | MVP | Un tracto con aire no muestra ballestas atrás; uno a gas muestra bujías y no inyectores; embrague, turbo, filtros, correa, bomba, radiador, alternador, arranque, soportes y cardán tienen posición propia |
+| RF-28 | Catálogo | Lista predeterminada de modelos de tractocamión y de repuestos, con la opción de escribir otro y de registrar el que ya estaba instalado | Debe | MVP | Al registrar un repuesto se elige de la lista o se escribe; uno que ya estaba puesto no programa requinteo |
+| RF-29 | Datos | Guardar el desgaste de los repuestos retirados y permitir que la empresa autorice o no su uso en promedios que se puedan vender | Podría | Exploración | Sin autorización no sale nada; con ella, solo promedios de al menos 5 empresas y 30 repuestos |
+| RF-30 | Plataforma | Avisar en la app que hay una versión nueva y llevar a la descarga | Debe | MVP | Con una versión publicada más reciente, la app lo avisa y abre la descarga; sin señal no estorba |
+| RF-31 | Novedades | Reportar una novedad con foto y marcarla atendida (historia HU-18) | Debe | MVP | El conductor la reporta sin señal; el técnico o el jefe la cierra y queda en el reporte |
+| RF-32 | Intervenciones | Inspeccionar cualquier posición y dejarla aprobada, con observación o rechazada | Debe | MVP | Una inspección rechazada pone la posición en rojo hasta que otra la apruebe |
+| RF-33 | Costos | Ver los repuestos con su precio: por lugar, por vehículo, los que no tienen precio y cuánto dura cada marca | Debe | MVP | El administrador y el jefe ven el total y el precio de cada repuesto sin abrir su ficha |
+| RF-34 | Usuarios | Plan individual para quien maneja su propio camión, con ingreso por Google | Podría | Crecimiento | Una cuenta tiene un solo tractocamión activo y una sola persona |
+| RF-35 | Flota | Registrar horas de motor junto con el kilometraje | Debería | MVP | Una tarea por horas vence con la lectura; las horas son opcionales |
+| RF-36 | Plataforma | Versión de demostración sin servidor, con datos ficticios | Debería | MVP | Se instala al lado de la app, funciona sin señal y avisa que los datos son ficticios |
 
 Nota: después de la primera sesión del consejo, el backlog (`planeacion/`) ajustó el alcance: el reporte PDF para auditoría PESV (RF-21) entró al MVP, el reporte de novedad del conductor también, y la multiempresa visible (RF-23) pasó a Crecimiento (la base de datos ya es multiempresa).
 
@@ -70,6 +81,11 @@ Las cifras de esta tabla son metas iniciales para discutir con el equipo, no com
 | Actualizar el kilometraje | ✓ | ✓ | ✓ | ✓ |
 | Registrar cambios de pieza y tareas | — | ✓ | ✓ | — |
 | Asignar tareas a técnicos | — | — | ✓ | — |
+| Crear, reprogramar y cancelar tareas | — | — | ✓ | ✓ |
+| Inspeccionar una posición | — | ✓ | ✓ | — |
+| Marcar atendida una novedad | — | ✓ | ✓ | — |
+| Ver precios y costos | — | — | ✓ | ✓ |
+| Autorizar que se compartan los datos de desgaste | — | — | — | ✓ |
 | Ver el panel y exportar reportes | — | — | ✓ | ✓ |
 | Registrar vehículos y piezas | — | Solo la pieza que instala | ✓ | ✓ |
 | Configurar catálogo e intervalos | — | — | — | ✓ |
@@ -88,6 +104,10 @@ Las cifras de esta tabla son metas iniciales para discutir con el equipo, no com
 | RN-07 | Un cambio de llanta o de ballesta crea automáticamente la tarea de requinteo |
 | RN-08 | Un resultado "rechazado" exige al menos una foto y una observación |
 | RN-09 | Los registros no se borran: se anulan con motivo y quedan en la bitácora |
+| RN-10 | Cancelar una tarea exige un motivo y no programa la siguiente. Una tarea cerrada o cancelada no se modifica |
+| RN-11 | La suspensión y el combustible deciden qué posiciones tiene el vehículo. Al cambiarlos, las que sobran se ocultan, sus tareas se cancelan y sus repuestos quedan retirados; el historial se conserva |
+| RN-12 | Un repuesto que ya estaba instalado se registra sin trabajo: no crea requinteo |
+| RN-13 | Los datos de desgaste solo se comparten con autorización de la empresa, en promedios de al menos 5 empresas y 30 repuestos, y nunca de un plan individual |
 
 ## Datos principales
 
@@ -95,11 +115,13 @@ Las cifras de esta tabla son metas iniciales para discutir con el equipo, no com
 | --- | --- | --- |
 | Empresa | Nombre, NIT, configuración | Usuarios, vehículos, catálogo |
 | Usuario | Nombre, rol, contacto | Empresa, intervenciones |
-| Vehículo | Placa, tipo (tractocamión o tráiler), configuración de ejes, kilometraje | Posiciones, tráiler asociado |
+| Vehículo | Placa, tipo (tractocamión o tráiler), configuración de ejes, suspensión, combustible, kilometraje y horas | Posiciones, tráiler asociado |
 | Posición | Sistema, eje, lado, ubicación en el diagrama | Vehículo, pieza instalada, tareas |
 | Tipo de pieza | Nombre, sistema, intervalos de revisión y cambio | Piezas, plantillas de tarea |
 | Pieza | Código, marca, proveedor, lote, costo, estado | Tipo de pieza, posición actual, historial |
 | Plantilla de tarea | Nombre, intervalos, datos a registrar (torque, litros) | Tipo de pieza o sistema |
-| Tarea programada | Vencimiento en km y fecha, responsable, estado | Vehículo, posición, plantilla |
+| Tarea programada | Vencimiento en km, fecha y horas, responsable, estado, motivo si se canceló | Vehículo, posición, plantilla |
 | Intervención | Tipo, fecha, kilometraje, mediciones, resultado, fotos | Tarea, pieza, usuario |
+| Novedad | Qué pasa, quién la reportó, fotos, estado | Vehículo, posición |
+| Desgaste | Kilómetros y días que duró cada repuesto retirado, y lo que le quedaba | Pieza, vehículo |
 | Checklist | Fecha, conductor, respuestas, hallazgos | Vehículo, novedades |

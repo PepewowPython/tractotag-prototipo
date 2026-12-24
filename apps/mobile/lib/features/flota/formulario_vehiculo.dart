@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
+import '../../core/domain/catalogo_referencia.dart';
 import '../../core/domain/vencimientos.dart';
 import '../cuenta/pantalla_por_enviar.dart' show confirmar;
 import '../registros/formulario.dart';
+import '../vehiculo/pantalla_vehiculo.dart' show combustibles, suspensiones;
 
 /// Registrar un vehículo (en línea) o editar uno que ya existe (también sin señal).
 class FormularioVehiculo extends ConsumerStatefulWidget {
@@ -29,6 +31,10 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
   final _anio = TextEditingController();
   final _vin = TextEditingController();
   String _tipo = 'tractocamion';
+
+  /// Se pregunta siempre: suponerla dejaría el diagrama con piezas que el vehículo no tiene.
+  String? _suspension;
+  String _combustible = 'diesel';
   String? _conductor;
   FlotaResult? _antes;
   bool _guardando = false;
@@ -67,6 +73,8 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
         ? 'Revise el año del modelo.'
         : nuevo && _tipo == 'tractocamion' && (km == null || km <= 0)
         ? 'Escriba el kilometraje que marca el tablero. Desde ahí se programan las tareas.'
+        : _suspension == null
+        ? 'Elija la suspensión trasera. De ella dependen las piezas del diagrama.'
         : null;
     if (error != null) return _fallar(error);
     setState(() {
@@ -80,17 +88,43 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
       _deBaja = repetido.activo || !nuevo ? null : repetido.id;
       return _fallar('${placa(p)} ya está ${repetido.activo ? 'en la flota' : 'registrado, pero dado de baja'}.');
     }
-    final datos = {'placa': p, 'marca': _texto(_marca), 'modelo': _texto(_modelo), 'anio': anio, 'vin': _texto(_vin)};
+    final datos = {
+      'placa': p,
+      'marca': _texto(_marca),
+      'modelo': _texto(_modelo),
+      'anio': anio,
+      'vin': _texto(_vin),
+      'suspension': _suspension,
+      'combustible': _combustible,
+    };
     if (nuevo) return _crear(espacio, datos, km);
 
     final antes = _antes!;
-    final viejos = {'placa': antes.placa, 'marca': antes.marca, 'modelo': antes.modelo, 'anio': antes.anio, 'vin': antes.vin};
+    final viejos = {
+      'placa': antes.placa,
+      'marca': antes.marca,
+      'modelo': antes.modelo,
+      'anio': antes.anio,
+      'vin': antes.vin,
+      'suspension': antes.suspension,
+      'combustible': antes.combustible,
+    };
     // Solo lo que cambió, para no pisar lo que otra persona haya editado.
     final cambios = {
       for (final MapEntry(:key, :value) in datos.entries)
         if (value != viejos[key]) key: value,
       if (_conductor != antes.conductorId) 'conductor_id': _conductor,
     };
+    if (!mounted) return;
+    if (cambios.containsKey('suspension') || cambios.containsKey('combustible')) {
+      final si = await confirmar(
+        context,
+        '¿Cambiar las piezas del diagrama?',
+        'Las posiciones que este vehículo ya no tiene se ocultan: sus tareas se cancelan y sus repuestos quedan retirados. El historial se conserva.',
+        'Cambiar',
+      );
+      if (!si) return _fallar(null);
+    }
     if (cambios.isNotEmpty) await _enviar(espacio, _id, cambios, 'Datos del vehículo', p);
     _salir('Datos guardados');
   }
@@ -119,6 +153,24 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
       SnackBar(content: Text(ya == null ? 'Vehículo registrado. Aparece en la flota al sincronizar.' : 'Vehículo registrado')),
     );
     ya == null ? context.pop() : context.pushReplacement('/vehiculo/$_id');
+  }
+
+  /// Nombres conocidos que coinciden con lo escrito. Si ya está completo, no estorban.
+  Widget _sugerir(Set<String> nombres, TextEditingController c, ValueChanged<String> alElegir) {
+    final escrito = c.text.trim().toLowerCase();
+    final posibles = nombres.where((n) => n.toLowerCase().contains(escrito) && n.toLowerCase() != escrito);
+    if (posibles.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Opciones<String>(
+        opciones: {for (final n in posibles.take(6)) n: n},
+        elegida: null,
+        alElegir: (n) => setState(() {
+          alElegir(n);
+          _error = null;
+        }),
+      ),
+    );
   }
 
   void _salir(String mensaje) {
@@ -173,12 +225,16 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
       _antes = v;
       _tipo = v.tipo;
       _conductor = v.conductorId;
+      _suspension = v.suspension;
+      _combustible = v.combustible;
       _placa.text = v.placa;
       _marca.text = v.marca ?? '';
       _modelo.text = v.modelo ?? '';
       _anio.text = v.anio?.toString() ?? '';
       _vin.text = v.vin ?? '';
     }
+    final modelos = ref.watch(modelosConocidosProvider).value ?? const <ModeloConocido>[];
+    final deMarca = modelos.where((m) => m.marca.toLowerCase() == _marca.text.trim().toLowerCase()).toList();
     final conductores = ref.watch(conductoresProvider).value ?? const [];
     final textos = Theme.of(context).textTheme;
     void limpiar(String _) => setState(() {
@@ -269,13 +325,38 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
                   ),
           ),
         texto('Marca (opcional)', 'marca', _marca),
+        if (_tipo == 'tractocamion') _sugerir({for (final m in modelos) m.marca}, _marca, (m) => _marca.text = m),
         texto('Modelo (opcional)', 'modelo', _modelo),
+        if (_tipo == 'tractocamion')
+          _sugerir({for (final m in deMarca) m.modelo}, _modelo, (nombre) {
+            final m = deMarca.firstWhere((x) => x.modelo == nombre);
+            _modelo.text = nombre;
+            if (nuevo) {
+              _suspension = m.suspension ?? _suspension;
+              _combustible = m.combustible ?? _combustible;
+            }
+          }),
+        Campo(
+          'Suspensión trasera',
+          Opciones(
+            opciones: suspensiones,
+            elegida: _suspension,
+            alElegir: (s) => setState(() {
+              _suspension = s;
+              _error = null;
+            }),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text('Mírela en el vehículo: un mismo modelo puede venir con cualquiera de las dos.', style: textos.bodySmall),
+        if (_tipo == 'tractocamion')
+          Campo('Combustible', Opciones(opciones: combustibles, elegida: _combustible, alElegir: (c) => setState(() => _combustible = c))),
         texto('Año (opcional)', 'anio', _anio, max: 4, teclado: TextInputType.number),
         texto('VIN (opcional)', 'vin', _vin, max: 40),
         if (nuevo)
           Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Text('Se crea con el diagrama 3S2, el único disponible por ahora.', style: textos.bodySmall),
+            child: Text('Se crea con el diagrama de ejes 3S2, el único disponible por ahora.', style: textos.bodySmall),
           )
         else
           Padding(

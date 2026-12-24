@@ -51,6 +51,10 @@ void main() {
     );
     for (final sql in [
       'DROP TABLE avisados',
+      'ALTER TABLE vehiculos DROP COLUMN suspension',
+      'ALTER TABLE vehiculos DROP COLUMN combustible',
+      'ALTER TABLE tareas_programadas DROP COLUMN motivo_cancelacion',
+      'ALTER TABLE empresas DROP COLUMN comparte_desgaste',
       'ALTER TABLE vehiculos DROP COLUMN horas_actual',
       'ALTER TABLE lecturas_km DROP COLUMN horas',
       'ALTER TABLE tareas_programadas DROP COLUMN vence_horas',

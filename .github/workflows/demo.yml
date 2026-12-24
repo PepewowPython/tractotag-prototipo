@@ -39,14 +39,28 @@ jobs:
         working-directory: apps/mobile
         env:
           TRACTOTAG_DEMO: "1"
+          LLAVE_B64: ${{ secrets.DEMO_LLAVE_B64 }}
+          TRACTOTAG_LLAVE_CLAVE: ${{ secrets.DEMO_LLAVE_CLAVE }}
+          N: ${{ github.run_number }}
         run: |
-          flutter build apk --release --dart-define=DEMO=true
+          reinstalar=true
+          if [ -n "$LLAVE_B64" ]; then
+            export TRACTOTAG_LLAVE="$RUNNER_TEMP/llave.jks"
+            echo "$LLAVE_B64" | base64 -d > "$TRACTOTAG_LLAVE"
+            reinstalar=false
+          fi
+          flutter build apk --release --build-number "$N" --dart-define=DEMO=true --dart-define=CONSTRUCCION="$N"
+          rm -f "${TRACTOTAG_LLAVE:-}"
+          printf '{"minima":0,"ultima":%s,"url":"https://github.com/%s/releases/download/demo/tractotag-demo.apk","reinstalar":%s}\n' \
+            "$N" "$GITHUB_REPOSITORY" "$reinstalar" | tee version.json
           cp build/app/outputs/flutter-apk/app-release.apk tractotag-demo.apk
           ls -la tractotag-demo.apk
       - uses: actions/upload-artifact@v4
         with:
           name: tractotag-demo-apk
-          path: apps/mobile/tractotag-demo.apk
+          path: |
+            apps/mobile/tractotag-demo.apk
+            apps/mobile/version.json
           retention-days: 7
 
   probar:
@@ -105,8 +119,10 @@ jobs:
 
           - Android 9 o superior.
           - Al abrirla se elige con qué papel entrar: jefa de taller, técnica, conductor o administradora.
-          - Para instalar una versión nueva hay que desinstalar la anterior; se pierde lo registrado.
+          - Avisa cuando hay una versión nueva.
           N
           gh release view demo >/dev/null 2>&1 || gh release create demo --target "$GITHUB_SHA" --title "Tractotag, demostración" --notes-file notas.md
           gh release edit demo --title "Tractotag, demostración" --notes-file notas.md
           gh release upload demo tractotag-demo.apk --clobber
+          # Al final: la app avisa solo cuando la descarga ya está.
+          gh release upload demo version.json --clobber

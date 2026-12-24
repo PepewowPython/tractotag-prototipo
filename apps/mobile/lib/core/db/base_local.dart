@@ -65,7 +65,7 @@ class BaseLocal extends _$BaseLocal {
   static const _propias = {'outbox', 'estado_sync', 'fotos_pendientes', 'avisados'};
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -77,6 +77,13 @@ class BaseLocal extends _$BaseLocal {
         await m.addColumn(tareasProgramadas, tareasProgramadas.venceHoras);
       }
       if (desde < 3) await m.createTable(avisados); // 3: de qué ya se avisó
+      // 4: suspensión, combustible, tareas canceladas y permiso para compartir el desgaste. Nacen con el mismo valor que en el servidor.
+      if (desde < 4) {
+        await m.addColumn(vehiculos, vehiculos.suspension);
+        await m.addColumn(vehiculos, vehiculos.combustible);
+        await m.addColumn(tareasProgramadas, tareasProgramadas.motivoCancelacion);
+        await m.addColumn(empresas, empresas.comparteDesgaste);
+      }
     },
   );
 

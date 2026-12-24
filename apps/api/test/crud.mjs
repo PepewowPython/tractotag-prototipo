@@ -115,6 +115,26 @@ ok(cambio.status === 200 && cambio.json.lote === 'L2', 'el jefe corrige el lote'
 ok((await llamar('PATCH', `/v1/piezas/${pieza.json.id}`, { token: jefe, cuerpo: { fecha_compra: '2026-02-31' } })).status === 400,
    'una fecha que no existe responde 400');
 
+console.log('Suspensión y combustible (RF-27)');
+const conAire = await llamar('POST', '/v1/vehiculos', { token: jefe, cuerpo: { tipo: 'tractocamion', placa: `A${sufijo.slice(0, 5)}`,
+  configuracion: '3S2', km_inicial: 1000, suspension: 'neumatica', combustible: 'gas' } });
+const codigos = async () => (await llamar('GET', `/v1/vehiculos/${conAire.json.id}`, { token: jefe })).json.posiciones.map((p) => p.codigo);
+let cods = await codigos();
+ok(conAire.status === 201 && cods.length === 69 && cods.includes('T2-I-BOL') && cods.includes('T-MOT-CHI') && !cods.includes('T2-I-BAL'),
+   'un tracto neumático a gas nace con bolsas de aire y bujías, sin ballestas atrás');
+await llamar('PATCH', `/v1/vehiculos/${conAire.json.id}`, { token: jefe, cuerpo: { combustible: 'diesel' } });
+cods = await codigos();
+ok(cods.includes('T-MOT-INY') && !cods.includes('T-MOT-CHI'), 'al pasar a diésel cambia bujías por inyectores');
+ok((await llamar('PATCH', `/v1/vehiculos/${conAire.json.id}`, { token: jefe, cuerpo: { suspension: 'magica' } })).status === 400, 'una suspensión que no existe responde 400');
+
+console.log('Versión de la app y datos de desgaste (RF-29, RF-30)');
+const version = await llamar('GET', '/v1/version');
+ok(version.status === 200 && Number.isInteger(version.json.minima) && Number.isInteger(version.json.ultima), 'la versión se consulta sin sesión');
+ok((await llamar('PATCH', '/v1/empresa', { token: jefe, cuerpo: { comparte_desgaste: true } })).status === 403, 'el jefe no decide si se comparten los datos');
+ok((await llamar('PATCH', '/v1/empresa', { token: admin, cuerpo: { nombre: 'Otra' } })).status === 400, 'por ahí no se cambia el nombre de la empresa');
+ok((await llamar('PATCH', '/v1/empresa', { token: admin, cuerpo: { comparte_desgaste: true } })).json?.comparte_desgaste === true, 'el administrador acepta');
+ok((await llamar('PATCH', '/v1/empresa', { token: admin, cuerpo: { comparte_desgaste: false } })).json?.comparte_desgaste === false, 'y lo retira');
+
 console.log('Paginación');
 const { token: _t, d: disp } = await (async () => {
   const d = randomUUID();

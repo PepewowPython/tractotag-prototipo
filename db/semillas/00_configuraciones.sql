@@ -7,3 +7,6 @@ VALUES ('3S2', 'Tractocamión de 3 ejes con semirremolque de 2 ejes',
 ON CONFLICT (codigo) DO UPDATE
   SET nombre = EXCLUDED.nombre, version = EXCLUDED.version, plantilla = EXCLUDED.plantilla,
       actualizado_en = now();
+
+-- Los vehículos que ya existen toman las posiciones que la plantilla haya ganado. En los que están al día no cambia nada.
+DO $$ BEGIN PERFORM tt.ajustar_posiciones(id) FROM tt.vehiculos WHERE configuracion IS NOT NULL; END $$;

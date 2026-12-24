@@ -16,6 +16,9 @@ export interface Config {
   // Identificador público de la app en Google. Sin él, el ingreso con Google queda apagado.
   googleClientId: string | null;
   googleLlaves: string;
+  // Qué versión de la app hay publicada. Son números de construcción (versionCode de Android). Con menos de minima, la app avisa
+  // en rojo que esa versión ya no sirve; con menos de ultima, que hay una más nueva. Sin url no se avisa nada.
+  app: { minima: number; ultima: number; url: string | null };
 }
 
 function requerida(nombre: string): string {
@@ -37,6 +40,11 @@ export function leerConfig(): Config {
     carpetaArchivos: requerida('CARPETA_ARCHIVOS'),
     urlPublica: requerida('URL_PUBLICA').replace(/\/$/, ''),
     googleClientId: process.env.GOOGLE_CLIENT_ID || null,
+    app: {
+      minima: Number(process.env.APP_CONSTRUCCION_MINIMA ?? 0),
+      ultima: Number(process.env.APP_CONSTRUCCION_ULTIMA ?? 0),
+      url: process.env.APP_URL_DESCARGA || null,
+    },
     // Solo las pruebas la cambian, para no depender de una cuenta real.
     googleLlaves: (process.env.NODE_ENV === 'test' && process.env.GOOGLE_JWKS_URL) || 'https://www.googleapis.com/oauth2/v3/certs',
   };

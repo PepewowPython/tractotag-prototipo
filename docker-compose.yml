@@ -84,6 +84,9 @@ services:
       CARPETA_ARCHIVOS: /datos
       # Opcional y público (no es una clave). Vacío: sin ingreso con Google.
       GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      APP_CONSTRUCCION_MINIMA: "${APP_CONSTRUCCION_MINIMA:-0}"
+      APP_CONSTRUCCION_ULTIMA: "${APP_CONSTRUCCION_ULTIMA:-0}"
+      APP_URL_DESCARGA: "${APP_URL_DESCARGA:-}"
       # Corto para poder probar que un refresh token reutilizado cierra la sesión.
       GRACIA_REFRESH_SEGUNDOS: "2"
     volumes:

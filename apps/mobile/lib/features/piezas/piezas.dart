@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
 import '../registros/formulario.dart';
+import 'costos.dart';
 
 /// Buscar una pieza por código, marca o clase (RF-08).
 class PantallaPiezas extends ConsumerStatefulWidget {
@@ -20,80 +21,106 @@ class PantallaPiezas extends ConsumerStatefulWidget {
 class _PantallaPiezasState extends ConsumerState<PantallaPiezas> {
   String _texto = '';
   String _lugar = 'en_bodega';
+  bool _sinPrecio = false;
 
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
-    final piezas = ref.watch(piezasProvider((_texto, _lugar))).value;
+    final piezas = ref.watch(piezasProvider((_texto, _lugar, _sinPrecio))).value;
+    final verPrecios = ref.watch(sesionProvider)?.editaFlota ?? false;
+    final resumen = ref.watch(resumenRepuestosProvider).value?.where((r) => r.lugar == _lugar).firstOrNull;
+    final sinPrecio = resumen?.sinPrecio ?? 0;
     return Scaffold(
-      appBar: AppBar(),
-      bottomNavigationBar: ref.watch(sesionProvider)?.editaFlota ?? false
+      bottomNavigationBar: verPrecios
           ? BarraAccion(
-              child: FilledButton(onPressed: () => context.push('/pieza-nueva'), child: const Text('Registrar pieza')),
+              child: FilledButton(onPressed: () => context.push('/pieza-nueva'), child: const Text('Registrar repuesto')),
             )
           : null,
-      body: ListView(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Piezas', style: textos.headlineLarge),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('buscar-pieza'),
-                  autocorrect: false,
-                  onChanged: (t) => setState(() => _texto = t.trim()),
-                  decoration: const InputDecoration(
-                    hintText: 'Código, marca o clase',
-                    prefixIcon: Icon(Icons.search),
-                    fillColor: Colores.fondo,
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(Medidas.radioCampo)),
-                      borderSide: BorderSide.none,
+      body: SafeArea(
+        child: ListView(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Medidas.margen, 28, Medidas.margen, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Repuestos', style: textos.headlineLarge),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('buscar-pieza'),
+                    autocorrect: false,
+                    onChanged: (t) => setState(() => _texto = t.trim()),
+                    decoration: const InputDecoration(
+                      hintText: 'Código, marca o clase',
+                      prefixIcon: Icon(Icons.search),
+                      fillColor: Colores.fondo,
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(Medidas.radioCampo)),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Opciones(
-                  opciones: const {'en_bodega': 'En bodega', 'instalada': 'Instaladas', 'retirada': 'Retiradas'},
-                  elegida: _lugar,
-                  alElegir: (l) => setState(() => _lugar = l),
-                ),
-              ],
-            ),
-          ),
-          if (piezas != null && piezas.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(Medidas.margen),
-              child: Text(_texto.isEmpty ? 'No hay piezas en esta lista.' : 'Ninguna pieza coincide.'),
-            ),
-          for (final p in piezas ?? const <BuscarPiezasResult>[])
-            Fila(
-              alTocar: () => context.push('/pieza/${p.id}'),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 12),
+                  Opciones(
+                    opciones: const {'en_bodega': 'En bodega', 'instalada': 'Instaladas', 'retirada': 'Retiradas'},
+                    elegida: _lugar,
+                    alElegir: (l) => setState(() {
+                      _lugar = l;
+                      _sinPrecio = false;
+                    }),
+                  ),
+                  if (verPrecios) ...[
+                    const SizedBox(height: 20),
+                    Text(pesos(resumen?.costo ?? 0), style: cifraGrande),
+                    Text(switch (resumen?.cuantos ?? 0) {
+                      1 => '1 repuesto',
+                      final n => '${miles(n)} repuestos',
+                    }, style: textos.bodySmall),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        Text(p.codigo ?? 'Sin código', style: textos.titleSmall),
-                        Text([p.tipo, ?p.marca, ?p.referencia].join(', '), style: textos.bodySmall),
-                        if (p.placa != null) Text('${placa(p.placa!)}, ${p.posicion!.toLowerCase()}', style: textos.bodySmall),
+                        if (sinPrecio > 0 || _sinPrecio)
+                          Pildora('Sin precio $sinPrecio', elegida: _sinPrecio, alTocar: () => setState(() => _sinPrecio = !_sinPrecio)),
+                        Pildora('Cuánto duran', elegida: false, alTocar: () => context.push('/duracion')),
                       ],
                     ),
-                  ),
-                  const Icon(Icons.chevron_right),
+                  ],
                 ],
               ),
             ),
-          if (piezas?.length == 100)
-            const Padding(
-              padding: EdgeInsets.all(Medidas.margen),
-              child: Text('Se muestran 100. Escriba parte del código para ver las demás.'),
-            ),
-        ],
+            if (piezas != null && piezas.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(Medidas.margen),
+                child: Text(_texto.isEmpty ? 'No hay repuestos en esta lista.' : 'Ningún repuesto coincide.'),
+              ),
+            for (final p in piezas ?? const <BuscarPiezasResult>[])
+              Fila(
+                alTocar: () => context.push('/pieza/${p.id}'),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p.codigo ?? 'Sin código', style: textos.titleSmall),
+                          Text([p.tipo, ?p.marca, ?p.referencia].join(', '), style: textos.bodySmall),
+                          if (p.placa != null) Text('${placa(p.placa!)}, ${p.posicion!.toLowerCase()}', style: textos.bodySmall),
+                        ],
+                      ),
+                    ),
+                    if (verPrecios) ...[const SizedBox(width: 12), Precio(p.costoCop)] else const Icon(Icons.chevron_right),
+                  ],
+                ),
+              ),
+            if (piezas?.length == 100)
+              const Padding(
+                padding: EdgeInsets.all(Medidas.margen),
+                child: Text('Se muestran 100. Escriba parte del código para ver las demás.'),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -139,10 +166,15 @@ class FichaPieza extends ConsumerWidget {
                 const SizedBox(height: 4),
                 Text([p.tipo, ?p.marca, ?p.referencia].join(', '), style: textos.bodyMedium),
                 const SizedBox(height: 12),
+                if (ref.watch(sesionProvider)?.editaFlota ?? false) ...[
+                  Text(p.costoCop == null ? 'Sin precio' : pesos(p.costoCop!), style: cifraGrande),
+                  if (p.costoCop != null && total >= 1000)
+                    Text('${pesos(p.costoCop! * 1000 / total)} cada 1.000 km', style: textos.bodyMedium),
+                  const SizedBox(height: 8),
+                ],
                 for (final (nombre, valor) in [
                   ('Proveedor', p.proveedor),
                   ('Lote', p.lote),
-                  ('Costo', p.costoCop == null ? null : '\$ ${miles(p.costoCop!.round())}'),
                   ('Comprada', p.fechaCompra == null ? null : fecha(p.fechaCompra!)),
                 ])
                   if (valor != null) Text('$nombre: $valor', style: textos.bodySmall),

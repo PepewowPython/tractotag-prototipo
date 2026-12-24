@@ -7,11 +7,13 @@ import '../features/admin/catalogo.dart';
 import '../features/admin/usuarios.dart';
 import '../features/auth/pantalla_ingreso.dart';
 import '../features/cuenta/pantalla_clave.dart';
+import '../features/cuenta/pantalla_datos_desgaste.dart';
 import '../features/cuenta/pantalla_perfil.dart';
 import '../features/cuenta/pantalla_politica.dart';
 import '../features/cuenta/pantalla_por_enviar.dart';
 import '../features/flota/formulario_vehiculo.dart';
 import '../features/flota/pantalla_flota.dart';
+import '../features/piezas/costos.dart';
 import '../features/piezas/formulario_pieza.dart';
 import '../features/piezas/piezas.dart';
 import '../features/registros/pantalla_cambio.dart';
@@ -20,6 +22,7 @@ import '../features/registros/pantalla_inspeccion.dart';
 import '../features/registros/pantalla_novedad.dart';
 import '../features/registros/pantalla_tarea.dart';
 import '../features/vehiculo/pantalla_reporte.dart';
+import '../features/tareas/formulario_tarea.dart';
 import '../features/tareas/pantalla_tareas.dart';
 import '../features/vehiculo/pantalla_vehiculo.dart';
 import 'proveedores.dart';
@@ -50,6 +53,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [GoRoute(path: '/tareas', builder: (_, _) => const PantallaTareas())],
           ),
           StatefulShellBranch(
+            routes: [GoRoute(path: '/piezas', builder: (_, _) => const PantallaPiezas())],
+          ),
+          StatefulShellBranch(
             routes: [GoRoute(path: '/perfil', builder: (_, _) => const PantallaPerfil())],
           ),
         ],
@@ -60,10 +66,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => FormularioVehiculo(id: s.pathParameters['id']),
       ),
       GoRoute(path: '/vehiculo/:id', builder: (_, s) => PantallaVehiculo(s.pathParameters['id']!)),
+      GoRoute(path: '/vehiculo/:id/repuestos', builder: (_, s) => RepuestosDelVehiculo(s.pathParameters['id']!)),
+      GoRoute(
+        path: '/tarea-nueva',
+        builder: (_, s) => FormularioTarea(vehiculo: s.uri.queryParameters['vehiculo'], posicion: s.uri.queryParameters['posicion']),
+      ),
+      GoRoute(
+        path: '/tarea/:id/editar',
+        builder: (_, s) => FormularioTarea(id: s.pathParameters['id']),
+      ),
       GoRoute(path: '/tarea/:id', builder: (_, s) => PantallaTarea(s.pathParameters['id']!)),
       GoRoute(path: '/cambio/:posicion', builder: (_, s) => PantallaCambio(s.pathParameters['posicion']!)),
       GoRoute(path: '/inspeccion/:posicion', builder: (_, s) => PantallaInspeccion(s.pathParameters['posicion']!)),
-      GoRoute(path: '/piezas', builder: (_, _) => const PantallaPiezas()),
+      GoRoute(path: '/duracion', builder: (_, _) => const PantallaDuracion()),
+      GoRoute(path: '/datos-desgaste', builder: (_, _) => const PantallaDatosDesgaste()),
       GoRoute(path: '/pieza-nueva', builder: (_, _) => const FormularioPieza()),
       GoRoute(path: '/pieza/:id', builder: (_, s) => FichaPieza(s.pathParameters['id']!)),
       GoRoute(
@@ -105,8 +121,12 @@ class _Marco extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // El conductor no tiene lista de tareas: lo suyo está en su vehículo.
-    final ramas = [0, if (!(ref.watch(sesionProvider)?.esConductor ?? true)) 1, 2];
+    // El conductor no tiene tareas ni repuestos: lo suyo está en su vehículo.
+    final ramas = [
+      0,
+      if (!(ref.watch(sesionProvider)?.esConductor ?? true)) ...[1, 2],
+      3,
+    ];
     return Scaffold(
       body: marco,
       bottomNavigationBar: DecoratedBox(
@@ -124,6 +144,12 @@ class _Marco extends ConsumerWidget {
             ),
             if (ramas.contains(1))
               const NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: 'Tareas'),
+            if (ramas.contains(2))
+              const NavigationDestination(
+                icon: Icon(Icons.inventory_2_outlined),
+                selectedIcon: Icon(Icons.inventory_2),
+                label: 'Repuestos',
+              ),
             const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Perfil'),
           ],
         ),

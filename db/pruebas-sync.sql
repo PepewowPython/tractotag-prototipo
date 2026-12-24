@@ -271,4 +271,79 @@ DO $$ BEGIN
   IF tt.sync_regla('plantillas_tarea', 'update', 'jefe_taller') IS NULL THEN RAISE EXCEPTION 'PLAN: un jefe de empresa editó el catálogo'; END IF;
 END $$;
 
+-- 9. Suspensión: pasar a neumática cambia ballestas por bolsas de aire, cierra lo que tenían abierto y no pierde historial.
+SELECT set_config('app.empresa_id', '00000000-0000-7000-8000-000000000001', false),
+       set_config('app.usuario_id', '00000000-0000-7000-8000-000000000101', false), set_config('app.rol', 'jefe_taller', false);
+DO $$
+DECLARE v uuid := '00000000-0000-7000-8000-000000001002'; n int; t uuid; r jsonb; bal uuid; pieza uuid;
+BEGIN
+  SELECT id INTO bal FROM tt.posiciones WHERE vehiculo_id = v AND codigo = 'T2-I-BAL';
+  INSERT INTO tt.piezas (empresa_id, tipo_pieza_id, codigo) SELECT empresa_id, id, 'SUS-1' FROM tt.tipos_pieza WHERE codigo = 'BAL' RETURNING id INTO pieza;
+  INSERT INTO tt.instalaciones (empresa_id, pieza_id, posicion_id, desde, km_desde)
+  VALUES ('00000000-0000-7000-8000-000000000001', pieza, bal, now() - interval '9 days', 150000);
+  UPDATE tt.vehiculos SET suspension = 'neumatica', combustible = 'gas' WHERE id = v;
+  SELECT count(*) INTO n FROM tt.posiciones WHERE vehiculo_id = v AND activo;
+  IF n <> 69 THEN RAISE EXCEPTION 'EQUIPO: neumática a gas debería tener 69 posiciones, hay %', n; END IF;
+  IF EXISTS (SELECT 1 FROM tt.tareas_programadas x JOIN tt.posiciones p ON p.id = x.posicion_id
+             WHERE p.vehiculo_id = v AND NOT p.activo AND x.estado IN ('pendiente', 'asignada')) THEN
+    RAISE EXCEPTION 'EQUIPO: quedaron tareas en posiciones que ya no existen';
+  END IF;
+  IF (SELECT motivo_retiro FROM tt.instalaciones WHERE posicion_id = bal) IS NULL THEN RAISE EXCEPTION 'EQUIPO: la ballesta sigue instalada'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM tt.tareas_programadas x JOIN tt.posiciones p ON p.id = x.posicion_id
+                 WHERE p.vehiculo_id = v AND p.codigo = 'T2-I-BOL' AND x.estado = 'pendiente') THEN
+    RAISE EXCEPTION 'EQUIPO: la bolsa de aire no tiene tareas';
+  END IF;
+  UPDATE tt.vehiculos SET suspension = 'ballesta', combustible = 'diesel' WHERE id = v;
+  IF (SELECT count(*) FROM tt.posiciones WHERE vehiculo_id = v AND activo) <> 77 THEN RAISE EXCEPTION 'EQUIPO: no volvió a 77'; END IF;
+
+  -- 10. RF-26: crear, reprogramar y cancelar una tarea por sincronización.
+  INSERT INTO tt.dispositivos (id, empresa_id, usuario_id) VALUES ('00000000-0000-7000-8000-00000000d0c1',
+    '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000101') ON CONFLICT DO NOTHING;
+  t := tt.uuid_v7();
+  r := tt.sync_push(jsonb_build_object('lote_id', tt.uuid_v7(), 'dispositivo_id', '00000000-0000-7000-8000-00000000d0c1', 'cambios', jsonb_build_array(
+    jsonb_build_object('id', t, 'tabla', 'tareas_programadas', 'operacion', 'insert', 'datos', jsonb_build_object('vehiculo_id', v, 'posicion_id', bal,
+      'plantilla_id', (SELECT id FROM tt.plantillas_tarea WHERE codigo = 'T-INS-BAL'), 'vence_km', 170000, 'asignada_a', '00000000-0000-7000-8000-000000000102')),
+    jsonb_build_object('id', t, 'tabla', 'tareas_programadas', 'operacion', 'update', 'datos', jsonb_build_object('vence_km', 180000)),
+    jsonb_build_object('id', tt.uuid_v7(), 'tabla', 'tareas_programadas', 'operacion', 'insert', 'datos', jsonb_build_object('vehiculo_id', v,
+      'plantilla_id', (SELECT id FROM tt.plantillas_tarea WHERE codigo = 'T-INS-BAL'))),
+    jsonb_build_object('id', tt.uuid_v7(), 'tabla', 'tareas_programadas', 'operacion', 'insert', 'datos', jsonb_build_object(
+      'vehiculo_id', '00000000-0000-7000-8000-000000001001', 'posicion_id', bal, 'vence_km', 1,
+      'plantilla_id', (SELECT id FROM tt.plantillas_tarea WHERE codigo = 'T-INS-BAL'))),
+    jsonb_build_object('id', t, 'tabla', 'tareas_programadas', 'operacion', 'update', 'datos', jsonb_build_object('estado', 'cancelada')),
+    jsonb_build_object('id', t, 'tabla', 'tareas_programadas', 'operacion', 'update', 'datos',
+      jsonb_build_object('estado', 'cancelada', 'motivo_cancelacion', 'Repetida')),
+    jsonb_build_object('id', t, 'tabla', 'tareas_programadas', 'operacion', 'update', 'datos', jsonb_build_object('vence_km', 1)))));
+  IF (r->>'aplicados')::int <> 3 OR jsonb_array_length(r->'rechazados') <> 4 THEN RAISE EXCEPTION 'TAREAS: %', r; END IF;
+  IF (SELECT (estado, vence_km, motivo_cancelacion)::text FROM tt.tareas_programadas WHERE id = t) <> '(cancelada,180000,Repetida)' THEN
+    RAISE EXCEPTION 'TAREAS: no quedó cancelada';
+  END IF;
+END $$;
+
+RESET ROLE;
+-- 11. Desgaste: nada sale con menos de 5 empresas que aceptaron, aunque se pida, y la API no puede consultarlo.
+DO $$
+DECLARE i int; emp uuid; veh uuid; pos uuid; pza uuid; tip uuid; k int;
+BEGIN
+  IF has_function_privilege('tt_app', 'tt.desgaste_agregado(int, int)', 'EXECUTE') THEN RAISE EXCEPTION 'DESGASTE: la API puede consultarlo'; END IF;
+  FOR i IN 1..5 LOOP
+    INSERT INTO tt.empresas (nombre, comparte_desgaste) VALUES ('Desgaste ' || i, i < 5) RETURNING id INTO emp;
+    INSERT INTO tt.vehiculos (empresa_id, tipo, placa, configuracion) VALUES (emp, 'tractocamion', 'DES00' || i, '3S2') RETURNING id INTO veh;
+    PERFORM tt.instanciar_posiciones(veh);
+    SELECT id INTO pos FROM tt.posiciones WHERE vehiculo_id = veh AND codigo = 'T1-I-LLA';
+    INSERT INTO tt.tipos_pieza (empresa_id, codigo, nombre, sistema, tipo_posicion) VALUES (emp, 'LLA', 'Llanta', 'ruedas', 'LLA') RETURNING id INTO tip;
+    FOR k IN 1..8 LOOP
+      INSERT INTO tt.piezas (empresa_id, tipo_pieza_id, marca) VALUES (emp, tip, CASE k % 2 WHEN 0 THEN 'Marca Z' ELSE ' marca z ' END) RETURNING id INTO pza;
+      INSERT INTO tt.instalaciones (empresa_id, pieza_id, posicion_id, desde, km_desde, hasta, km_hasta, motivo_retiro)
+      VALUES (emp, pza, pos, now() - interval '90 days', 1000, now(), 1000 + k * 10000, 'Desgaste');
+    END LOOP;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM tt.desgaste_agregado(1, 1)) THEN RAISE EXCEPTION 'DESGASTE: salió un promedio de 4 empresas'; END IF;
+  UPDATE tt.empresas SET comparte_desgaste = true WHERE nombre = 'Desgaste 5';
+  IF (SELECT (marca, empresas, piezas, km_mediana)::text FROM tt.desgaste_agregado()) IS DISTINCT FROM '("MARCA Z",5,40,45000)' THEN
+    RAISE EXCEPTION 'DESGASTE: promedio equivocado: %', (SELECT x::text FROM tt.desgaste_agregado() x);
+  END IF;
+  UPDATE tt.empresas SET comparte_desgaste = false WHERE nombre = 'Desgaste 1';
+  IF EXISTS (SELECT 1 FROM tt.desgaste_agregado()) THEN RAISE EXCEPTION 'DESGASTE: retirar el permiso no tuvo efecto'; END IF;
+END $$;
+
 SELECT 'SYNC OK' AS resultado;

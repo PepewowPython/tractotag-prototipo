@@ -1,0 +1,162 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/piezas_ui.dart';
+import '../../app/proveedores.dart';
+import '../../app/theme.dart';
+import '../../core/db/base_local.dart';
+import '../../core/domain/vencimientos.dart';
+
+String pesos(num n) => '\$ ${miles(n.round())}';
+
+/// El precio de un repuesto, a la derecha de su fila. Lo que falta se dice, para que alguien lo complete.
+class Precio extends StatelessWidget {
+  const Precio(this.costo, {super.key});
+  final double? costo;
+
+  @override
+  Widget build(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    return costo == null ? Text('Sin precio', style: textos.bodySmall) : Text(pesos(costo!), style: textos.titleSmall);
+  }
+}
+
+/// Lo que lleva puesto un vehículo y cuánto costó. La ven el jefe y el administrador.
+class RepuestosDelVehiculo extends ConsumerWidget {
+  const RepuestosDelVehiculo(this.id, {super.key});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textos = Theme.of(context).textTheme;
+    final v = ref.watch(flotaProvider).value?.where((x) => x.datos.id == id).firstOrNull?.datos;
+    final repuestos = ref.watch(repuestosDeProvider(id)).value;
+    if (v == null || repuestos == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final total = repuestos.fold(0.0, (n, r) => n + (r.costoCop ?? 0));
+    final sinPrecio = repuestos.where((r) => r.costoCop == null).length;
+    return Scaffold(
+      appBar: AppBar(),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Repuestos de ${placa(v.placa).replaceAll(' ', '\u00a0')}', style: textos.headlineLarge),
+                const SizedBox(height: 12),
+                Text(pesos(total), style: cifraGrande),
+                Text(
+                  [
+                    repuestos.length == 1 ? '1 repuesto instalado' : '${repuestos.length} repuestos instalados',
+                    if (sinPrecio > 0) '$sinPrecio sin precio',
+                  ].join(', '),
+                  style: textos.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          if (repuestos.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: Medidas.margen),
+              child: Text('Todavía no hay repuestos registrados. Toque una pieza en el diagrama para registrar el que lleva.'),
+            ),
+          for (final r in repuestos)
+            Fila(
+              linea: r != repuestos.last,
+              alTocar: () => context.push('/pieza/${r.id}'),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(r.posicion, style: textos.titleSmall),
+                        Text([r.marca ?? r.tipo, ?r.referencia, ?r.codigo].join(', '), style: textos.bodySmall),
+                        Text('Ha rodado ${miles((v.km - r.kmDesde).clamp(0, 1 << 31))} km', style: textos.bodySmall),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Precio(r.costoCop),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cuánto duran las marcas y cuánto cuestan por kilómetro (parte de RF-20). Sale de lo que se retiró por desgaste.
+class PantallaDuracion extends ConsumerWidget {
+  const PantallaDuracion({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textos = Theme.of(context).textTheme;
+    final filas = ref.watch(duracionProvider).value ?? const <DuracionPorMarcaResult>[];
+    return Scaffold(
+      appBar: AppBar(),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Cuánto duran', style: textos.headlineLarge),
+                const SizedBox(height: 6),
+                Text(
+                  filas.isEmpty
+                      ? 'Aquí se comparan las marcas cuando se cambien repuestos por desgaste. Para eso, al registrarlos anote la marca y el precio.'
+                      : 'Promedio de los repuestos que se retiraron por desgaste, con los últimos 12 meses en el celular.',
+                  style: textos.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          for (final (i, f) in filas.indexed) ...[
+            if (i == 0 || filas[i - 1].tipo != f.tipo)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Medidas.margen, 20, Medidas.margen, 0),
+                child: Text(f.tipo, style: textos.titleLarge),
+              ),
+            Fila(
+              linea: i + 1 < filas.length && filas[i + 1].tipo == f.tipo,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(f.marca ?? '', style: textos.titleSmall),
+                        Text(f.piezas == 1 ? '1 repuesto' : '${f.piezas} repuestos', style: textos.bodySmall),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('${miles((f.km ?? 0).round())} km', style: textos.titleSmall),
+                      Text(f.costoMilKm == null ? 'Sin precio' : '${pesos(f.costoMilKm!)} cada 1.000 km', style: textos.bodySmall),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

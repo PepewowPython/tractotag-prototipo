@@ -9,6 +9,7 @@ import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
 import '../admin/catalogo.dart' as catalogo;
 import '../flota/resumen.dart';
+import 'acciones_tarea.dart';
 
 typedef _Tarea = ({FlotaResult vehiculo, Pendiente p});
 
@@ -88,7 +89,19 @@ class _PantallaTareasState extends ConsumerState<PantallaTareas> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(tecnico ? 'Mis tareas' : 'Tareas', style: textos.headlineLarge),
+                    Row(
+                      children: [
+                        Expanded(child: Text(tecnico ? 'Mis tareas' : 'Tareas', style: textos.headlineLarge)),
+                        if (sesion.gestionaTareas)
+                          IconButton.filled(
+                            tooltip: 'Crear tarea',
+                            style: IconButton.styleFrom(backgroundColor: Colores.tinta, foregroundColor: Colors.white),
+                            constraints: const BoxConstraints.tightFor(width: Medidas.tactil, height: Medidas.tactil),
+                            onPressed: () => context.push('/tarea-nueva'),
+                            icon: const Icon(Icons.add),
+                          ),
+                      ],
+                    ),
                     const BotonSync(),
                     const AvisoSesionVencida(),
                   ],
@@ -130,14 +143,7 @@ class _PantallaTareasState extends ConsumerState<PantallaTareas> {
                         : 'No hay tareas en esta lista.',
                   ),
                 ),
-              for (final t in vistas)
-                _FilaTarea(
-                  t,
-                  asigna: sesion.asignaTareas,
-                  registra: sesion.registraTrabajos,
-                  propia: t.p.asignadaA == sesion.usuarioId,
-                  linea: t != vistas.last,
-                ),
+              for (final t in vistas) _FilaTarea(t, registra: sesion.registraTrabajos, linea: t != vistas.last),
             ],
           ),
         ),
@@ -147,13 +153,9 @@ class _PantallaTareasState extends ConsumerState<PantallaTareas> {
 }
 
 class _FilaTarea extends StatelessWidget {
-  const _FilaTarea(this.t, {required this.asigna, required this.registra, required this.propia, required this.linea});
+  const _FilaTarea(this.t, {required this.registra, required this.linea});
   final _Tarea t;
-  final bool asigna;
   final bool registra;
-
-  /// Asignada a quien la mira.
-  final bool propia;
   final bool linea;
 
   @override
@@ -170,125 +172,9 @@ class _FilaTarea extends StatelessWidget {
           Text([placa(t.vehiculo.placa), ?p.posicion].join(', '), style: textos.bodySmall),
           const SizedBox(height: 2),
           TextoEstado(p.estado, texto: p.detalle),
-          if (asigna)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 12)),
-                onPressed: () => asignarTarea(context, t.vehiculo, p),
-                icon: Icon(p.tecnico == null ? Icons.person_add_alt : Icons.person_outline, size: 20),
-                label: Text(p.tecnico == null ? 'Asignar técnico' : '${p.tecnico}, cambiar'),
-              ),
-            )
-          else if (p.tecnico != null && !propia)
-            Text('Asignada a ${p.tecnico}', style: textos.bodySmall),
+          AccionesTarea(t.vehiculo, p),
         ],
       ),
-    );
-  }
-}
-
-Future<void> asignarTarea(BuildContext context, FlotaResult vehiculo, Pendiente p) => showModalBottomSheet<void>(
-  context: context,
-  // Por encima de los avisos de abajo, que taparían los botones.
-  useRootNavigator: true,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: true,
-  backgroundColor: Colores.superficie,
-  builder: (_) => _ElegirTecnico(vehiculo, p),
-);
-
-class _ElegirTecnico extends ConsumerWidget {
-  const _ElegirTecnico(this.vehiculo, this.p);
-  final FlotaResult vehiculo;
-  final Pendiente p;
-
-  Future<void> _asignar(BuildContext context, WidgetRef ref, TecnicosResult? t) async {
-    final mensajes = ScaffoldMessenger.of(context);
-    final hoja = Navigator.of(context);
-    if (t?.id != p.asignadaA) {
-      final espacio = await ref.read(espacioProvider.future);
-      await espacio.base.guardar(
-        [
-          // El estado lo pone el servidor: si el técnico ya la cerró, una asignación tardía no la reabre.
-          CambioLocal(
-            'tareas_programadas',
-            'update',
-            p.tareaId!,
-            {'asignada_a': t?.id},
-            soloLocal: {'estado': t == null ? 'pendiente' : 'asignada'},
-          ),
-        ],
-        titulo: t == null ? 'Quitar asignación' : 'Asignar a ${t.nombre}',
-        detalle: '${p.titulo}, ${placa(vehiculo.placa)}',
-      );
-      espacio.motor.sincronizar().ignore();
-      mensajes.showSnackBar(SnackBar(content: Text(t == null ? 'La tarea quedó sin asignar' : 'Asignada a ${t.nombre}')));
-    }
-    if (hoja.mounted) hoja.pop();
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final textos = Theme.of(context).textTheme;
-    final tecnicos = ref.watch(tecnicosProvider).value;
-    // Cuántas tiene cada uno, para repartir el trabajo.
-    final carga = <String, int>{};
-    for (final t in ref.watch(tareasProvider).value ?? const <TareasAbiertasResult>[]) {
-      if (t.asignadaA case final a?) carga[a] = (carga[a] ?? 0) + 1;
-    }
-    return ListView(
-      shrinkWrap: true,
-      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Medidas.margen, 0, Medidas.margen, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('¿Quién la hace?', style: textos.headlineMedium),
-              const SizedBox(height: 4),
-              Text([p.titulo, placa(vehiculo.placa), ?p.posicion].join(', '), style: textos.bodySmall),
-            ],
-          ),
-        ),
-        if (tecnicos != null && tecnicos.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(Medidas.margen),
-            child: Text('Todavía no hay técnicos en la empresa. El administrador los registra.'),
-          ),
-        for (final t in tecnicos ?? const <TecnicosResult>[])
-          Semantics(
-            selected: t.id == p.asignadaA,
-            child: Fila(
-              alTocar: () => _asignar(context, ref, t),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(t.nombre, style: textos.titleSmall),
-                        Text(switch (carga[t.id] ?? 0) {
-                          0 => 'Sin tareas',
-                          1 => '1 tarea',
-                          final n => '$n tareas',
-                        }, style: textos.bodySmall),
-                      ],
-                    ),
-                  ),
-                  if (t.id == p.asignadaA) const Icon(Icons.check),
-                ],
-              ),
-            ),
-          ),
-        if (p.asignadaA != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 0),
-            child: OutlinedButton(onPressed: () => _asignar(context, ref, null), child: const Text('Quitar asignación')),
-          ),
-      ],
     );
   }
 }

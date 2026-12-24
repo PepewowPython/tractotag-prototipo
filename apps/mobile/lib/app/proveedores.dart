@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/avisos/segundo_plano.dart';
 import '../core/db/base_local.dart';
+import '../core/domain/catalogo_referencia.dart';
 import '../core/domain/plantilla.dart';
 import '../core/network/cliente_api.dart';
 import '../core/platform/boveda.dart';
@@ -19,6 +20,7 @@ import '../core/sync/espacio.dart';
 import '../core/sync/motor_sync.dart';
 import '../demo/demo.dart';
 import '../features/auth/sesion.dart';
+import '../features/cuenta/actualizacion.dart';
 import '../features/flota/resumen.dart';
 
 export '../core/sync/espacio.dart';
@@ -147,6 +149,17 @@ class EnLinea {
   Future<void> editarUsuario(String id, Map<String, Object?> datos) => _api.editarUsuario(id, datos);
   Future<void> cambiarClave(String actual, String nueva) => _api.cambiarClave(actual, nueva);
   Future<String> reporte(String vehiculo, Map<String, Object?> opciones) => _api.reporte(vehiculo, opciones);
+  Future<void> compartirDesgaste(bool comparte) => _api.compartirDesgaste(comparte);
+
+  /// Qué versión de la app hay publicada. null si no se pudo saber: nunca estorba para trabajar.
+  Future<VersionPublicada?> version() async {
+    try {
+      return VersionPublicada.deJson(await _api.version());
+    } on Exception {
+      return null;
+    }
+  }
+
   Future<bool> abrir(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 }
 
@@ -178,9 +191,26 @@ final tiposParaProvider = StreamProvider.autoDispose.family<List<TiposPiezaData>
   yield* (await ref.watch(espacioProvider.future)).base.tiposPara(tipoPosicion).watch();
 }, retry: (_, _) => null);
 
-final piezasProvider = StreamProvider.autoDispose.family<List<BuscarPiezasResult>, (String, String)>((ref, busca) async* {
-  yield* (await ref.watch(espacioProvider.future)).base.buscarPiezas(busca.$1, busca.$2).watch();
+final piezasProvider = StreamProvider.autoDispose.family<List<BuscarPiezasResult>, (String, String, bool)>((ref, busca) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.buscarPiezas(busca.$1, busca.$2, busca.$3).watch();
 }, retry: (_, _) => null);
+
+final resumenRepuestosProvider = _consulta((b) => b.resumenRepuestos().watch());
+final duracionProvider = _consulta((b) => b.duracionPorMarca().watch());
+
+final repuestosDeProvider = StreamProvider.autoDispose.family<List<RepuestosDeResult>, String>((ref, vehiculo) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.repuestosDe(vehiculo).watch();
+}, retry: (_, _) => null);
+
+/// Las listas que trae la app: modelos de tractocamión y repuestos.
+final modelosConocidosProvider = FutureProvider<List<ModeloConocido>>(
+  (ref) async => ModeloConocido.deJson(await rootBundle.loadString('assets/catalogo/modelos.json')),
+  retry: (_, _) => null,
+);
+final repuestosConocidosProvider = FutureProvider<List<RepuestoConocido>>(
+  (ref) async => RepuestoConocido.deJson(await rootBundle.loadString('assets/catalogo/repuestos.json')),
+  retry: (_, _) => null,
+);
 
 final fichaPiezaProvider = StreamProvider.autoDispose.family<FichaDePiezaResult?, String>((ref, id) async* {
   yield* (await ref.watch(espacioProvider.future)).base.fichaDePieza(id).watchSingleOrNull();
@@ -206,6 +236,8 @@ final ultimaSyncProvider = _consulta(
 );
 
 final empresaProvider = _consulta((b) => b.select(b.empresas).watch().map((e) => e.isEmpty ? '' : e.first.nombre));
+
+final comparteDesgasteProvider = _consulta((b) => b.select(b.empresas).watch().map((e) => e.isNotEmpty && e.first.comparteDesgaste));
 
 final posicionesProvider = StreamProvider.family<List<Posicione>, String>((ref, vehiculo) async* {
   yield* (await ref.watch(espacioProvider.future)).base.posicionesDe(vehiculo).watch();

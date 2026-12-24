@@ -333,8 +333,8 @@ void main() {
         throwsA(isA<ErrorApi>().having((e) => e.estado, 'estado', 409)),
       );
       await jefe.sincronizar();
-      expect(await jefe.base.posicionesDe(tracto).get(), hasLength(51));
-      expect(await jefe.base.posicionesDe(remolque).get(), hasLength(29));
+      expect(await jefe.base.posicionesDe(tracto).get(), hasLength(77));
+      expect(await jefe.base.posicionesDe(remolque).get(), hasLength(37));
       final tareas = (await jefe.base.tareasAbiertas().get()).where((t) => t.vehiculoId == tracto && t.venceKm != null);
       expect(tareas, isNotEmpty);
       expect(tareas.every((t) => t.venceKm! > 400000), isTrue);
@@ -346,6 +346,18 @@ void main() {
         await jefe.sincronizar();
         expect([for (final c in await jefe.base.cola().get()) c.motivo], isEmpty);
       }
+
+      // RF-26 y RF-27: cancelar una tarea y cambiar la suspensión sin señal; el servidor ajusta las posiciones.
+      final bal = (await jefe.base.posicionesDe(tracto).get()).firstWhere((p) => p.codigo == 'T2-I-BAL');
+      final tarea = tareas.firstWhere((t) => t.posicionId != bal.id);
+      await enviar([
+        CambioLocal('tareas_programadas', 'update', tarea.id, const {'estado': 'cancelada', 'motivo_cancelacion': 'Repetida'}),
+        CambioLocal('vehiculos', 'update', tracto, const {'suspension': 'neumatica'}),
+      ]);
+      expect({for (final p in await jefe.base.posicionesDe(tracto).get()) p.codigo}, allOf(hasLength(70), contains('T2-I-BOL')));
+      final quedan = (await jefe.base.tareasAbiertas().get()).where((t) => t.vehiculoId == tracto);
+      expect(quedan.where((t) => t.id == tarea.id || t.posicionId == bal.id), isEmpty);
+      expect((await jefe.api.version())['ultima'], isA<int>());
 
       await enviar([
         CambioLocal('vehiculos', 'update', tracto, const {'marca': 'Kenworth', 'anio': 2020}),

@@ -39,6 +39,8 @@ El servidor lo calcula y llega en el siguiente pull. La app puede mostrarlo de i
 
 ## Asignar una tarea
 
+Para cancelar una tarea se envía `estado: cancelada` con `motivo_cancelacion`; sin motivo se rechaza (RN-10). Para reprogramarla, solo `vence_km`, `vence_fecha` o `vence_horas`. Una tarea cerrada o cancelada ya no acepta cambios. Al cambiar `vehiculos.suspension` o `combustible`, el servidor ajusta las posiciones y el celular las recibe en la siguiente descarga (RN-11).
+
 El jefe envía `tareas_programadas` update con `asignada_a` (o `null` para quitarla) y **nada más**: el estado lo pone la base. Solo se aceptan técnicos activos. Si la tarea ya se cerró, el cambio se rechaza con "la tarea ya está cerrada" y no la reabre.
 
 ## Dos personas editan lo mismo sin señal

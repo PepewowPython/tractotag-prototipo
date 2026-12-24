@@ -26,8 +26,20 @@ class Empresas extends Table with TableInfo<Empresas, Empresa> {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  static const VerificationMeta _comparteDesgasteMeta = const VerificationMeta(
+    'comparteDesgaste',
+  );
+  late final GeneratedColumn<bool> comparteDesgaste = GeneratedColumn<bool>(
+    'comparte_desgaste',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, nombre];
+  List<GeneratedColumn> get $columns => [id, nombre, comparteDesgaste];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -53,6 +65,15 @@ class Empresas extends Table with TableInfo<Empresas, Empresa> {
     } else if (isInserting) {
       context.missing(_nombreMeta);
     }
+    if (data.containsKey('comparte_desgaste')) {
+      context.handle(
+        _comparteDesgasteMeta,
+        comparteDesgaste.isAcceptableOrUnknown(
+          data['comparte_desgaste']!,
+          _comparteDesgasteMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -70,6 +91,10 @@ class Empresas extends Table with TableInfo<Empresas, Empresa> {
         DriftSqlType.string,
         data['${effectivePrefix}nombre'],
       )!,
+      comparteDesgaste: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}comparte_desgaste'],
+      )!,
     );
   }
 
@@ -85,17 +110,27 @@ class Empresas extends Table with TableInfo<Empresas, Empresa> {
 class Empresa extends DataClass implements Insertable<Empresa> {
   final String id;
   final String nombre;
-  const Empresa({required this.id, required this.nombre});
+  final bool comparteDesgaste;
+  const Empresa({
+    required this.id,
+    required this.nombre,
+    required this.comparteDesgaste,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['nombre'] = Variable<String>(nombre);
+    map['comparte_desgaste'] = Variable<bool>(comparteDesgaste);
     return map;
   }
 
   EmpresasCompanion toCompanion(bool nullToAbsent) {
-    return EmpresasCompanion(id: Value(id), nombre: Value(nombre));
+    return EmpresasCompanion(
+      id: Value(id),
+      nombre: Value(nombre),
+      comparteDesgaste: Value(comparteDesgaste),
+    );
   }
 
   factory Empresa.fromJson(
@@ -106,6 +141,7 @@ class Empresa extends DataClass implements Insertable<Empresa> {
     return Empresa(
       id: serializer.fromJson<String>(json['id']),
       nombre: serializer.fromJson<String>(json['nombre']),
+      comparteDesgaste: serializer.fromJson<bool>(json['comparte_desgaste']),
     );
   }
   @override
@@ -114,15 +150,23 @@ class Empresa extends DataClass implements Insertable<Empresa> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'nombre': serializer.toJson<String>(nombre),
+      'comparte_desgaste': serializer.toJson<bool>(comparteDesgaste),
     };
   }
 
-  Empresa copyWith({String? id, String? nombre}) =>
-      Empresa(id: id ?? this.id, nombre: nombre ?? this.nombre);
+  Empresa copyWith({String? id, String? nombre, bool? comparteDesgaste}) =>
+      Empresa(
+        id: id ?? this.id,
+        nombre: nombre ?? this.nombre,
+        comparteDesgaste: comparteDesgaste ?? this.comparteDesgaste,
+      );
   Empresa copyWithCompanion(EmpresasCompanion data) {
     return Empresa(
       id: data.id.present ? data.id.value : this.id,
       nombre: data.nombre.present ? data.nombre.value : this.nombre,
+      comparteDesgaste: data.comparteDesgaste.present
+          ? data.comparteDesgaste.value
+          : this.comparteDesgaste,
     );
   }
 
@@ -130,42 +174,51 @@ class Empresa extends DataClass implements Insertable<Empresa> {
   String toString() {
     return (StringBuffer('Empresa(')
           ..write('id: $id, ')
-          ..write('nombre: $nombre')
+          ..write('nombre: $nombre, ')
+          ..write('comparteDesgaste: $comparteDesgaste')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, nombre);
+  int get hashCode => Object.hash(id, nombre, comparteDesgaste);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Empresa && other.id == this.id && other.nombre == this.nombre);
+      (other is Empresa &&
+          other.id == this.id &&
+          other.nombre == this.nombre &&
+          other.comparteDesgaste == this.comparteDesgaste);
 }
 
 class EmpresasCompanion extends UpdateCompanion<Empresa> {
   final Value<String> id;
   final Value<String> nombre;
+  final Value<bool> comparteDesgaste;
   final Value<int> rowid;
   const EmpresasCompanion({
     this.id = const Value.absent(),
     this.nombre = const Value.absent(),
+    this.comparteDesgaste = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   EmpresasCompanion.insert({
     required String id,
     required String nombre,
+    this.comparteDesgaste = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        nombre = Value(nombre);
   static Insertable<Empresa> custom({
     Expression<String>? id,
     Expression<String>? nombre,
+    Expression<bool>? comparteDesgaste,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (nombre != null) 'nombre': nombre,
+      if (comparteDesgaste != null) 'comparte_desgaste': comparteDesgaste,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -173,11 +226,13 @@ class EmpresasCompanion extends UpdateCompanion<Empresa> {
   EmpresasCompanion copyWith({
     Value<String>? id,
     Value<String>? nombre,
+    Value<bool>? comparteDesgaste,
     Value<int>? rowid,
   }) {
     return EmpresasCompanion(
       id: id ?? this.id,
       nombre: nombre ?? this.nombre,
+      comparteDesgaste: comparteDesgaste ?? this.comparteDesgaste,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -191,6 +246,9 @@ class EmpresasCompanion extends UpdateCompanion<Empresa> {
     if (nombre.present) {
       map['nombre'] = Variable<String>(nombre.value);
     }
+    if (comparteDesgaste.present) {
+      map['comparte_desgaste'] = Variable<bool>(comparteDesgaste.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -202,6 +260,7 @@ class EmpresasCompanion extends UpdateCompanion<Empresa> {
     return (StringBuffer('EmpresasCompanion(')
           ..write('id: $id, ')
           ..write('nombre: $nombre, ')
+          ..write('comparteDesgaste: $comparteDesgaste, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -734,6 +793,30 @@ class Vehiculos extends Table with TableInfo<Vehiculos, Vehiculo> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _suspensionMeta = const VerificationMeta(
+    'suspension',
+  );
+  late final GeneratedColumn<String> suspension = GeneratedColumn<String>(
+    'suspension',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'ballesta\'',
+    defaultValue: const CustomExpression('\'ballesta\''),
+  );
+  static const VerificationMeta _combustibleMeta = const VerificationMeta(
+    'combustible',
+  );
+  late final GeneratedColumn<String> combustible = GeneratedColumn<String>(
+    'combustible',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'diesel\'',
+    defaultValue: const CustomExpression('\'diesel\''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -748,6 +831,8 @@ class Vehiculos extends Table with TableInfo<Vehiculos, Vehiculo> {
     activo,
     conductorId,
     horasActual,
+    suspension,
+    combustible,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -845,6 +930,21 @@ class Vehiculos extends Table with TableInfo<Vehiculos, Vehiculo> {
         ),
       );
     }
+    if (data.containsKey('suspension')) {
+      context.handle(
+        _suspensionMeta,
+        suspension.isAcceptableOrUnknown(data['suspension']!, _suspensionMeta),
+      );
+    }
+    if (data.containsKey('combustible')) {
+      context.handle(
+        _combustibleMeta,
+        combustible.isAcceptableOrUnknown(
+          data['combustible']!,
+          _combustibleMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -902,6 +1002,14 @@ class Vehiculos extends Table with TableInfo<Vehiculos, Vehiculo> {
         DriftSqlType.int,
         data['${effectivePrefix}horas_actual'],
       ),
+      suspension: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}suspension'],
+      )!,
+      combustible: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}combustible'],
+      )!,
     );
   }
 
@@ -927,6 +1035,8 @@ class Vehiculo extends DataClass implements Insertable<Vehiculo> {
   final bool activo;
   final String? conductorId;
   final int? horasActual;
+  final String suspension;
+  final String combustible;
   const Vehiculo({
     required this.id,
     required this.tipo,
@@ -940,6 +1050,8 @@ class Vehiculo extends DataClass implements Insertable<Vehiculo> {
     required this.activo,
     this.conductorId,
     this.horasActual,
+    required this.suspension,
+    required this.combustible,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -970,6 +1082,8 @@ class Vehiculo extends DataClass implements Insertable<Vehiculo> {
     if (!nullToAbsent || horasActual != null) {
       map['horas_actual'] = Variable<int>(horasActual);
     }
+    map['suspension'] = Variable<String>(suspension);
+    map['combustible'] = Variable<String>(combustible);
     return map;
   }
 
@@ -997,6 +1111,8 @@ class Vehiculo extends DataClass implements Insertable<Vehiculo> {
       horasActual: horasActual == null && nullToAbsent
           ? const Value.absent()
           : Value(horasActual),
+      suspension: Value(suspension),
+      combustible: Value(combustible),
     );
   }
 
@@ -1018,6 +1134,8 @@ class Vehiculo extends DataClass implements Insertable<Vehiculo> {
       activo: serializer.fromJson<bool>(json['activo']),
       conductorId: serializer.fromJson<String?>(json['conductor_id']),
       horasActual: serializer.fromJson<int?>(json['horas_actual']),
+      suspension: serializer.fromJson<String>(json['suspension']),
+      combustible: serializer.fromJson<String>(json['combustible']),
     );
   }
   @override
@@ -1036,6 +1154,8 @@ class Vehiculo extends DataClass implements Insertable<Vehiculo> {
       'activo': serializer.toJson<bool>(activo),
       'conductor_id': serializer.toJson<String?>(conductorId),
       'horas_actual': serializer.toJson<int?>(horasActual),
+      'suspension': serializer.toJson<String>(suspension),
+      'combustible': serializer.toJson<String>(combustible),
     };
   }
 
@@ -1052,6 +1172,8 @@ class Vehiculo extends DataClass implements Insertable<Vehiculo> {
     bool? activo,
     Value<String?> conductorId = const Value.absent(),
     Value<int?> horasActual = const Value.absent(),
+    String? suspension,
+    String? combustible,
   }) => Vehiculo(
     id: id ?? this.id,
     tipo: tipo ?? this.tipo,
@@ -1067,6 +1189,8 @@ class Vehiculo extends DataClass implements Insertable<Vehiculo> {
     activo: activo ?? this.activo,
     conductorId: conductorId.present ? conductorId.value : this.conductorId,
     horasActual: horasActual.present ? horasActual.value : this.horasActual,
+    suspension: suspension ?? this.suspension,
+    combustible: combustible ?? this.combustible,
   );
   Vehiculo copyWithCompanion(VehiculosCompanion data) {
     return Vehiculo(
@@ -1088,6 +1212,12 @@ class Vehiculo extends DataClass implements Insertable<Vehiculo> {
       horasActual: data.horasActual.present
           ? data.horasActual.value
           : this.horasActual,
+      suspension: data.suspension.present
+          ? data.suspension.value
+          : this.suspension,
+      combustible: data.combustible.present
+          ? data.combustible.value
+          : this.combustible,
     );
   }
 
@@ -1105,7 +1235,9 @@ class Vehiculo extends DataClass implements Insertable<Vehiculo> {
           ..write('kmActual: $kmActual, ')
           ..write('activo: $activo, ')
           ..write('conductorId: $conductorId, ')
-          ..write('horasActual: $horasActual')
+          ..write('horasActual: $horasActual, ')
+          ..write('suspension: $suspension, ')
+          ..write('combustible: $combustible')
           ..write(')'))
         .toString();
   }
@@ -1124,6 +1256,8 @@ class Vehiculo extends DataClass implements Insertable<Vehiculo> {
     activo,
     conductorId,
     horasActual,
+    suspension,
+    combustible,
   );
   @override
   bool operator ==(Object other) =>
@@ -1140,7 +1274,9 @@ class Vehiculo extends DataClass implements Insertable<Vehiculo> {
           other.kmActual == this.kmActual &&
           other.activo == this.activo &&
           other.conductorId == this.conductorId &&
-          other.horasActual == this.horasActual);
+          other.horasActual == this.horasActual &&
+          other.suspension == this.suspension &&
+          other.combustible == this.combustible);
 }
 
 class VehiculosCompanion extends UpdateCompanion<Vehiculo> {
@@ -1156,6 +1292,8 @@ class VehiculosCompanion extends UpdateCompanion<Vehiculo> {
   final Value<bool> activo;
   final Value<String?> conductorId;
   final Value<int?> horasActual;
+  final Value<String> suspension;
+  final Value<String> combustible;
   final Value<int> rowid;
   const VehiculosCompanion({
     this.id = const Value.absent(),
@@ -1170,6 +1308,8 @@ class VehiculosCompanion extends UpdateCompanion<Vehiculo> {
     this.activo = const Value.absent(),
     this.conductorId = const Value.absent(),
     this.horasActual = const Value.absent(),
+    this.suspension = const Value.absent(),
+    this.combustible = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   VehiculosCompanion.insert({
@@ -1185,6 +1325,8 @@ class VehiculosCompanion extends UpdateCompanion<Vehiculo> {
     this.activo = const Value.absent(),
     this.conductorId = const Value.absent(),
     this.horasActual = const Value.absent(),
+    this.suspension = const Value.absent(),
+    this.combustible = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        tipo = Value(tipo),
@@ -1202,6 +1344,8 @@ class VehiculosCompanion extends UpdateCompanion<Vehiculo> {
     Expression<bool>? activo,
     Expression<String>? conductorId,
     Expression<int>? horasActual,
+    Expression<String>? suspension,
+    Expression<String>? combustible,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1217,6 +1361,8 @@ class VehiculosCompanion extends UpdateCompanion<Vehiculo> {
       if (activo != null) 'activo': activo,
       if (conductorId != null) 'conductor_id': conductorId,
       if (horasActual != null) 'horas_actual': horasActual,
+      if (suspension != null) 'suspension': suspension,
+      if (combustible != null) 'combustible': combustible,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1234,6 +1380,8 @@ class VehiculosCompanion extends UpdateCompanion<Vehiculo> {
     Value<bool>? activo,
     Value<String?>? conductorId,
     Value<int?>? horasActual,
+    Value<String>? suspension,
+    Value<String>? combustible,
     Value<int>? rowid,
   }) {
     return VehiculosCompanion(
@@ -1249,6 +1397,8 @@ class VehiculosCompanion extends UpdateCompanion<Vehiculo> {
       activo: activo ?? this.activo,
       conductorId: conductorId ?? this.conductorId,
       horasActual: horasActual ?? this.horasActual,
+      suspension: suspension ?? this.suspension,
+      combustible: combustible ?? this.combustible,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1292,6 +1442,12 @@ class VehiculosCompanion extends UpdateCompanion<Vehiculo> {
     if (horasActual.present) {
       map['horas_actual'] = Variable<int>(horasActual.value);
     }
+    if (suspension.present) {
+      map['suspension'] = Variable<String>(suspension.value);
+    }
+    if (combustible.present) {
+      map['combustible'] = Variable<String>(combustible.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1313,6 +1469,8 @@ class VehiculosCompanion extends UpdateCompanion<Vehiculo> {
           ..write('activo: $activo, ')
           ..write('conductorId: $conductorId, ')
           ..write('horasActual: $horasActual, ')
+          ..write('suspension: $suspension, ')
+          ..write('combustible: $combustible, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5765,6 +5923,18 @@ class TareasProgramadas extends Table
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _motivoCancelacionMeta = const VerificationMeta(
+    'motivoCancelacion',
+  );
+  late final GeneratedColumn<String> motivoCancelacion =
+      GeneratedColumn<String>(
+        'motivo_cancelacion',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5777,6 +5947,7 @@ class TareasProgramadas extends Table
     asignadaA,
     origenId,
     venceHoras,
+    motivoCancelacion,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5856,6 +6027,15 @@ class TareasProgramadas extends Table
         venceHoras.isAcceptableOrUnknown(data['vence_horas']!, _venceHorasMeta),
       );
     }
+    if (data.containsKey('motivo_cancelacion')) {
+      context.handle(
+        _motivoCancelacionMeta,
+        motivoCancelacion.isAcceptableOrUnknown(
+          data['motivo_cancelacion']!,
+          _motivoCancelacionMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5905,6 +6085,10 @@ class TareasProgramadas extends Table
         DriftSqlType.int,
         data['${effectivePrefix}vence_horas'],
       ),
+      motivoCancelacion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}motivo_cancelacion'],
+      ),
     );
   }
 
@@ -5929,6 +6113,7 @@ class TareasProgramada extends DataClass
   final String? asignadaA;
   final String? origenId;
   final int? venceHoras;
+  final String? motivoCancelacion;
   const TareasProgramada({
     required this.id,
     required this.vehiculoId,
@@ -5940,6 +6125,7 @@ class TareasProgramada extends DataClass
     this.asignadaA,
     this.origenId,
     this.venceHoras,
+    this.motivoCancelacion,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5965,6 +6151,9 @@ class TareasProgramada extends DataClass
     }
     if (!nullToAbsent || venceHoras != null) {
       map['vence_horas'] = Variable<int>(venceHoras);
+    }
+    if (!nullToAbsent || motivoCancelacion != null) {
+      map['motivo_cancelacion'] = Variable<String>(motivoCancelacion);
     }
     return map;
   }
@@ -5993,6 +6182,9 @@ class TareasProgramada extends DataClass
       venceHoras: venceHoras == null && nullToAbsent
           ? const Value.absent()
           : Value(venceHoras),
+      motivoCancelacion: motivoCancelacion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(motivoCancelacion),
     );
   }
 
@@ -6012,6 +6204,9 @@ class TareasProgramada extends DataClass
       asignadaA: serializer.fromJson<String?>(json['asignada_a']),
       origenId: serializer.fromJson<String?>(json['origen_id']),
       venceHoras: serializer.fromJson<int?>(json['vence_horas']),
+      motivoCancelacion: serializer.fromJson<String?>(
+        json['motivo_cancelacion'],
+      ),
     );
   }
   @override
@@ -6028,6 +6223,7 @@ class TareasProgramada extends DataClass
       'asignada_a': serializer.toJson<String?>(asignadaA),
       'origen_id': serializer.toJson<String?>(origenId),
       'vence_horas': serializer.toJson<int?>(venceHoras),
+      'motivo_cancelacion': serializer.toJson<String?>(motivoCancelacion),
     };
   }
 
@@ -6042,6 +6238,7 @@ class TareasProgramada extends DataClass
     Value<String?> asignadaA = const Value.absent(),
     Value<String?> origenId = const Value.absent(),
     Value<int?> venceHoras = const Value.absent(),
+    Value<String?> motivoCancelacion = const Value.absent(),
   }) => TareasProgramada(
     id: id ?? this.id,
     vehiculoId: vehiculoId ?? this.vehiculoId,
@@ -6053,6 +6250,9 @@ class TareasProgramada extends DataClass
     asignadaA: asignadaA.present ? asignadaA.value : this.asignadaA,
     origenId: origenId.present ? origenId.value : this.origenId,
     venceHoras: venceHoras.present ? venceHoras.value : this.venceHoras,
+    motivoCancelacion: motivoCancelacion.present
+        ? motivoCancelacion.value
+        : this.motivoCancelacion,
   );
   TareasProgramada copyWithCompanion(TareasProgramadasCompanion data) {
     return TareasProgramada(
@@ -6076,6 +6276,9 @@ class TareasProgramada extends DataClass
       venceHoras: data.venceHoras.present
           ? data.venceHoras.value
           : this.venceHoras,
+      motivoCancelacion: data.motivoCancelacion.present
+          ? data.motivoCancelacion.value
+          : this.motivoCancelacion,
     );
   }
 
@@ -6091,7 +6294,8 @@ class TareasProgramada extends DataClass
           ..write('estado: $estado, ')
           ..write('asignadaA: $asignadaA, ')
           ..write('origenId: $origenId, ')
-          ..write('venceHoras: $venceHoras')
+          ..write('venceHoras: $venceHoras, ')
+          ..write('motivoCancelacion: $motivoCancelacion')
           ..write(')'))
         .toString();
   }
@@ -6108,6 +6312,7 @@ class TareasProgramada extends DataClass
     asignadaA,
     origenId,
     venceHoras,
+    motivoCancelacion,
   );
   @override
   bool operator ==(Object other) =>
@@ -6122,7 +6327,8 @@ class TareasProgramada extends DataClass
           other.estado == this.estado &&
           other.asignadaA == this.asignadaA &&
           other.origenId == this.origenId &&
-          other.venceHoras == this.venceHoras);
+          other.venceHoras == this.venceHoras &&
+          other.motivoCancelacion == this.motivoCancelacion);
 }
 
 class TareasProgramadasCompanion extends UpdateCompanion<TareasProgramada> {
@@ -6136,6 +6342,7 @@ class TareasProgramadasCompanion extends UpdateCompanion<TareasProgramada> {
   final Value<String?> asignadaA;
   final Value<String?> origenId;
   final Value<int?> venceHoras;
+  final Value<String?> motivoCancelacion;
   final Value<int> rowid;
   const TareasProgramadasCompanion({
     this.id = const Value.absent(),
@@ -6148,6 +6355,7 @@ class TareasProgramadasCompanion extends UpdateCompanion<TareasProgramada> {
     this.asignadaA = const Value.absent(),
     this.origenId = const Value.absent(),
     this.venceHoras = const Value.absent(),
+    this.motivoCancelacion = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TareasProgramadasCompanion.insert({
@@ -6161,6 +6369,7 @@ class TareasProgramadasCompanion extends UpdateCompanion<TareasProgramada> {
     this.asignadaA = const Value.absent(),
     this.origenId = const Value.absent(),
     this.venceHoras = const Value.absent(),
+    this.motivoCancelacion = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        vehiculoId = Value(vehiculoId),
@@ -6176,6 +6385,7 @@ class TareasProgramadasCompanion extends UpdateCompanion<TareasProgramada> {
     Expression<String>? asignadaA,
     Expression<String>? origenId,
     Expression<int>? venceHoras,
+    Expression<String>? motivoCancelacion,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -6189,6 +6399,7 @@ class TareasProgramadasCompanion extends UpdateCompanion<TareasProgramada> {
       if (asignadaA != null) 'asignada_a': asignadaA,
       if (origenId != null) 'origen_id': origenId,
       if (venceHoras != null) 'vence_horas': venceHoras,
+      if (motivoCancelacion != null) 'motivo_cancelacion': motivoCancelacion,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6204,6 +6415,7 @@ class TareasProgramadasCompanion extends UpdateCompanion<TareasProgramada> {
     Value<String?>? asignadaA,
     Value<String?>? origenId,
     Value<int?>? venceHoras,
+    Value<String?>? motivoCancelacion,
     Value<int>? rowid,
   }) {
     return TareasProgramadasCompanion(
@@ -6217,6 +6429,7 @@ class TareasProgramadasCompanion extends UpdateCompanion<TareasProgramada> {
       asignadaA: asignadaA ?? this.asignadaA,
       origenId: origenId ?? this.origenId,
       venceHoras: venceHoras ?? this.venceHoras,
+      motivoCancelacion: motivoCancelacion ?? this.motivoCancelacion,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6254,6 +6467,9 @@ class TareasProgramadasCompanion extends UpdateCompanion<TareasProgramada> {
     if (venceHoras.present) {
       map['vence_horas'] = Variable<int>(venceHoras.value);
     }
+    if (motivoCancelacion.present) {
+      map['motivo_cancelacion'] = Variable<String>(motivoCancelacion.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6273,6 +6489,7 @@ class TareasProgramadasCompanion extends UpdateCompanion<TareasProgramada> {
           ..write('asignadaA: $asignadaA, ')
           ..write('origenId: $origenId, ')
           ..write('venceHoras: $venceHoras, ')
+          ..write('motivoCancelacion: $motivoCancelacion, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -9670,7 +9887,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
   late final EstadoSync estadoSync = EstadoSync(this);
   Selectable<FlotaResult> flota() {
     return customSelect(
-      'SELECT v.id, v.tipo, v.placa, v.marca, v.modelo, v.anio, v.vin, v.configuracion, v.conductor_id, (SELECT u.nombre FROM usuarios AS u WHERE u.id = v.conductor_id) AS conductor, coalesce(max(v.km_actual, (SELECT max(l.km) FROM lecturas_km AS l WHERE l.vehiculo_id = v.id AND NOT l.por_revisar AND l.anulado_por IS NULL)), v.km_actual) AS km, nullif(max(coalesce(v.horas_actual, 0), coalesce((SELECT max(l.horas) FROM lecturas_km AS l WHERE l.vehiculo_id = v.id AND NOT l.por_revisar AND l.anulado_por IS NULL), 0)), 0) AS horas, (SELECT r.placa FROM acoples AS a INNER JOIN vehiculos AS r ON r.id = a.remolque_id WHERE a.tracto_id = v.id AND a.hasta IS NULL) AS remolque FROM vehiculos AS v WHERE v.activo ORDER BY v.placa',
+      'SELECT v.id, v.tipo, v.placa, v.marca, v.modelo, v.anio, v.vin, v.configuracion, v.conductor_id, v.suspension, v.combustible, (SELECT u.nombre FROM usuarios AS u WHERE u.id = v.conductor_id) AS conductor, coalesce(max(v.km_actual, (SELECT max(l.km) FROM lecturas_km AS l WHERE l.vehiculo_id = v.id AND NOT l.por_revisar AND l.anulado_por IS NULL)), v.km_actual) AS km, nullif(max(coalesce(v.horas_actual, 0), coalesce((SELECT max(l.horas) FROM lecturas_km AS l WHERE l.vehiculo_id = v.id AND NOT l.por_revisar AND l.anulado_por IS NULL), 0)), 0) AS horas, (SELECT r.placa FROM acoples AS a INNER JOIN vehiculos AS r ON r.id = a.remolque_id WHERE a.tracto_id = v.id AND a.hasta IS NULL) AS remolque FROM vehiculos AS v WHERE v.activo ORDER BY v.placa',
       variables: [],
       readsFrom: {this.vehiculos, this.usuarios, this.lecturasKm, this.acoples},
     ).map(
@@ -9684,6 +9901,8 @@ abstract class _$BaseLocal extends GeneratedDatabase {
         vin: row.readNullable<String>('vin'),
         configuracion: row.readNullable<String>('configuracion'),
         conductorId: row.readNullable<String>('conductor_id'),
+        suspension: row.read<String>('suspension'),
+        combustible: row.read<String>('combustible'),
         conductor: row.readNullable<String>('conductor'),
         km: row.read<int>('km'),
         horas: row.readNullable<int>('horas'),
@@ -9694,7 +9913,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
 
   Selectable<TareasAbiertasResult> tareasAbiertas() {
     return customSelect(
-      'SELECT t.id, t.vehiculo_id, t.posicion_id, t.vence_km, t.vence_fecha, t.vence_horas, t.asignada_a, p.nombre AS tarea, p.intervalo_km, p.km_tras_disparo, p.intervalo_dias, p.intervalo_horas, p.aviso_pct, p.datos_requeridos, p.sistema, pos.nombre AS posicion, pos.eje, u.nombre AS tecnico FROM tareas_programadas AS t INNER JOIN plantillas_tarea AS p ON p.id = t.plantilla_id LEFT JOIN posiciones AS pos ON pos.id = t.posicion_id LEFT JOIN usuarios AS u ON u.id = t.asignada_a WHERE t.estado IN (\'pendiente\', \'asignada\') AND NOT EXISTS (SELECT 1 AS _c0 FROM intervenciones AS i WHERE i.tarea_id = t.id AND i.anulado_por IS NULL AND NOT (i.tipo = \'tarea\' AND coalesce(i.resultado, \'\') = \'rechazado\'))',
+      'SELECT t.id, t.vehiculo_id, t.posicion_id, t.vence_km, t.vence_fecha, t.vence_horas, t.asignada_a, t.plantilla_id, p.nombre AS tarea, p.intervalo_km, p.km_tras_disparo, p.intervalo_dias, p.intervalo_horas, p.aviso_pct, p.datos_requeridos, p.sistema, pos.nombre AS posicion, pos.eje, u.nombre AS tecnico FROM tareas_programadas AS t INNER JOIN plantillas_tarea AS p ON p.id = t.plantilla_id LEFT JOIN posiciones AS pos ON pos.id = t.posicion_id LEFT JOIN usuarios AS u ON u.id = t.asignada_a WHERE t.estado IN (\'pendiente\', \'asignada\') AND NOT EXISTS (SELECT 1 AS _c0 FROM intervenciones AS i WHERE i.tarea_id = t.id AND i.anulado_por IS NULL AND NOT (i.tipo = \'tarea\' AND coalesce(i.resultado, \'\') = \'rechazado\'))',
       variables: [],
       readsFrom: {
         this.tareasProgramadas,
@@ -9712,6 +9931,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
         venceFecha: row.readNullable<String>('vence_fecha'),
         venceHoras: row.readNullable<int>('vence_horas'),
         asignadaA: row.readNullable<String>('asignada_a'),
+        plantillaId: row.read<String>('plantilla_id'),
         tarea: row.read<String>('tarea'),
         intervaloKm: row.readNullable<int>('intervalo_km'),
         kmTrasDisparo: row.readNullable<int>('km_tras_disparo'),
@@ -9846,7 +10066,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
 
   Selectable<PiezaInstaladaResult> piezaInstalada(String posicion) {
     return customSelect(
-      'SELECT i.id AS instalacion, i.pieza_id, p.tipo_pieza_id, tp.nombre AS tipo, p.codigo, p.marca, p.referencia, i.desde, i.km_desde FROM instalaciones AS i INNER JOIN piezas AS p ON p.id = i.pieza_id INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id WHERE i.posicion_id = ?1 AND i.hasta IS NULL ORDER BY i.por_revisar, i.desde DESC LIMIT 1',
+      'SELECT i.id AS instalacion, i.pieza_id, p.tipo_pieza_id, tp.nombre AS tipo, p.codigo, p.marca, p.referencia, p.costo_cop, i.desde, i.km_desde FROM instalaciones AS i INNER JOIN piezas AS p ON p.id = i.pieza_id INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id WHERE i.posicion_id = ?1 AND i.hasta IS NULL ORDER BY i.por_revisar, i.desde DESC LIMIT 1',
       variables: [Variable<String>(posicion)],
       readsFrom: {this.instalaciones, this.piezas, this.tiposPieza},
     ).map(
@@ -9858,6 +10078,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
         codigo: row.readNullable<String>('codigo'),
         marca: row.readNullable<String>('marca'),
         referencia: row.readNullable<String>('referencia'),
+        costoCop: row.readNullable<double>('costo_cop'),
         desde: row.read<String>('desde'),
         kmDesde: row.read<int>('km_desde'),
       ),
@@ -9903,10 +10124,18 @@ abstract class _$BaseLocal extends GeneratedDatabase {
     );
   }
 
-  Selectable<BuscarPiezasResult> buscarPiezas(String texto, String lugar) {
+  Selectable<BuscarPiezasResult> buscarPiezas(
+    String texto,
+    String lugar,
+    bool sinPrecio,
+  ) {
     return customSelect(
-      'SELECT p.id, p.codigo, p.marca, p.referencia, tp.nombre AS tipo, v.placa, pos.nombre AS posicion, CASE WHEN i.id IS NOT NULL THEN \'instalada\' WHEN p.estado = \'en_bodega\' THEN \'en_bodega\' ELSE \'retirada\' END AS lugar FROM piezas AS p INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id LEFT JOIN instalaciones AS i ON i.pieza_id = p.id AND i.hasta IS NULL LEFT JOIN posiciones AS pos ON pos.id = i.posicion_id LEFT JOIN vehiculos AS v ON v.id = pos.vehiculo_id WHERE coalesce(p.codigo, \'\') || \' \' || coalesce(p.marca, \'\') || \' \' || tp.nombre LIKE \'%\' || ?1 || \'%\' AND lugar = ?2 GROUP BY p.id ORDER BY p.codigo LIMIT 100',
-      variables: [Variable<String>(texto), Variable<String>(lugar)],
+      'SELECT p.id, p.codigo, p.marca, p.referencia, p.costo_cop, tp.nombre AS tipo, v.placa, pos.nombre AS posicion, CASE WHEN i.id IS NOT NULL THEN \'instalada\' WHEN p.estado = \'en_bodega\' THEN \'en_bodega\' ELSE \'retirada\' END AS lugar FROM piezas AS p INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id LEFT JOIN instalaciones AS i ON i.pieza_id = p.id AND i.hasta IS NULL LEFT JOIN posiciones AS pos ON pos.id = i.posicion_id LEFT JOIN vehiculos AS v ON v.id = pos.vehiculo_id WHERE coalesce(p.codigo, \'\') || \' \' || coalesce(p.marca, \'\') || \' \' || tp.nombre LIKE \'%\' || ?1 || \'%\' AND lugar = ?2 AND (NOT ?3 OR p.costo_cop IS NULL) GROUP BY p.id ORDER BY p.codigo LIMIT 100',
+      variables: [
+        Variable<String>(texto),
+        Variable<String>(lugar),
+        Variable<bool>(sinPrecio),
+      ],
       readsFrom: {
         this.piezas,
         this.tiposPieza,
@@ -9920,10 +10149,66 @@ abstract class _$BaseLocal extends GeneratedDatabase {
         codigo: row.readNullable<String>('codigo'),
         marca: row.readNullable<String>('marca'),
         referencia: row.readNullable<String>('referencia'),
+        costoCop: row.readNullable<double>('costo_cop'),
         tipo: row.read<String>('tipo'),
         placa: row.readNullable<String>('placa'),
         posicion: row.readNullable<String>('posicion'),
         lugar: row.read<String>('lugar'),
+      ),
+    );
+  }
+
+  Selectable<ResumenRepuestosResult> resumenRepuestos() {
+    return customSelect(
+      'SELECT lugar, count(*) AS cuantos, coalesce(sum(costo_cop), 0) AS costo, sum(costo_cop IS NULL) AS sin_precio FROM (SELECT p.costo_cop, CASE WHEN EXISTS (SELECT 1 AS _c0 FROM instalaciones AS i WHERE i.pieza_id = p.id AND i.hasta IS NULL) THEN \'instalada\' WHEN p.estado = \'en_bodega\' THEN \'en_bodega\' ELSE \'retirada\' END AS lugar FROM piezas AS p) GROUP BY lugar',
+      variables: [],
+      readsFrom: {this.piezas, this.instalaciones},
+    ).map(
+      (QueryRow row) => ResumenRepuestosResult(
+        lugar: row.read<String>('lugar'),
+        cuantos: row.read<int>('cuantos'),
+        costo: row.read<double>('costo'),
+        sinPrecio: row.readNullable<int>('sin_precio'),
+      ),
+    );
+  }
+
+  Selectable<RepuestosDeResult> repuestosDe(String vehiculo) {
+    return customSelect(
+      'SELECT p.id, p.codigo, p.marca, p.referencia, p.costo_cop, tp.nombre AS tipo, pos.nombre AS posicion, i.km_desde FROM instalaciones AS i INNER JOIN piezas AS p ON p.id = i.pieza_id INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id INNER JOIN posiciones AS pos ON pos.id = i.posicion_id WHERE pos.vehiculo_id = ?1 AND i.hasta IS NULL AND NOT i.por_revisar ORDER BY tp.nombre, pos.eje, pos.nombre',
+      variables: [Variable<String>(vehiculo)],
+      readsFrom: {
+        this.piezas,
+        this.tiposPieza,
+        this.posiciones,
+        this.instalaciones,
+      },
+    ).map(
+      (QueryRow row) => RepuestosDeResult(
+        id: row.read<String>('id'),
+        codigo: row.readNullable<String>('codigo'),
+        marca: row.readNullable<String>('marca'),
+        referencia: row.readNullable<String>('referencia'),
+        costoCop: row.readNullable<double>('costo_cop'),
+        tipo: row.read<String>('tipo'),
+        posicion: row.read<String>('posicion'),
+        kmDesde: row.read<int>('km_desde'),
+      ),
+    );
+  }
+
+  Selectable<DuracionPorMarcaResult> duracionPorMarca() {
+    return customSelect(
+      'SELECT tp.nombre AS tipo, trim(p.marca) AS marca, count(*) AS piezas, avg(i.km_hasta - i.km_desde) AS km, sum(CASE WHEN p.costo_cop IS NOT NULL THEN p.costo_cop END) * 1000.0 / nullif(sum(CASE WHEN p.costo_cop IS NOT NULL THEN i.km_hasta - i.km_desde END), 0) AS costo_mil_km FROM instalaciones AS i INNER JOIN piezas AS p ON p.id = i.pieza_id INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id WHERE i.hasta IS NOT NULL AND NOT i.por_revisar AND i.km_hasta > i.km_desde AND i.motivo_retiro = \'Desgaste\' AND trim(coalesce(p.marca, \'\')) <> \'\' GROUP BY tp.nombre, upper(trim(p.marca)) ORDER BY tp.nombre, km DESC',
+      variables: [],
+      readsFrom: {this.tiposPieza, this.piezas, this.instalaciones},
+    ).map(
+      (QueryRow row) => DuracionPorMarcaResult(
+        tipo: row.read<String>('tipo'),
+        marca: row.readNullable<String>('marca'),
+        piezas: row.read<int>('piezas'),
+        km: row.readNullable<double>('km'),
+        costoMilKm: row.readNullable<double>('costo_mil_km'),
       ),
     );
   }
@@ -10145,12 +10430,14 @@ typedef $EmpresasCreateCompanionBuilder =
     EmpresasCompanion Function({
       required String id,
       required String nombre,
+      Value<bool> comparteDesgaste,
       Value<int> rowid,
     });
 typedef $EmpresasUpdateCompanionBuilder =
     EmpresasCompanion Function({
       Value<String> id,
       Value<String> nombre,
+      Value<bool> comparteDesgaste,
       Value<int> rowid,
     });
 
@@ -10169,6 +10456,11 @@ class $EmpresasFilterComposer extends Composer<_$BaseLocal, Empresas> {
 
   ColumnFilters<String> get nombre => $composableBuilder(
     column: $table.nombre,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get comparteDesgaste => $composableBuilder(
+    column: $table.comparteDesgaste,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -10190,6 +10482,11 @@ class $EmpresasOrderingComposer extends Composer<_$BaseLocal, Empresas> {
     column: $table.nombre,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get comparteDesgaste => $composableBuilder(
+    column: $table.comparteDesgaste,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $EmpresasAnnotationComposer extends Composer<_$BaseLocal, Empresas> {
@@ -10205,6 +10502,11 @@ class $EmpresasAnnotationComposer extends Composer<_$BaseLocal, Empresas> {
 
   GeneratedColumn<String> get nombre =>
       $composableBuilder(column: $table.nombre, builder: (column) => column);
+
+  GeneratedColumn<bool> get comparteDesgaste => $composableBuilder(
+    column: $table.comparteDesgaste,
+    builder: (column) => column,
+  );
 }
 
 class $EmpresasTableManager
@@ -10237,16 +10539,24 @@ class $EmpresasTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> nombre = const Value.absent(),
+                Value<bool> comparteDesgaste = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
-              }) => EmpresasCompanion(id: id, nombre: nombre, rowid: rowid),
+              }) => EmpresasCompanion(
+                id: id,
+                nombre: nombre,
+                comparteDesgaste: comparteDesgaste,
+                rowid: rowid,
+              ),
           createCompanionCallback:
               ({
                 required String id,
                 required String nombre,
+                Value<bool> comparteDesgaste = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EmpresasCompanion.insert(
                 id: id,
                 nombre: nombre,
+                comparteDesgaste: comparteDesgaste,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -10505,6 +10815,8 @@ typedef $VehiculosCreateCompanionBuilder =
       Value<bool> activo,
       Value<String?> conductorId,
       Value<int?> horasActual,
+      Value<String> suspension,
+      Value<String> combustible,
       Value<int> rowid,
     });
 typedef $VehiculosUpdateCompanionBuilder =
@@ -10521,6 +10833,8 @@ typedef $VehiculosUpdateCompanionBuilder =
       Value<bool> activo,
       Value<String?> conductorId,
       Value<int?> horasActual,
+      Value<String> suspension,
+      Value<String> combustible,
       Value<int> rowid,
     });
 
@@ -10589,6 +10903,16 @@ class $VehiculosFilterComposer extends Composer<_$BaseLocal, Vehiculos> {
 
   ColumnFilters<int> get horasActual => $composableBuilder(
     column: $table.horasActual,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get suspension => $composableBuilder(
+    column: $table.suspension,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get combustible => $composableBuilder(
+    column: $table.combustible,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -10660,6 +10984,16 @@ class $VehiculosOrderingComposer extends Composer<_$BaseLocal, Vehiculos> {
     column: $table.horasActual,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get suspension => $composableBuilder(
+    column: $table.suspension,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get combustible => $composableBuilder(
+    column: $table.combustible,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $VehiculosAnnotationComposer extends Composer<_$BaseLocal, Vehiculos> {
@@ -10711,6 +11045,16 @@ class $VehiculosAnnotationComposer extends Composer<_$BaseLocal, Vehiculos> {
     column: $table.horasActual,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get suspension => $composableBuilder(
+    column: $table.suspension,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get combustible => $composableBuilder(
+    column: $table.combustible,
+    builder: (column) => column,
+  );
 }
 
 class $VehiculosTableManager
@@ -10753,6 +11097,8 @@ class $VehiculosTableManager
                 Value<bool> activo = const Value.absent(),
                 Value<String?> conductorId = const Value.absent(),
                 Value<int?> horasActual = const Value.absent(),
+                Value<String> suspension = const Value.absent(),
+                Value<String> combustible = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => VehiculosCompanion(
                 id: id,
@@ -10767,6 +11113,8 @@ class $VehiculosTableManager
                 activo: activo,
                 conductorId: conductorId,
                 horasActual: horasActual,
+                suspension: suspension,
+                combustible: combustible,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -10783,6 +11131,8 @@ class $VehiculosTableManager
                 Value<bool> activo = const Value.absent(),
                 Value<String?> conductorId = const Value.absent(),
                 Value<int?> horasActual = const Value.absent(),
+                Value<String> suspension = const Value.absent(),
+                Value<String> combustible = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => VehiculosCompanion.insert(
                 id: id,
@@ -10797,6 +11147,8 @@ class $VehiculosTableManager
                 activo: activo,
                 conductorId: conductorId,
                 horasActual: horasActual,
+                suspension: suspension,
+                combustible: combustible,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -13034,6 +13386,7 @@ typedef $TareasProgramadasCreateCompanionBuilder =
       Value<String?> asignadaA,
       Value<String?> origenId,
       Value<int?> venceHoras,
+      Value<String?> motivoCancelacion,
       Value<int> rowid,
     });
 typedef $TareasProgramadasUpdateCompanionBuilder =
@@ -13048,6 +13401,7 @@ typedef $TareasProgramadasUpdateCompanionBuilder =
       Value<String?> asignadaA,
       Value<String?> origenId,
       Value<int?> venceHoras,
+      Value<String?> motivoCancelacion,
       Value<int> rowid,
     });
 
@@ -13107,6 +13461,11 @@ class $TareasProgramadasFilterComposer
 
   ColumnFilters<int> get venceHoras => $composableBuilder(
     column: $table.venceHoras,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get motivoCancelacion => $composableBuilder(
+    column: $table.motivoCancelacion,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -13169,6 +13528,11 @@ class $TareasProgramadasOrderingComposer
     column: $table.venceHoras,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get motivoCancelacion => $composableBuilder(
+    column: $table.motivoCancelacion,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $TareasProgramadasAnnotationComposer
@@ -13219,6 +13583,11 @@ class $TareasProgramadasAnnotationComposer
     column: $table.venceHoras,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get motivoCancelacion => $composableBuilder(
+    column: $table.motivoCancelacion,
+    builder: (column) => column,
+  );
 }
 
 class $TareasProgramadasTableManager
@@ -13262,6 +13631,7 @@ class $TareasProgramadasTableManager
                 Value<String?> asignadaA = const Value.absent(),
                 Value<String?> origenId = const Value.absent(),
                 Value<int?> venceHoras = const Value.absent(),
+                Value<String?> motivoCancelacion = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TareasProgramadasCompanion(
                 id: id,
@@ -13274,6 +13644,7 @@ class $TareasProgramadasTableManager
                 asignadaA: asignadaA,
                 origenId: origenId,
                 venceHoras: venceHoras,
+                motivoCancelacion: motivoCancelacion,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -13288,6 +13659,7 @@ class $TareasProgramadasTableManager
                 Value<String?> asignadaA = const Value.absent(),
                 Value<String?> origenId = const Value.absent(),
                 Value<int?> venceHoras = const Value.absent(),
+                Value<String?> motivoCancelacion = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TareasProgramadasCompanion.insert(
                 id: id,
@@ -13300,6 +13672,7 @@ class $TareasProgramadasTableManager
                 asignadaA: asignadaA,
                 origenId: origenId,
                 venceHoras: venceHoras,
+                motivoCancelacion: motivoCancelacion,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -15119,6 +15492,8 @@ class FlotaResult {
   final String? vin;
   final String? configuracion;
   final String? conductorId;
+  final String suspension;
+  final String combustible;
   final String? conductor;
   final int km;
   final int? horas;
@@ -15133,6 +15508,8 @@ class FlotaResult {
     this.vin,
     this.configuracion,
     this.conductorId,
+    required this.suspension,
+    required this.combustible,
     this.conductor,
     required this.km,
     this.horas,
@@ -15148,6 +15525,7 @@ class TareasAbiertasResult {
   final String? venceFecha;
   final int? venceHoras;
   final String? asignadaA;
+  final String plantillaId;
   final String tarea;
   final int? intervaloKm;
   final int? kmTrasDisparo;
@@ -15167,6 +15545,7 @@ class TareasAbiertasResult {
     this.venceFecha,
     this.venceHoras,
     this.asignadaA,
+    required this.plantillaId,
     required this.tarea,
     this.intervaloKm,
     this.kmTrasDisparo,
@@ -15248,6 +15627,7 @@ class PiezaInstaladaResult {
   final String? codigo;
   final String? marca;
   final String? referencia;
+  final double? costoCop;
   final String desde;
   final int kmDesde;
   PiezaInstaladaResult({
@@ -15258,6 +15638,7 @@ class PiezaInstaladaResult {
     this.codigo,
     this.marca,
     this.referencia,
+    this.costoCop,
     required this.desde,
     required this.kmDesde,
   });
@@ -15297,6 +15678,7 @@ class BuscarPiezasResult {
   final String? codigo;
   final String? marca;
   final String? referencia;
+  final double? costoCop;
   final String tipo;
   final String? placa;
   final String? posicion;
@@ -15306,10 +15688,60 @@ class BuscarPiezasResult {
     this.codigo,
     this.marca,
     this.referencia,
+    this.costoCop,
     required this.tipo,
     this.placa,
     this.posicion,
     required this.lugar,
+  });
+}
+
+class ResumenRepuestosResult {
+  final String lugar;
+  final int cuantos;
+  final double costo;
+  final int? sinPrecio;
+  ResumenRepuestosResult({
+    required this.lugar,
+    required this.cuantos,
+    required this.costo,
+    this.sinPrecio,
+  });
+}
+
+class RepuestosDeResult {
+  final String id;
+  final String? codigo;
+  final String? marca;
+  final String? referencia;
+  final double? costoCop;
+  final String tipo;
+  final String posicion;
+  final int kmDesde;
+  RepuestosDeResult({
+    required this.id,
+    this.codigo,
+    this.marca,
+    this.referencia,
+    this.costoCop,
+    required this.tipo,
+    required this.posicion,
+    required this.kmDesde,
+  });
+}
+
+class DuracionPorMarcaResult {
+  final String tipo;
+  final String? marca;
+  final int piezas;
+  final double? km;
+  final double? costoMilKm;
+  DuracionPorMarcaResult({
+    required this.tipo,
+    this.marca,
+    required this.piezas,
+    this.km,
+    this.costoMilKm,
   });
 }
 

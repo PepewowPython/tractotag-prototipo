@@ -161,9 +161,11 @@ const [hecho, repetido] = [randomUUID(), randomUUID()];
 await enviar(tecnico, ['intervenciones', 'insert', hecho, trabajo({ tarea_id: tarea, km: 1200 })]);
 let lista = await aceites();
 const siguiente = lista.find((t) => t.origen_id === hecho);
-const fecha = new Date(Date.parse(AHORA.slice(0, 10)) + aceite.intervalo_dias * 86400000).toISOString().slice(0, 10);
+// El día depende de la zona horaria de la base: Bogotá con Docker Compose, UTC en otros ambientes. De noche no son el mismo.
+const fechas = ['UTC', 'America/Bogota'].map((timeZone) => new Date(AHORA).toLocaleDateString('en-CA', { timeZone }))
+  .map((dia) => new Date(Date.parse(dia) + aceite.intervalo_dias * 86400000).toISOString().slice(0, 10));
 ok(lista.length === 2 && lista.find((t) => t.id === tarea).estado === 'cerrada' && siguiente?.vence_km === 1200 + aceite.intervalo_km
-   && siguiente.vence_fecha === fecha, 'cierra la tarea y programa la siguiente desde el km y la fecha reales');
+   && fechas.includes(siguiente.vence_fecha), 'cierra la tarea y programa la siguiente desde el km y la fecha reales');
 pasa(await enviar(tecnico, ['intervenciones', 'insert', repetido, trabajo({ tarea_id: tarea, km: 1250 })]), 1, 'un segundo registro de la misma tarea se acepta');
 ok((await aceites()).length === 2, 'pero no programa otra siguiente');
 await enviar(tecnico, ['intervenciones', 'anular', hecho, { motivo_anulacion: 'duplicado' }]);

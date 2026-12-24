@@ -8,6 +8,7 @@ import { Publico } from './auth/sesion';
 import { ErroresFilter } from './comun/errores.filter';
 import { CONFIG, Config, leerConfig } from './config';
 import { DbService } from './db/db.service';
+import { EmpresaController } from './empresa/empresa.controller';
 import { SyncController } from './sync/sync.controller';
 import { TareasController } from './mantenimiento/tareas.controller';
 import { VehiculosController } from './vehiculos/vehiculos.controller';
@@ -43,7 +44,7 @@ class HealthController {
 @Module({
   imports: [JwtModule.register({ secret: config.jwtSecret, signOptions: { algorithm: 'HS256' }, verifyOptions: { algorithms: ['HS256'] } })],
   controllers: [HealthController, AuthController, SyncController, TareasController, VehiculosController, PiezasController, CatalogoController,
-    UsuariosController, ArchivosController, FotosController, HistorialController, ReportesController, DispositivosController],
+    UsuariosController, ArchivosController, FotosController, HistorialController, ReportesController, DispositivosController, EmpresaController],
   providers: [
     { provide: CONFIG, useValue: config },
     DbService,

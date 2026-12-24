@@ -34,11 +34,20 @@ android {
         versionName = flutter.versionName
     }
 
+    // Llave fija, para que Android instale una versión sobre la anterior (ADR 021). Sin ella se firma con la de prueba.
+    val llave = System.getenv("TRACTOTAG_LLAVE")
+    if (llave != null) {
+        signingConfigs.create("propia") {
+            storeFile = file(llave)
+            storePassword = System.getenv("TRACTOTAG_LLAVE_CLAVE")
+            keyAlias = "tractotag"
+            keyPassword = System.getenv("TRACTOTAG_LLAVE_CLAVE")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (llave != null) "propia" else "debug")
         }
     }
 }

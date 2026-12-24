@@ -11,12 +11,20 @@ import { entero, esObjeto, texto, uuid } from '../comun/validar';
 // El kilometraje no se edita aquí: vive en lecturas_km (RF-03).
 const VER = ['tecnico', 'jefe_taller', 'administrador'] as const;
 const EDITAR = ['jefe_taller', 'administrador'] as const;
-const CAMPOS_EDITABLES = ['placa', 'marca', 'modelo', 'anio', 'vin', 'activo', 'conductor_id'] as const;
+const CAMPOS_EDITABLES = ['placa', 'marca', 'modelo', 'anio', 'vin', 'activo', 'conductor_id', 'suspension', 'combustible'] as const;
 
 function tipo(v: unknown): 'tractocamion' | 'remolque' {
   if (v !== 'tractocamion' && v !== 'remolque') throw new BadRequestException('tipo debe ser tractocamion o remolque');
   return v;
 }
+
+function unoDe<T extends string>(v: unknown, campo: string, opciones: readonly T[]): T {
+  if (!opciones.includes(v as T)) throw new BadRequestException(`${campo} debe ser ${opciones.join(' o ')}`);
+  return v as T;
+}
+// La suspensión trasera y el combustible deciden qué posiciones tiene el vehículo (RF-27).
+const suspensionValida = (v: unknown) => unoDe(v, 'suspension', ['ballesta', 'neumatica'] as const);
+const combustibleValido = (v: unknown) => unoDe(v, 'combustible', ['diesel', 'gas'] as const);
 
 function opcionalTexto(v: unknown, campo: string, max: number): string | null {
   return opcional(v, (x) => texto(x, campo, max));
@@ -43,7 +51,7 @@ export class VehiculosController {
     const activos = activo !== 'false';
     return this.db.enSesion(sesion, async (c) => {
       const r = await c.query(
-        `SELECT id, tipo, placa, marca, modelo, anio, vin, configuracion, km_actual, horas_actual, activo, conductor_id
+        `SELECT id, tipo, placa, marca, modelo, anio, vin, configuracion, km_actual, horas_actual, activo, conductor_id, suspension, combustible
          FROM tt.vehiculos WHERE activo = $1 AND ($2::text IS NULL OR placa > $2::text)
          ORDER BY placa LIMIT ${POR_PAGINA + 1}`,
         [activos, leerCursor(pagina)],
@@ -58,7 +66,7 @@ export class VehiculosController {
     const vehiculoId = uuid(id, 'id');
     return this.db.enSesion(sesion, async (c) => {
       const r = await c.query(
-        `SELECT id, tipo, placa, marca, modelo, anio, vin, configuracion, km_actual, horas_actual, activo, conductor_id
+        `SELECT id, tipo, placa, marca, modelo, anio, vin, configuracion, km_actual, horas_actual, activo, conductor_id, suspension, combustible
          FROM tt.vehiculos WHERE id = $1`,
         [vehiculoId],
       );
@@ -94,11 +102,13 @@ export class VehiculosController {
 
     return this.db.escribir(sesion, async (c) => {
       const insertado = await traducirErrorDb(() => c.query(
-        `INSERT INTO tt.vehiculos (id, empresa_id, tipo, placa, marca, modelo, anio, vin, configuracion, creado_por)
-         VALUES (coalesce($10::uuid, tt.uuid_v7()), $1, $2, $3, $4, $5, $6, $7, $8, $9)
-         RETURNING id, tipo, placa, marca, modelo, anio, vin, configuracion, km_actual, horas_actual, activo, conductor_id`,
+        `INSERT INTO tt.vehiculos (id, empresa_id, tipo, placa, marca, modelo, anio, vin, configuracion, creado_por, suspension, combustible)
+         VALUES (coalesce($10::uuid, tt.uuid_v7()), $1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $12)
+         RETURNING id, tipo, placa, marca, modelo, anio, vin, configuracion, km_actual, horas_actual, activo, conductor_id, suspension, combustible`,
         [sesion.empresaId, t, placa, opcionalTexto(body.marca, 'marca', 60), opcionalTexto(body.modelo, 'modelo', 60),
-         anio, opcionalTexto(body.vin, 'vin', 40), configuracion, sesion.usuarioId, idOpcional(body.id)],
+         anio, opcionalTexto(body.vin, 'vin', 40), configuracion, sesion.usuarioId, idOpcional(body.id),
+         body.suspension === undefined ? 'ballesta' : suspensionValida(body.suspension),
+         body.combustible === undefined ? 'diesel' : combustibleValido(body.combustible)],
       ));
       const vehiculo = insertado.rows[0];
       if (kmInicial > 0) {
@@ -134,6 +144,8 @@ export class VehiculosController {
       valores.activo = body.activo;
     }
 
+    if ('suspension' in body) valores.suspension = suspensionValida(body.suspension);
+    if ('combustible' in body) valores.combustible = combustibleValido(body.combustible);
     // RF-22: el conductor solo ve este vehículo y su remolque. La base comprueba que sea un conductor activo.
     if ('conductor_id' in body) valores.conductor_id = opcional(body.conductor_id, (x) => uuid(x, 'conductor_id'));
 
@@ -142,7 +154,7 @@ export class VehiculosController {
     return this.db.escribir(sesion, async (c) => {
       const r = await traducirErrorDb(() => c.query(
         `UPDATE tt.vehiculos SET ${asignaciones}, actualizado_en = now() WHERE id = $1
-         RETURNING id, tipo, placa, marca, modelo, anio, vin, configuracion, km_actual, horas_actual, activo, conductor_id`,
+         RETURNING id, tipo, placa, marca, modelo, anio, vin, configuracion, km_actual, horas_actual, activo, conductor_id, suspension, combustible`,
         [vehiculoId, ...claves.map((k) => valores[k])],
       ));
       if (r.rowCount === 0) throw new NotFoundException('El vehículo no existe en su empresa');

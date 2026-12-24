@@ -26,6 +26,15 @@ Se puede mostrar con datos ficticios. **No se deben cargar datos de personas rea
 | **Suprimir los datos de una persona.** Hoy un usuario solo se desactiva: su nombre y contacto siguen en la base y en la bitácora. El artículo 15 permite pedir la supresión y Google Play exige poder borrar la cuenta. Hay que decidir si se anonimiza y se conservan los trabajos | Abogado decide, luego código |
 | Manual interno para atender consultas y reclamos (artículo 18, literal f) | Dueño |
 
+## Datos de desgaste (RF-29)
+
+La app guarda cuánto dura cada repuesto y el administrador puede autorizar promedios. Está apagado para todas las empresas y no se vende nada. Antes de vender el primero:
+
+- El contrato con cada empresa debe decir qué se comparte, para qué y cómo se retira. La política actual no lo menciona.
+- Preguntar si un promedio de 5 empresas y 30 repuestos basta para considerarlo anónimo, y si la duración de los repuestos puede ser secreto empresarial del cliente.
+- Preguntar si publicar cuánto dura una marca expone a reclamos del fabricante.
+
+
 ## El borrador promete cosas que hoy no existen
 
 `docs/borrador-de-politica-de-datos-y-terminos-de-uso.md` no se debe firmar mientras falten:
