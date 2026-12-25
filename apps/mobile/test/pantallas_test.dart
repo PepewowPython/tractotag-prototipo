@@ -1389,8 +1389,11 @@ void main() {
     final base = await abrir(t);
     await t.tap(find.text('TTA 001'));
     await _asentar(t);
+    // Con los tres botones de Android, "Guardar" queda por encima de ellos.
+    t.view.padding = t.view.viewPadding = const FakeViewPadding(bottom: 96);
     await t.tap(find.text('Actualizar kilometraje'));
     await _asentar(t);
+    expect(t.getRect(find.widgetWithText(FilledButton, 'Guardar')).bottom, lessThanOrEqualTo(740 - 48));
     final campo = find.byKey(const Key('km'));
     String total() => t.widget<Text>(find.byKey(const Key('total'))).data!;
     await t.enterText(campo, '152400');

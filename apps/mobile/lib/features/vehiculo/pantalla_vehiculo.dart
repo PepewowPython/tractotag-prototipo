@@ -850,7 +850,12 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(Medidas.margen, 24, Medidas.margen, Medidas.margen + MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        Medidas.margen,
+        24,
+        Medidas.margen,
+        Medidas.margen + MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

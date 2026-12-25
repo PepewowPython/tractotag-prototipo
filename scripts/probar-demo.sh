@@ -40,10 +40,12 @@ ver 'TDM 101'; foto 2-flota
 tocar 'TDM 101'
 ver 'Actualizar kilometraje'; foto 3-vehiculo
 tocar 'Actualizar kilometraje'
-ver 'Escriba lo que marca el tablero'
+ver 'Total del tablero'
 sleep 2
 "${ADB[@]}" shell input text 412500
 sleep 1
+# En una pantalla baja el teclado tapa "Guardar". Atrás lo cierra; sin teclado cerraría la ventana, por eso se revisa antes.
+if "${ADB[@]}" shell dumpsys input_method | grep -q 'mInputShown=true'; then "${ADB[@]}" shell input keyevent 4; sleep 1; fi
 tocar 'content-desc="Guardar"'
 ver '412.500 km'; foto 4-guardado
 "${ADB[@]}" shell am force-stop "$APP"
