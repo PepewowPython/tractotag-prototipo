@@ -5,6 +5,7 @@ import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
+import '../../core/idioma.dart';
 
 final _urlProvider = FutureProvider.autoDispose.family<String, String>(
   (ref, id) => ref.watch(apiProvider).urlFoto(id),
@@ -20,7 +21,7 @@ class PantallaFotos extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final fotos = ref.watch(fotosProvider(registro)).value ?? const <FotosDeResult>[];
     return Scaffold(
-      appBar: AppBar(title: const Text('Fotos')),
+      appBar: AppBar(title: Text(tr('Fotos'))),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
@@ -28,7 +29,7 @@ class PantallaFotos extends ConsumerWidget {
             _Imagen(f),
             Padding(
               padding: const EdgeInsets.fromLTRB(Medidas.margen, 8, Medidas.margen, 20),
-              child: Text('Tomada ${cuando(DateTime.parse(f.tomadaEn).toLocal())}', style: Theme.of(context).textTheme.bodySmall),
+              child: Text(tr('Tomada {0}', [cuando(DateTime.parse(f.tomadaEn).toLocal())]), style: Theme.of(context).textTheme.bodySmall),
             ),
           ],
         ],
@@ -43,17 +44,17 @@ class _Imagen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    const etiqueta = 'Foto del registro';
+    final etiqueta = tr('Foto del registro');
     if (f.jpeg case final jpeg?) return Image.memory(jpeg, fit: BoxFit.fitWidth, semanticLabel: etiqueta);
     Widget mensaje(String t, [VoidCallback? reintentar]) => Padding(
       padding: const EdgeInsets.fromLTRB(Medidas.margen, Medidas.margen, Medidas.margen, 0),
       child: Aviso(
         t,
         icono: Icons.image_not_supported_outlined,
-        accion: reintentar == null ? null : TextButton(onPressed: reintentar, child: const Text('Intentar de nuevo')),
+        accion: reintentar == null ? null : TextButton(onPressed: reintentar, child: Text(tr('Intentar de nuevo'))),
       ),
     );
-    if (!f.subida) return mensaje('Esta foto todavía no ha llegado desde el celular donde se tomó.');
+    if (!f.subida) return mensaje(tr('Esta foto todavía no ha llegado desde el celular donde se tomó.'));
     void otraVez() => ref.invalidate(_urlProvider(f.id));
     const cargando = AspectRatio(
       aspectRatio: 4 / 3,
@@ -63,13 +64,13 @@ class _Imagen extends ConsumerWidget {
         .watch(_urlProvider(f.id))
         .when(
           loading: () => cargando,
-          error: (_, _) => mensaje('Para ver esta foto necesita señal.', otraVez),
+          error: (_, _) => mensaje(tr('Para ver esta foto necesita señal.'), otraVez),
           data: (url) => Image.network(
             url,
             fit: BoxFit.fitWidth,
             semanticLabel: etiqueta,
             loadingBuilder: (_, hijo, avance) => avance == null ? hijo : cargando,
-            errorBuilder: (_, _, _) => mensaje('No se pudo descargar la foto.', otraVez),
+            errorBuilder: (_, _, _) => mensaje(tr('No se pudo descargar la foto.'), otraVez),
           ),
         );
   }

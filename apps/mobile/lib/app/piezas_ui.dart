@@ -6,6 +6,7 @@ import '../core/domain/vencimientos.dart';
 import '../core/sync/motor_sync.dart';
 import 'proveedores.dart';
 import 'theme.dart';
+import '../core/idioma.dart';
 
 EstadoMantenimiento visual(Estado e) => switch (e) {
   Estado.verde => EstadoMantenimiento.verde,
@@ -13,18 +14,18 @@ EstadoMantenimiento visual(Estado e) => switch (e) {
   Estado.rojo => EstadoMantenimiento.rojo,
 };
 
-String contarFotos(int n) => n == 1 ? '1 foto' : '$n fotos';
+String contarFotos(int n) => n == 1 ? tr('1 foto') : tr('{0} fotos', [n]);
 
 /// "hoy a las 9:05", "ayer a las 16:40", "18/12/2026 a las 8:00"
 String cuando(DateTime f) {
   final ahora = DateTime.now();
   final dias = DateTime.utc(ahora.year, ahora.month, ahora.day).difference(DateTime.utc(f.year, f.month, f.day)).inDays;
   final dia = switch (dias) {
-    0 => 'hoy',
-    1 => 'ayer',
-    _ => '${f.day}/${f.month}/${f.year}',
+    0 => tr('hoy'),
+    1 => tr('ayer'),
+    _ => fechaCorta(f),
   };
-  return '$dia a las ${f.hour}:${f.minute.toString().padLeft(2, '0')}';
+  return tr('{0} a las {1}:{2}', [dia, f.hour, f.minute.toString().padLeft(2, '0')]);
 }
 
 /// Fila de una lista, de borde a borde. Las listas no llevan tarjetas: las separa una línea.
@@ -78,7 +79,7 @@ Future<void> abrirEnlace(BuildContext context, WidgetRef ref, String url) async 
   } on Exception catch (e) {
     debugPrint('Abrir enlace: $e');
   }
-  if (!abierto) mensajes.showSnackBar(const SnackBar(content: Text('No hay una app para abrir el enlace en este celular.')));
+  if (!abierto) mensajes.showSnackBar(SnackBar(content: Text(tr('No hay una app para abrir el enlace en este celular.'))));
 }
 
 /// Estado con color, ícono y texto (nunca solo color).
@@ -135,8 +136,8 @@ class CampoPlaca extends StatelessWidget {
     textCapitalization: TextCapitalization.characters,
     autocorrect: false,
     onChanged: (t) => alCambiar(t.replaceAll(RegExp(r'[\s-]'), '').toUpperCase()),
-    decoration: const InputDecoration(
-      hintText: 'Buscar por placa',
+    decoration: InputDecoration(
+      hintText: tr('Buscar por placa'),
       prefixIcon: Icon(Icons.search),
       fillColor: Colores.fondo,
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(Medidas.radioCampo)), borderSide: BorderSide.none),
@@ -221,7 +222,7 @@ class BotonSync extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(demoProvider)) return Text('Demostración, datos ficticios', style: Theme.of(context).textTheme.bodySmall);
+    if (ref.watch(demoProvider)) return Text(tr('Demostración, datos ficticios'), style: Theme.of(context).textTheme.bodySmall);
     final motor = ref.watch(espacioProvider).value?.motor;
     if (motor == null) return const SizedBox.shrink();
     final (:porEnviar, :porCorregir, :fotos) = ref.watch(pendienteDeEnvioProvider);
@@ -229,16 +230,16 @@ class BotonSync extends ConsumerWidget {
       valueListenable: motor.avance,
       builder: (context, a, _) {
         final (icono, estado) = switch (a) {
-          AvanceSync(enCurso: true) => (Icons.sync, 'Sincronizando'),
-          AvanceSync(problema: Problema.sinConexion) => (Icons.cloud_off_outlined, 'Sin señal'),
-          AvanceSync(problema: Problema.sesionVencida) => (Icons.lock_outline, 'Sesión vencida'),
-          AvanceSync(problema: Problema.servidor) => (Icons.error_outline, 'Error al sincronizar'),
-          _ => (Icons.cloud_done_outlined, 'Sincronizado'),
+          AvanceSync(enCurso: true) => (Icons.sync, tr('Sincronizando')),
+          AvanceSync(problema: Problema.sinConexion) => (Icons.cloud_off_outlined, tr('Sin señal')),
+          AvanceSync(problema: Problema.sesionVencida) => (Icons.lock_outline, tr('Sesión vencida')),
+          AvanceSync(problema: Problema.servidor) => (Icons.error_outline, tr('Error al sincronizar')),
+          _ => (Icons.cloud_done_outlined, tr('Sincronizado')),
         };
         final texto = [
           if (a.enCurso || a.problema != null || porEnviar + porCorregir + fotos == 0) estado,
-          if (porEnviar > 0) '$porEnviar por enviar',
-          if (porCorregir > 0) '$porCorregir por corregir',
+          if (porEnviar > 0) tr('{0} por enviar', [porEnviar]),
+          if (porCorregir > 0) tr('{0} por corregir', [porCorregir]),
           if (fotos > 0) contarFotos(fotos),
         ].join(', ');
         return TextButton.icon(
@@ -267,10 +268,10 @@ class AvisoSesionVencida extends ConsumerWidget {
           : Padding(
               padding: const EdgeInsets.only(bottom: Medidas.separacion),
               child: Aviso(
-                'La sesión venció. Puede seguir trabajando; para enviar los registros, inicie sesión de nuevo.',
+                tr('La sesión venció. Puede seguir trabajando; para enviar los registros, inicie sesión de nuevo.'),
                 icono: Icons.lock_outline,
                 estado: Estado.amarillo,
-                accion: TextButton(onPressed: () => context.push('/login'), child: const Text('Iniciar sesión')),
+                accion: TextButton(onPressed: () => context.push('/login'), child: Text(tr('Iniciar sesión'))),
               ),
             ),
     );

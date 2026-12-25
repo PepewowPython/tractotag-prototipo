@@ -1,27 +1,29 @@
 /// Los tipos de vehículo, sus ejes y su equipo (RF-27, RF-37). Los códigos son los de la base.
 library;
 
-const tiposVehiculo = {
-  'tractocamion': ('Tractocamión', 'Tractocamiones'),
-  'camion': ('Camión', 'Camiones'),
-  'bus': ('Bus', 'Buses'),
-  'remolque': ('Remolque', 'Remolques'),
+import '../idioma.dart';
+
+Map<String, (String, String)> get tiposVehiculo => {
+  'tractocamion': (tr('Tractocamión'), tr('Tractocamiones')),
+  'camion': (tr('Camión'), tr('Camiones')),
+  'bus': (tr('Bus'), tr('Buses')),
+  'remolque': (tr('Remolque'), tr('Remolques')),
 };
 
 /// Las configuraciones de plantillas/, con los tipos que las usan.
-const configuraciones = {
+Map<String, (List<String>, String)> get configuraciones => {
   '3S2': (['tractocamion', 'remolque'], '3S2'),
-  'C2': (['camion'], '2 ejes, llantas dobles atrás'),
-  'C2S': (['camion'], '2 ejes, llantas sencillas atrás'),
-  'C3': (['camion'], '3 ejes, dobletroque'),
-  'B2': (['bus'], '2 ejes, llantas dobles atrás'),
-  'B2S': (['bus'], '2 ejes, llantas sencillas atrás'),
-  'B3': (['bus'], '3 ejes'),
+  'C2': (['camion'], tr('2 ejes, llantas dobles atrás')),
+  'C2S': (['camion'], tr('2 ejes, llantas sencillas atrás')),
+  'C3': (['camion'], tr('3 ejes, dobletroque')),
+  'B2': (['bus'], tr('2 ejes, llantas dobles atrás')),
+  'B2S': (['bus'], tr('2 ejes, llantas sencillas atrás')),
+  'B3': (['bus'], tr('3 ejes')),
 };
 
-const suspensiones = {'ballesta': 'Ballestas', 'neumatica': 'Bolsas de aire y amortiguadores'};
-const combustibles = {'diesel': 'Diésel', 'gas': 'Gas natural', 'gasolina': 'Gasolina'};
-const frenos = {'aire': 'De aire', 'hidraulico': 'Hidráulicos'};
+Map<String, String> get suspensiones => {'ballesta': tr('Ballestas'), 'neumatica': tr('Bolsas de aire y amortiguadores')};
+Map<String, String> get combustibles => {'diesel': tr('Diésel'), 'gas': tr('Gas natural'), 'gasolina': tr('Gasolina')};
+Map<String, String> get frenos => {'aire': tr('De aire'), 'hidraulico': tr('Hidráulicos')};
 
 /// En los tractocamiones y remolques los frenos siempre son de aire y no hay de gasolina: no se pregunta.
 bool preguntaFrenos(String tipo) => tipo == 'camion' || tipo == 'bus';

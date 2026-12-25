@@ -1,6 +1,10 @@
 /// Reglas de color RN-06. Son las mismas de la vista `tt.estado_posiciones` del servidor: si cambia una, cambia la otra.
 library;
 
+import '../idioma.dart';
+
+export '../idioma.dart' show miles;
+
 enum Estado { verde, amarillo, rojo }
 
 Estado peor(Iterable<Estado> estados) => estados.fold(Estado.verde, (a, b) => b.index > a.index ? b : a);
@@ -51,27 +55,24 @@ class Vencimiento {
     final km = kmRestantes(kmActual);
     final dias = diasRestantes(hoy);
     final h = horasRestantes(horas);
-    String enDias(int d) => d == 1 ? '1 día' : '$d días';
-    String enHoras(int x) => x == 1 ? '1 hora de motor' : '${miles(x)} horas de motor';
-    if (km != null && km < 0) return 'Vencida hace ${miles(-km)} km';
-    if (dias != null && dias < 0) return 'Vencida hace ${enDias(-dias)}';
-    if (h != null && h < 0) return 'Vencida hace ${enHoras(-h)}';
-    if (dias == 0) return 'Vence hoy';
-    if (km == 0) return 'Vence en este kilometraje';
-    if (h == 0) return 'Vence con estas horas de motor';
+    String enDias(int d) => d == 1 ? tr('1 día') : tr('{0} días', [d]);
+    String enHoras(int x) => x == 1 ? tr('1 hora de motor') : tr('{0} horas de motor', [miles(x)]);
+    if (km != null && km < 0) return tr('Vencida hace {0} km', [miles(-km)]);
+    if (dias != null && dias < 0) return tr('Vencida hace {0}', [enDias(-dias)]);
+    if (h != null && h < 0) return tr('Vencida hace {0}', [enHoras(-h)]);
+    if (dias == 0) return tr('Vence hoy');
+    if (km == 0) return tr('Vence en este kilometraje');
+    if (h == 0) return tr('Vence con estas horas de motor');
     // Entre unidades distintas, lo más cercano es lo que menos parte de su intervalo tiene por delante.
     final faltan = [
       if (km != null) (km, intervaloKm, '${miles(km)} km'),
       if (dias != null) (dias, intervaloDias, enDias(dias)),
       if (h != null) (h, intervaloHoras, enHoras(h)),
     ];
-    if (faltan.isEmpty) return 'Sin fecha';
-    return 'En ${faltan.reduce((a, b) => a.$2 != null && b.$2 != null && b.$1 * a.$2! < a.$1 * b.$2! ? b : a).$3}';
+    if (faltan.isEmpty) return tr('Sin fecha');
+    return tr('En {0}', [faltan.reduce((a, b) => a.$2 != null && b.$2 != null && b.$1 * a.$2! < a.$1 * b.$2! ? b : a).$3]);
   }
 }
-
-/// 152140 → 152.140
-String miles(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => '.');
 
 /// TTA001 → TTA 001. Se guarda sin espacio y se muestra con él.
 String placa(String p) => p.replaceFirstMapped(RegExp(r'^([A-Z]+)(\d)'), (m) => '${m[1]} ${m[2]}');

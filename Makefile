@@ -1,5 +1,5 @@
 # Atajos de desarrollo. Requiere Docker con Compose v2.
-.PHONY: setup db demo db-reiniciar migrar semillas psql verificar-db api api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-pruebas app app-pruebas app-api app-codigo app-emulador
+.PHONY: setup db demo db-reiniciar migrar semillas psql verificar-db api api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-registro api-pruebas app app-pruebas app-api app-codigo app-emulador
 
 # Claves locales generadas por `make setup` (.env no se versiona).
 -include .env
@@ -79,8 +79,12 @@ api-seguridad:
 api-google:
 	docker compose run --rm -T --no-deps -v "$(CURDIR)/apps/api/test:/app/test:ro" api node test/google.mjs
 
+## Registro de cuentas, con NIT o documento
+api-registro:
+	docker compose run --rm -T --no-deps -v "$(CURDIR)/apps/api/test:/app/test:ro" api node test/registro.mjs
+
 ## Todas las pruebas de la API, una tras otra
-api-pruebas: api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google
+api-pruebas: api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-registro
 
 # --- App Android (apps/mobile) ---
 export PATH := $(PATH):$(HOME)/development/flutter/bin:$(HOME)/development/android-sdk/platform-tools

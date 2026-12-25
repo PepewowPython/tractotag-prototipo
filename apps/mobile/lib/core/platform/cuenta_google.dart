@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 /// ID de cliente OAuth de tipo web: el mismo GOOGLE_CLIENT_ID del servidor. Vacío: no se muestra el botón.
@@ -17,7 +18,8 @@ class CuentaGoogleDelCelular implements CuentaGoogle {
   Future<void>? _lista;
 
   @override
-  bool get activa => clienteGoogle.isNotEmpty;
+  // En iPhone falta el cliente de Google para iOS, y Apple pide ofrecer al lado otro ingreso que proteja el correo (regla 4.8).
+  bool get activa => clienteGoogle.isNotEmpty && defaultTargetPlatform != TargetPlatform.iOS;
 
   @override
   Future<IdentidadGoogle?> elegir() async {

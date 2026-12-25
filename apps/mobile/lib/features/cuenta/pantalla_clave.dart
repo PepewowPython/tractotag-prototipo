@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/proveedores.dart';
 import '../registros/formulario.dart';
+import '../../core/idioma.dart';
 
 const minimoClave = 10; // el mismo del servidor (claveNueva)
 
@@ -31,11 +32,11 @@ class _PantallaClaveState extends ConsumerState<PantallaClave> {
 
   Future<void> _guardar() async {
     var error = _actual.text.isEmpty
-        ? 'Escriba su contraseña actual.'
+        ? tr('Escriba su contraseña actual.')
         : _nueva.text.length < minimoClave
-        ? 'La nueva debe tener al menos $minimoClave caracteres.'
+        ? tr('La nueva debe tener al menos {0} caracteres.', [minimoClave])
         : _nueva.text != _otra.text
-        ? 'Las dos contraseñas nuevas no son iguales.'
+        ? tr('Las dos contraseñas nuevas no son iguales.')
         : null;
     if (error == null) {
       setState(() => _guardando = true);
@@ -47,7 +48,7 @@ class _PantallaClaveState extends ConsumerState<PantallaClave> {
       _error = error;
     });
     if (error != null) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contraseña cambiada')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Contraseña cambiada'))));
     Navigator.of(context).pop();
   }
 
@@ -65,20 +66,20 @@ class _PantallaClaveState extends ConsumerState<PantallaClave> {
       ),
     );
     return Formulario(
-      titulo: 'Cambiar contraseña',
-      detalle: 'Necesita señal. Se cierra su sesión en los demás celulares.',
-      accion: _guardando ? 'Cambiando…' : 'Cambiar contraseña',
+      titulo: tr('Cambiar contraseña'),
+      detalle: tr('Necesita señal. Se cierra su sesión en los demás celulares.'),
+      accion: _guardando ? tr('Cambiando…') : tr('Cambiar contraseña'),
       alGuardar: _guardando ? null : _guardar,
       error: _error,
       campos: [
-        campo('Contraseña actual', 'actual', _actual),
-        campo('Contraseña nueva', 'nueva', _nueva),
-        campo('Repita la nueva', 'otra', _otra),
+        campo(tr('Contraseña actual'), 'actual', _actual),
+        campo(tr('Contraseña nueva'), 'nueva', _nueva),
+        campo(tr('Repita la nueva'), 'otra', _otra),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: _ver,
           onChanged: (x) => setState(() => _ver = x),
-          title: Text('Mostrar lo que escribo', style: Theme.of(context).textTheme.titleSmall),
+          title: Text(tr('Mostrar lo que escribo'), style: Theme.of(context).textTheme.titleSmall),
         ),
       ],
     );

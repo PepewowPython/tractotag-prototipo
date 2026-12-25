@@ -17,9 +17,10 @@ class Sesion {
     this.contacto = '',
     this.vencida = false,
     this.individual = false,
+    this.conGoogle = false,
   });
 
-  factory Sesion.deRespuesta(Map<String, dynamic> r, String dispositivoId) {
+  factory Sesion.deRespuesta(Map<String, dynamic> r, String dispositivoId, {bool conGoogle = false}) {
     final u = r['usuario'] as Map<String, dynamic>;
     return Sesion(
       usuarioId: u['id'] as String,
@@ -30,6 +31,7 @@ class Sesion {
       tokenAcceso: r['token_acceso'] as String,
       refreshToken: r['refresh_token'] as String,
       individual: u['plan'] == 'individual',
+      conGoogle: conGoogle,
     );
   }
 
@@ -43,6 +45,8 @@ class Sesion {
     refreshToken: j['refreshToken'] as String,
     vencida: j['vencida'] as bool,
     individual: j['individual'] as bool? ?? false,
+    // Las sesiones personales anteriores a este dato solo podían ser de Google.
+    conGoogle: j['conGoogle'] as bool? ?? j['individual'] as bool? ?? false,
   );
 
   final String usuarioId;
@@ -58,6 +62,9 @@ class Sesion {
 
   /// Maneja su propio camión: es la única persona de su cuenta.
   final bool individual;
+
+  /// Entró con Google: puede no tener una contraseña de Tractotag.
+  final bool conGoogle;
 
   bool get esConductor => rol == 'conductor';
 
@@ -90,6 +97,7 @@ class Sesion {
     'refreshToken': refreshToken,
     'vencida': vencida,
     'individual': individual,
+    'conGoogle': conGoogle,
   };
 }
 

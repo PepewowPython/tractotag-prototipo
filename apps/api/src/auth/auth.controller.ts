@@ -1,7 +1,8 @@
-import { BadRequestException, Body, Controller, HttpCode, Ip, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Ip, Post } from '@nestjs/common';
 import { esObjeto, texto, uuid } from '../comun/validar';
 import { AuthService } from './auth.service';
-import { claveNueva } from '../comun/validar';
+import { claveNueva, correo } from '../comun/validar';
+import { documento, nit } from '../comun/identificacion';
 import { DbService } from '../db/db.service';
 import { Publico, Sesion, SesionActual } from './sesion';
 
@@ -39,7 +40,26 @@ export class AuthController {
   registro(@Body() body: unknown, @Ip() ip: string) {
     const b = esObjeto(body) ? body : {};
     const dispositivo = b.dispositivo_id === undefined ? null : uuid(b.dispositivo_id, 'dispositivo_id');
-    return this.auth.registrarIndividual(texto(b.id_token, 'id_token', 4000), dispositivo, ip);
+    return this.auth.registrarConGoogle(texto(b.id_token, 'id_token', 4000), documento(b.documento), dispositivo, ip);
+  }
+
+  // RF-40: crea una cuenta y la deja abierta. Con NIT es de una empresa y su primer administrador; con documento, de una persona.
+  @Publico()
+  @Post('registro')
+  @HttpCode(201)
+  registroConClave(@Body() body: unknown, @Ip() ip: string) {
+    const b = esObjeto(body) ? body : {};
+    if ((b.nit === undefined) === (b.documento === undefined)) {
+      throw new BadRequestException('Envíe el NIT de la empresa o el documento de la persona, uno de los dos');
+    }
+    const datos = {
+      ...(b.nit === undefined ? { documento: documento(b.documento) } : { empresa: texto(b.empresa, 'empresa', 120), nit: nit(b.nit) }),
+      nombre: texto(b.nombre, 'nombre', 120),
+      correo: correo(b.correo),
+      clave: claveNueva(b.clave, 'clave'),
+    };
+    const dispositivo = b.dispositivo_id === undefined ? null : uuid(b.dispositivo_id, 'dispositivo_id');
+    return this.auth.registrarConClave(datos, dispositivo, ip);
   }
 
   @Publico()
@@ -64,6 +84,23 @@ export class AuthController {
     const b = esObjeto(body) ? body : {};
     if (typeof b.actual !== 'string' || b.actual.length > 200) throw new BadRequestException('actual es obligatoria');
     await this.auth.cambiarClave(sesion, b.actual, claveNueva(b.nueva, 'nueva'));
+  }
+
+  // RF-42: qué se borraría, para mostrarlo antes de confirmar.
+  @Get('borrado')
+  loQueSeBorra(@SesionActual() sesion: Sesion) {
+    return this.auth.loQueSeBorra(sesion);
+  }
+
+  // Borra los datos de la persona o la cuenta completa. alcance es lo que la persona vio en GET /auth/borrado.
+  @Post('borrado')
+  @HttpCode(204)
+  async borrar(@SesionActual() sesion: Sesion, @Body() body: unknown) {
+    const b = esObjeto(body) ? body : {};
+    if (b.alcance !== 'persona' && b.alcance !== 'cuenta') throw new BadRequestException('alcance debe ser persona o cuenta');
+    if ((b.clave === undefined) === (b.id_token === undefined)) throw new BadRequestException('Confirme con la clave o con Google, uno de los dos');
+    if (b.clave !== undefined && (typeof b.clave !== 'string' || !b.clave || b.clave.length > 200)) throw new BadRequestException('clave no es válida');
+    await this.auth.borrarCuenta(sesion, b.alcance, b.clave === undefined ? { idToken: texto(b.id_token, 'id_token', 4000) } : { clave: b.clave as string });
   }
 
   // RNF-12: deja constancia de qué versión de la política aceptó y cuándo. La anterior queda en la bitácora.

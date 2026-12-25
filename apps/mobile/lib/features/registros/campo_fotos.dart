@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
+import '../../core/idioma.dart';
 
 const _maximo = 5;
 
@@ -36,7 +37,7 @@ class _CampoFotosState extends ConsumerState<CampoFotos> {
     if (fallo) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('No se pudo tomar la foto. Revise que la cámara funcione e intente de nuevo.')));
+      ).showSnackBar(SnackBar(content: Text(tr('No se pudo tomar la foto. Revise que la cámara funcione e intente de nuevo.'))));
     }
   }
 
@@ -53,11 +54,11 @@ class _CampoFotosState extends ConsumerState<CampoFotos> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.memory(f.jpeg, fit: BoxFit.cover, cacheWidth: 312, semanticLabel: 'Foto ${i + 1}'),
+                Image.memory(f.jpeg, fit: BoxFit.cover, cacheWidth: 312, semanticLabel: tr('Foto {0}', [i + 1])),
                 Align(
                   alignment: Alignment.topRight,
                   child: IconButton(
-                    tooltip: 'Quitar foto ${i + 1}',
+                    tooltip: tr('Quitar foto {0}', [i + 1]),
                     onPressed: () => widget.alCambiar([...widget.fotos]..removeAt(i)),
                     icon: const DecoratedBox(
                       decoration: BoxDecoration(color: Colores.tinta, shape: BoxShape.circle),
@@ -94,7 +95,7 @@ class _CampoFotosState extends ConsumerState<CampoFotos> {
                     else
                       const Icon(Icons.photo_camera_outlined, size: 28),
                     const SizedBox(height: 6),
-                    Text(widget.fotos.isEmpty ? 'Tomar foto' : 'Otra foto', style: Theme.of(context).textTheme.titleSmall),
+                    Text(widget.fotos.isEmpty ? tr('Tomar foto') : tr('Otra foto'), style: Theme.of(context).textTheme.titleSmall),
                   ],
                 ),
               ),

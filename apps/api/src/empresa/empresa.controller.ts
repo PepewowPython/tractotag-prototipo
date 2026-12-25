@@ -10,11 +10,11 @@ import { DbService } from '../db/db.service';
 export class EmpresaController {
   constructor(private readonly db: DbService, @Inject(CONFIG) private readonly config: Config) {}
 
-  // RF-30: la app pregunta si hay una versión más nueva. Público, para poder avisar también a quien no puede entrar.
+  // RF-30: la app pregunta si hay una versión más nueva, y si puede ofrecer el registro de empresas (RF-40). Público, para poder avisar también a quien no puede entrar.
   @Publico()
   @Get('version')
   version() {
-    return this.config.app;
+    return { ...this.config.app, registro_abierto: this.config.registroAbierto };
   }
 
   // RF-29: el administrador decide si el desgaste de sus repuestos entra en los promedios. Se puede retirar cuando quiera.

@@ -44,3 +44,9 @@ export function claveNueva(v: unknown, campo: string): string {
   }
   return v;
 }
+
+export function correo(v: unknown): string {
+  const c = texto(v, 'correo', 200).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) throw new BadRequestException('correo no es válido');
+  return c;
+}

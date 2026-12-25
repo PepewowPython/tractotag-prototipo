@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,7 @@ import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/domain/vencimientos.dart';
+import '../../core/idioma.dart';
 
 /// El número de construcción de esta app (versionCode). Lo pone quien arma el APK; en desarrollo es 0 y no se avisa nada.
 const construccion = int.fromEnvironment('CONSTRUCCION');
@@ -36,7 +38,8 @@ final construccionProvider = Provider<int>((ref) => construccion);
 /// La versión publicada, si es más nueva que esta. null: está al día, no hay señal o no se sabe.
 final actualizacionProvider = FutureProvider<VersionPublicada?>((ref) async {
   final esta = ref.watch(construccionProvider);
-  if (esta == 0) return null;
+  // El enlace es de un APK. En iPhone las versiones nuevas llegan por la App Store.
+  if (esta == 0 || defaultTargetPlatform == TargetPlatform.iOS) return null;
   final v = await ref.watch(enLineaProvider).version();
   return v != null && v.ultima > esta ? v : null;
 }, retry: (_, _) => null);
@@ -54,15 +57,15 @@ class AvisoActualizacion extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: Medidas.separacion),
       child: Aviso(
         [
-          urgente ? 'Esta versión ya no sirve. Actualice la app.' : 'Hay una versión nueva de Tractotag.',
+          urgente ? tr('Esta versión ya no sirve. Actualice la app.') : tr('Hay una versión nueva de Tractotag.'),
           if (v.reinstalar)
             ref.watch(demoProvider)
-                ? 'Para instalarla, primero quite esta: se borra lo que registró.'
-                : 'Para instalarla, primero envíe sus registros y quite esta.',
+                ? tr('Para instalarla, primero quite esta: se borra lo que registró.')
+                : tr('Para instalarla, primero envíe sus registros y quite esta.'),
         ].join(' '),
         icono: Icons.system_update_outlined,
         estado: urgente ? Estado.rojo : null,
-        accion: TextButton(onPressed: () => abrirEnlace(context, ref, v.url), child: const Text('Actualizar')),
+        accion: TextButton(onPressed: () => abrirEnlace(context, ref, v.url), child: Text(tr('Actualizar'))),
       ),
     );
   }

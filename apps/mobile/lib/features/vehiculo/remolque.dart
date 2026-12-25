@@ -6,6 +6,7 @@ import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
+import '../../core/idioma.dart';
 
 /// Enganchar, cambiar o soltar el remolque de un tracto (RF-02).
 Future<void> cambiarRemolque(BuildContext context, FlotaResult tracto) => showModalBottomSheet<void>(
@@ -45,12 +46,16 @@ class _ElegirRemolqueState extends ConsumerState<_ElegirRemolque> {
         if (remolque != null)
           CambioLocal('acoples', 'insert', nuevoId(), {'tracto_id': tracto.id, 'remolque_id': remolque.id, 'desde': ahora}),
       ],
-      titulo: remolque == null ? 'Soltar remolque' : 'Enganchar ${placa(remolque.placa)}',
+      titulo: remolque == null ? tr('Soltar remolque') : tr('Enganchar {0}', [placa(remolque.placa)]),
       detalle: placa(tracto.placa),
     );
     espacio.motor.sincronizar().ignore();
     mensajes.showSnackBar(
-      SnackBar(content: Text(remolque == null ? '${placa(tracto.placa)} quedó sin remolque' : 'Enganchado ${placa(remolque.placa)}')),
+      SnackBar(
+        content: Text(
+          remolque == null ? tr('{0} quedó sin remolque', [placa(tracto.placa)]) : tr('Enganchado {0}', [placa(remolque.placa)]),
+        ),
+      ),
     );
     if (hoja.mounted) hoja.pop();
   }
@@ -71,12 +76,12 @@ class _ElegirRemolqueState extends ConsumerState<_ElegirRemolque> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(Medidas.margen, 0, Medidas.margen, 8),
-          child: Text('Remolque de ${placa(tracto.placa)}', style: textos.headlineMedium),
+          child: Text(tr('Remolque de {0}', [placa(tracto.placa)]), style: textos.headlineMedium),
         ),
         if (remolques.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(Medidas.margen),
-            child: Text('No hay remolques registrados. El jefe de taller o el administrador los registra en Flota.'),
+            child: Text(tr('No hay remolques registrados. El jefe de taller o el administrador los registra en Flota.')),
           ),
         for (final r in remolques)
           Fila(
@@ -89,9 +94,9 @@ class _ElegirRemolqueState extends ConsumerState<_ElegirRemolque> {
                     children: [
                       Text(placa(r.placa), style: textos.titleSmall),
                       Text(switch (abiertos.where((e) => e.remolqueId == r.id).firstOrNull) {
-                        null => 'Libre',
-                        final e when e.tractoId == tracto.id => 'Enganchado aquí',
-                        final e => 'Hoy va con ${placa(e.tracto)}. Si lo elige, se suelta de allí.',
+                        null => tr('Libre'),
+                        final e when e.tractoId == tracto.id => tr('Enganchado aquí'),
+                        final e => tr('Hoy va con {0}. Si lo elige, se suelta de allí.', [placa(e.tracto)]),
                       }, style: textos.bodySmall),
                     ],
                   ),
@@ -103,7 +108,7 @@ class _ElegirRemolqueState extends ConsumerState<_ElegirRemolque> {
         if (actual != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 0),
-            child: OutlinedButton(onPressed: () => _cambiar(abiertos, null), child: const Text('Soltar remolque')),
+            child: OutlinedButton(onPressed: () => _cambiar(abiertos, null), child: Text(tr('Soltar remolque'))),
           ),
       ],
     );

@@ -1,18 +1,18 @@
 # Tractotag — Matriz de requerimientos
 
-28 de noviembre de 2026. Última revisión: 24 de diciembre de 2026 (se agregaron RF-26 a RF-39 y RN-10 a RN-15).
+28 de noviembre de 2026. Última revisión: 24 de diciembre de 2026 (se agregaron RF-26 a RF-43 y RN-10 a RN-16).
 
 Esta matriz traduce la propuesta de la app móvil Tractotag en requerimientos verificables, con prioridad y fase de entrega.
 
 ## Requerimientos funcionales
 
-Son 39 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-39 los pidió el dueño del proyecto el 24 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
+Son 43 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-43 los pidió el dueño del proyecto el 24 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
 
 | ID | Módulo | Requerimiento | Prioridad | Fase | Criterio de aceptación |
 | --- | --- | --- | --- | --- | --- |
 | RF-01 | Flota | Registrar vehículos con placa, marca, modelo, año, configuración de ejes y kilometraje | Debe | MVP | El vehículo aparece en la lista con el diagrama de su configuración |
 | RF-02 | Flota | Asociar y desasociar un tráiler a un tractocamión | Debería | MVP | El diagrama muestra el tráiler enganchado; el historial guarda la fecha del cambio |
-| RF-03 | Flota | Actualizar el kilometraje de forma manual | Debe | MVP | No acepta un valor menor al anterior; las alertas se recalculan al guardar |
+| RF-03 | Flota | Actualizar el kilometraje de forma manual, con el total del tablero o solo lo recorrido | Debe | MVP | No acepta un valor menor al anterior; las alertas se recalculan al guardar |
 | RF-04 | Diagrama 2D | Mostrar el diagrama 2D de la configuración 3S2 con cada posición tocable | Debe | MVP | Al tocar una posición se abre la pieza instalada y su historial |
 | RF-05 | Diagrama 2D | Colorear cada posición según su estado: verde, amarillo o rojo | Debe | MVP | Una tarea vencida pone la posición en rojo; una próxima, en amarillo |
 | RF-06 | Diagrama 2D | Agregar plantillas para otras configuraciones (2S2, 3S3) | Podría | Crecimiento | Un vehículo 3S3 muestra su diagrama correcto |
@@ -43,12 +43,16 @@ Son 39 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 1
 | RF-31 | Novedades | Reportar una novedad con foto y marcarla atendida (historia HU-18) | Debe | MVP | El conductor la reporta sin señal; el técnico o el jefe la cierra y queda en el reporte |
 | RF-32 | Intervenciones | Inspeccionar cualquier posición y dejarla aprobada, con observación o rechazada | Debe | MVP | Una inspección rechazada pone la posición en rojo hasta que otra la apruebe |
 | RF-33 | Costos | Ver los repuestos con su precio: por lugar, por vehículo, los que no tienen precio y cuánto dura cada marca | Debe | MVP | El administrador y el jefe ven el total y el precio de cada repuesto sin abrir su ficha |
-| RF-34 | Usuarios | Plan individual para quien maneja su propio camión, con ingreso por Google | Podría | Crecimiento | Una cuenta tiene un solo vehículo con motor activo y una sola persona |
+| RF-34 | Usuarios | Plan individual para quien maneja su propio camión, con ingreso por Google | Podría | Crecimiento | Una cuenta tiene un solo vehículo con motor activo, hasta 5 remolques activos y una sola persona |
 | RF-35 | Flota | Registrar horas de motor junto con el kilometraje | Debería | MVP | Una tarea por horas vence con la lectura; las horas son opcionales |
 | RF-36 | Plataforma | Versión de demostración sin servidor, con datos ficticios | Debería | MVP | Se instala al lado de la app, funciona sin señal y avisa que los datos son ficticios |
 | RF-37 | Flota | Gestionar camiones y buses además de tractocamiones: sus ejes, frenos, piezas y tareas propias | Debe | MVP | Un camión de 2 ejes con frenos hidráulicos y un bus de 3 ejes muestran su diagrama, sin quinta rueda ni remolque, y reciben solo las tareas de su tipo |
 | RF-38 | Catálogo | Ficha técnica por vehículo: torque de requinteo, intervalos del motor, repuestos compatibles y duración esperada, con su fuente | Debe | MVP | Al requintar se ve el torque del modelo en N·m y lb-pie y se avisa si lo escrito se sale; donde no hay ficha, la app lo dice |
 | RF-39 | Novedades | Reportar las luces encendidas del tablero y el código de falla del motor (SPN y FMI), con lo que hay que hacer | Debe | MVP | Al elegir una luz la app dice si puede seguir; el código muestra su significado o avisa que no está en la lista, y los dos quedan en la novedad |
+| RF-40 | Usuarios | Registro desde la app: la empresa con su NIT y la persona con su documento | Debería | Crecimiento | Cada NIT o documento tiene una sola cuenta; el NIT exige un dígito de verificación correcto; quien registra la empresa queda de administrador y agrega a su equipo |
+| RF-41 | Usuarios | Usar la app en español, inglés, portugués, alemán o francés | Debería | Crecimiento | Al cambiar el idioma en el perfil cambian de inmediato las pantallas, los avisos y los nombres que trae Tractotag, también sin señal |
+| RF-42 | Usuarios | Borrar la cuenta propia desde la app y desde una página web | Debe | Crecimiento | Con su contraseña, la persona borra sus datos y ya no puede entrar; el historial de la empresa sigue. Un plan personal o el único administrador borran la cuenta completa |
+| RF-43 | Usuarios | Guardar cuántos vehículos activos tiene cada cuenta cada día, para saber qué cobrar | Debe | Crecimiento | Un vehículo agregado el día 10 cuenta desde el 10; uno dado de baja deja de contar ese día; la aplicación no puede cambiar el registro |
 
 Nota: el backlog (`planeacion/`) ajustó el alcance: el reporte PDF para auditoría PESV (RF-21) entró al MVP, el reporte de novedad del conductor también, y la multiempresa visible (RF-23) pasó a Crecimiento (la base de datos ya es multiempresa).
 
@@ -113,6 +117,7 @@ Las cifras de esta tabla son metas iniciales para discutir con el equipo, no com
 | RN-13 | Los datos de desgaste solo se comparten con autorización de la empresa, en promedios de al menos 5 empresas y 30 repuestos, y nunca de un plan individual |
 | RN-14 | Solo un tractocamión lleva remolque, y cada configuración de ejes es para su tipo de vehículo |
 | RN-15 | Un torque o una compatibilidad sin fuente no se muestra |
+| RN-16 | Al borrar la cuenta de una persona se quitan sus datos y se conservan sus trabajos. Una empresa nunca queda sin administrador: si el único borra su cuenta, se borra la empresa completa |
 
 ## Datos principales
 

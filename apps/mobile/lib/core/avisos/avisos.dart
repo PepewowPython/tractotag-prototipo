@@ -1,6 +1,8 @@
 import '../../features/flota/resumen.dart';
 import '../db/base_local.dart';
+import '../domain/tablero.dart';
 import '../domain/vencimientos.dart';
+import '../idioma.dart';
 
 /// Algo que la persona debe saber aunque no tenga la app abierta (RF-15).
 class Noticia {
@@ -26,11 +28,11 @@ Future<List<Noticia>> revisarNoticias(BaseLocal base, {required String usuarioId
           if (rol == 'tecnico' && p.asignadaA != usuarioId) continue;
           actuales[p.tareaId!] = p.estado.name;
           final antes = previos[p.tareaId!];
-          final donde = [placa(v.datos.placa), ?p.posicion].join(', ');
+          final donde = [placa(v.datos.placa), if (p.posicion case final x?) trDato(x)].join(', ');
           if (antes == null && rol == 'tecnico') {
-            noticias.add(Noticia('Nueva tarea: ${p.titulo}', '$donde. ${p.detalle}'));
+            noticias.add(Noticia(tr('Nueva tarea: {0}', [trDato(p.titulo)]), '$donde. ${p.detalle}'));
           } else if (p.estado.index > Estado.values.byName(antes ?? 'verde').index) {
-            noticias.add(Noticia(p.titulo, '$donde. ${p.detalle}'));
+            noticias.add(Noticia(trDato(p.titulo), '$donde. ${p.detalle}'));
           }
         }
       }
@@ -38,7 +40,7 @@ Future<List<Noticia>> revisarNoticias(BaseLocal base, {required String usuarioId
         for (final n in await base.novedadesAbiertas().get()) {
           actuales['n:${n.id}'] = '';
           if (!previos.containsKey('n:${n.id}') && n.reportadoPor != usuarioId) {
-            noticias.add(Noticia('Novedad en ${placa(n.placa)}', n.descripcion));
+            noticias.add(Noticia(tr('Novedad en {0}', [placa(n.placa)]), mostrarNovedad(n.descripcion)));
           }
         }
       }
@@ -57,7 +59,7 @@ List<Noticia> agrupar(List<Noticia> noticias) => noticias.length <= 3
     ? noticias
     : [
         Noticia(
-          '${noticias.length} avisos del taller',
+          tr('{0} avisos del taller', [noticias.length]),
           [for (final n in noticias.take(4)) n.titulo, if (noticias.length > 4) '…'].join('\n'),
         ),
       ];

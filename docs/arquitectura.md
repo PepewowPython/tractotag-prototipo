@@ -78,4 +78,4 @@ CI corre todo en cada pull request, menos los emuladores, que corren al llegar a
 | Avisos al instante con Firebase | Necesita el proyecto de Google. Hoy el celular revisa cerca de una vez por hora |
 | Firma fija de la app | La llave la crea y guarda el dueño; la de la demo, con `scripts/crear-llave-demo.sh` |
 | Monitoreo y registro de errores | Llega con el despliegue |
-| Borrar la cuenta y los datos de una persona | Hay que definirlo con el abogado; Google Play lo exige |
+| Revisión legal del borrado de cuenta | Ya funciona (ADR 026); falta que un abogado lo confirme |

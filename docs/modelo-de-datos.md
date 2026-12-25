@@ -17,6 +17,7 @@ erDiagram
   posiciones ||--o{ posiciones : contiene
   vehiculos ||--o{ acoples : engancha
   vehiculos ||--o{ lecturas_km : registra
+  vehiculos ||--o{ periodos_vehiculo : "estuvo activo"
   tipos_pieza ||--o{ piezas : clasifica
   proveedores ||--o{ piezas : vende
   piezas ||--o{ instalaciones : "se monta en"
@@ -44,6 +45,8 @@ erDiagram
 | Mantenimiento | `tareas_programadas` | Lo que hay que hacer, con vencimiento por km, fecha u horas; si se canceló, por qué |
 | | `intervenciones` | Lo que se hizo. Es un hecho: no se edita, se anula |
 | | `novedades`, `fotos` | Reportes y evidencias (la foto guarda solo la ruta) |
+| Cobro | `periodos_vehiculo` | Cuándo estuvo activo cada vehículo. La escribe solo la base; `vehiculos_por_dia` cuenta los de cada día |
+| | `precios` | Precio mensual y desde qué mes vale. Global, sin empresa. `cobro_del_mes` calcula el pago del día 1 |
 | Control | `bitacora` | Valor anterior y nuevo de cada cambio, y quién lo hizo |
 | | `lotes_sync` | Lotes ya recibidos, para no aplicarlos dos veces |
 | | `ediciones_campo` | Cuándo se hizo el último cambio de cada campo editable, para resolver conflictos (RNF-02) |
@@ -66,7 +69,8 @@ La vista `estado_posiciones` calcula el color de cada posición (RN-06). La vist
 | `actualizar_estado_pieza` | Se abre o cierra una instalación | Pieza `instalada` o `retirada` (RN-02) |
 | `programar_iniciales` | La API registra un vehículo | Programa sus tareas recurrentes (RF-13) |
 | `cambio_conductor`, `cambio_acople`, `cambio_rol` | Cambia lo que alguien puede ver | Su siguiente pull responde 410 |
-| `limitar_plan` | Activar un vehículo con motor | En el plan individual solo permite uno |
+| `limitar_plan` | Activar un vehículo | En el plan individual permite uno con motor y 5 remolques |
+| `anotar_periodo` | Registrar, dar de baja o reactivar un vehículo | Abre o cierra su período en `periodos_vehiculo` (RF-43) |
 | `anotar_ediciones` | Editar datos maestros y tareas | Anota la hora en que se cambió cada campo (RNF-02) |
 | `registrar_bitacora` | Todo cambio | Guarda el antes y el después, sin claves (RNF-09) |
 | `prohibir_borrado` | Intento de borrar un hecho | Lo impide (RN-09) |

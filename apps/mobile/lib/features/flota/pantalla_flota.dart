@@ -11,6 +11,7 @@ import '../../core/sync/motor_sync.dart';
 import '../cuenta/actualizacion.dart';
 import '../vehiculo/diagrama.dart';
 import 'resumen.dart';
+import '../../core/idioma.dart';
 
 class PantallaFlota extends ConsumerWidget {
   const PantallaFlota({super.key});
@@ -37,16 +38,16 @@ class PantallaFlota extends ConsumerWidget {
                         Expanded(
                           child: Text(
                             individual
-                                ? 'Mi camión'
+                                ? tr('Mi camión')
                                 : conductor
-                                ? 'Mis vehículos'
-                                : 'Flota',
+                                ? tr('Mis vehículos')
+                                : tr('Flota'),
                             style: textos.headlineLarge,
                           ),
                         ),
                         if (ref.watch(sesionProvider)?.editaFlota ?? false)
                           IconButton.filled(
-                            tooltip: 'Registrar vehículo',
+                            tooltip: tr('Registrar vehículo'),
                             constraints: const BoxConstraints.tightFor(width: Medidas.tactil, height: Medidas.tactil),
                             onPressed: () => context.push('/vehiculo-nuevo'),
                             icon: const Icon(Icons.add),
@@ -70,9 +71,9 @@ class PantallaFlota extends ConsumerWidget {
                   .watch(flotaProvider)
                   .when(
                     loading: () => const SliverToBoxAdapter(child: Center(child: CircularProgressIndicator())),
-                    error: (_, _) => const _Suelto(
+                    error: (_, _) => _Suelto(
                       Aviso(
-                        'No se pudo abrir la información guardada en este celular. Cierre la app y ábrala de nuevo.',
+                        tr('No se pudo abrir la información guardada en este celular. Cierre la app y ábrala de nuevo.'),
                         icono: Icons.error_outline,
                         estado: Estado.rojo,
                       ),
@@ -99,25 +100,25 @@ class _Vacia extends ConsumerWidget {
     if (ref.watch(ultimaSyncProvider).value != null) {
       return Aviso(
         conductor
-            ? 'Todavía no tiene un vehículo a cargo. Pida al jefe de taller que se lo asigne.'
-            : 'Todavía no hay vehículos registrados en la empresa.',
+            ? tr('Todavía no tiene un vehículo a cargo. Pida al jefe de taller que se lo asigne.')
+            : tr('Todavía no hay vehículos registrados en la empresa.'),
         accion: ref.watch(sesionProvider)?.editaFlota ?? false
-            ? TextButton(onPressed: () => context.push('/vehiculo-nuevo'), child: const Text('Registrar el primero'))
+            ? TextButton(onPressed: () => context.push('/vehiculo-nuevo'), child: Text(tr('Registrar el primero')))
             : null,
       );
     }
     return ValueListenableBuilder<AvanceSync>(
       valueListenable: motor.avance,
       builder: (context, a, _) => a.problema == null
-          ? const Padding(
+          ? Padding(
               padding: EdgeInsets.symmetric(vertical: 40),
-              child: Column(children: [CircularProgressIndicator(), SizedBox(height: 16), Text('Descargando la flota')]),
+              child: Column(children: [CircularProgressIndicator(), SizedBox(height: 16), Text(tr('Descargando la flota'))]),
             )
           : Aviso(
-              'La primera descarga no terminó. Busque señal e intente de nuevo.',
+              tr('La primera descarga no terminó. Busque señal e intente de nuevo.'),
               icono: Icons.cloud_off_outlined,
               estado: Estado.amarillo,
-              accion: TextButton(onPressed: motor.sincronizar, child: const Text('Intentar de nuevo')),
+              accion: TextButton(onPressed: motor.sincronizar, child: Text(tr('Intentar de nuevo'))),
             ),
     );
   }
@@ -173,11 +174,11 @@ class _ListaState extends State<_Lista> {
           child: Row(
             spacing: 8,
             children: [
-              for (final (e, nombre) in const [
-                (null, 'Todos'),
-                (Estado.rojo, 'Con vencidas'),
-                (Estado.amarillo, 'Con próximas'),
-                (Estado.verde, 'Al día'),
+              for (final (e, nombre) in [
+                (null, tr('Todos')),
+                (Estado.rojo, tr('Con vencidas')),
+                (Estado.amarillo, tr('Con próximas')),
+                (Estado.verde, tr('Al día')),
               ])
                 if (e == null || flota.any((v) => v.estado == e))
                   Pildora(
@@ -189,7 +190,7 @@ class _ListaState extends State<_Lista> {
           ),
         ),
       if (vistos.isEmpty)
-        const Padding(padding: EdgeInsets.all(Medidas.margen), child: Text('Ningún vehículo coincide. Revise la placa o el filtro.')),
+        Padding(padding: EdgeInsets.all(Medidas.margen), child: Text(tr('Ningún vehículo coincide. Revise la placa o el filtro.'))),
       for (final MapEntry(key: titulo, value: lista) in grupos.entries)
         if (lista.isNotEmpty) ...[
           Padding(
@@ -242,10 +243,13 @@ class _Vehiculo extends StatelessWidget {
                 if (urgentes.isEmpty)
                   const TextoEstado(Estado.verde)
                 else ...[
-                  Text(urgentes.first.titulo, style: textos.bodyMedium),
+                  Text(trDato(urgentes.first.titulo), style: textos.bodyMedium),
                   TextoEstado(v.estado, texto: urgentes.first.detalle),
                   if (urgentes.length > 1)
-                    Text(urgentes.length == 2 ? 'y otra pendiente' : 'y otras ${urgentes.length - 1} pendientes', style: textos.bodySmall),
+                    Text(
+                      urgentes.length == 2 ? tr('y otra pendiente') : tr('y otras {0} pendientes', [urgentes.length - 1]),
+                      style: textos.bodySmall,
+                    ),
                 ],
               ],
             ),

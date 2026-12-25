@@ -9,6 +9,7 @@ import '../../core/domain/catalogo_referencia.dart';
 import '../../core/domain/ficha_tecnica.dart';
 import '../../core/domain/vencimientos.dart';
 import '../admin/catalogo.dart' show lugares;
+import '../../core/idioma.dart';
 
 /// Lo que dicen las fichas para este vehículo: torques, motor y repuestos que le sirven (RF-38). Funciona sin señal.
 class PantallaFicha extends ConsumerWidget {
@@ -21,7 +22,7 @@ class PantallaFicha extends ConsumerWidget {
     final v = ref.watch(flotaProvider).value?.where((x) => x.datos.id == id).firstOrNull?.datos;
     final ficha = ref.watch(fichaTecnicaProvider).value;
     if (v == null || ficha == null) {
-      return SinDatos(ref.watch(flotaProvider).value == null || v != null ? null : 'Este vehículo ya no está en la flota.');
+      return SinDatos(ref.watch(flotaProvider).value == null || v != null ? null : tr('Este vehículo ya no está en la flota.'));
     }
     final equipo = (tipo: v.tipo, marca: v.marca, modelo: v.modelo, motor: v.motor);
     final motor = ficha.motor(v.motor);
@@ -31,9 +32,9 @@ class PantallaFicha extends ConsumerWidget {
     ];
     final puedeEditar = ref.watch(sesionProvider)?.editaFlota ?? false;
     final falta = [
-      if (v.marca == null || v.modelo == null) 'la marca y el modelo',
-      if (v.tipo != 'remolque' && v.motor == null) 'el motor',
-    ].join(' y ');
+      if (v.marca == null || v.modelo == null) tr('la marca y el modelo'),
+      if (v.tipo != 'remolque' && v.motor == null) tr('el motor'),
+    ].join(tr(' y '));
     Widget titulo(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(Medidas.margen, 28, Medidas.margen, 0),
       child: Text(t, style: textos.titleLarge),
@@ -52,13 +53,13 @@ class PantallaFicha extends ConsumerWidget {
     );
     List<Widget> torques(String que, String nombre) {
       final suyos = ficha.torques(que, equipo);
-      if (suyos.isEmpty) return [dato(nombre, 'Sin ficha', nota: 'Use el del manual o pregúntelo en el concesionario.')];
+      if (suyos.isEmpty) return [dato(nombre, tr('Sin ficha'), nota: tr('Use el del manual o pregúntelo en el concesionario.'))];
       return [
         for (final t in suyos)
           dato(
-            [nombre, ?t.tornillo].join(', '),
+            [nombre, if (t.tornillo case final x?) tr(x)].join(', '),
             t.rango,
-            nota: t.nota,
+            nota: t.nota == null ? null : tr(t.nota!),
             fuente: t == suyos.last || t.fuente != suyos.last.fuente ? t.fuente : null,
           ),
       ];
@@ -74,52 +75,62 @@ class PantallaFicha extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Ficha técnica', style: textos.headlineLarge),
+                Text(tr('Ficha técnica'), style: textos.headlineLarge),
                 const SizedBox(height: 6),
                 Text([placa(v.placa), ?v.marca, ?v.modelo, ?v.motor].join(', '), style: textos.bodyMedium),
                 if (falta.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Aviso(
-                    'Anote $falta para ver todo lo que le corresponde.',
+                    tr('Anote {0} para ver todo lo que le corresponde.', [falta]),
                     accion: puedeEditar
-                        ? TextButton(onPressed: () => context.push('/vehiculo/$id/editar'), child: const Text('Completar datos'))
+                        ? TextButton(onPressed: () => context.push('/vehiculo/$id/editar'), child: Text(tr('Completar datos')))
                         : null,
                   ),
                 ],
               ],
             ),
           ),
-          titulo('Requinteos'),
-          ...torques('rueda', 'Tuercas de rueda'),
-          ...torques('grapas', 'Grapas en U'),
+          titulo(tr('Requinteos')),
+          ...torques('rueda', tr('Tuercas de rueda')),
+          ...torques('grapas', tr('Grapas en U')),
           if (v.tipo != 'remolque') ...[
-            titulo('Motor'),
+            titulo(tr('Motor')),
             if (motor == null)
-              dato('Intervalos', 'Sin ficha', nota: 'Se usan los del catálogo de la empresa.', linea: false)
+              dato(tr('Intervalos'), tr('Sin ficha'), nota: tr('Se usan los del catálogo de la empresa.'), linea: false)
             else ...[
               if (motor.aceite case (final a, final b))
                 dato(
-                  'Cambio de aceite',
-                  a == b ? 'Cada ${miles(a)} km' : 'Cada ${miles(a)} a ${miles(b)} km',
-                  nota: 'Lo menor, para trabajo pesado o mucho ralentí.',
+                  tr('Cambio de aceite'),
+                  a == b ? tr('Cada {0} km', [miles(a)]) : tr('Cada {0} a {1} km', [miles(a), miles(b)]),
+                  nota: tr('Lo menor, para trabajo pesado o mucho ralentí.'),
                 ),
-              if (motor.valvulas != null) dato('Calibración de válvulas', motor.valvulas!),
+              if (motor.valvulas != null) dato(tr('Calibración de válvulas'), tr(motor.valvulas!)),
               if (motor.nota != null || motor.fuente != null)
-                dato('Tenga en cuenta', motor.nota ?? 'Dato del fabricante', fuente: motor.fuente, linea: false),
+                dato(
+                  tr('Tenga en cuenta'),
+                  motor.nota == null ? tr('Dato del fabricante') : tr(motor.nota!),
+                  fuente: motor.fuente,
+                  linea: false,
+                ),
             ],
           ],
-          titulo('Repuestos que le sirven'),
+          titulo(tr('Repuestos que le sirven')),
           if (repuestos.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 0),
-              child: Text('La lista todavía no tiene referencias confirmadas para este vehículo.', style: textos.bodyMedium),
+              child: Text(tr('La lista todavía no tiene referencias confirmadas para este vehículo.'), style: textos.bodyMedium),
             ),
           for (final r in repuestos)
-            dato(lugares[r.tipo]?.$1 ?? r.tipo, '${r.marca} ${r.referencia}', nota: r.para, linea: r != repuestos.last),
+            dato(
+              lugares[r.tipo]?.$1 ?? r.tipo,
+              '${r.marca} ${r.referencia}',
+              nota: r.para == null ? null : trDato(r.para!),
+              linea: r != repuestos.last,
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(Medidas.margen, 24, Medidas.margen, 0),
             child: Text(
-              'Son datos de fichas y catálogos, no reemplazan el manual. Antes de comprar o apretar, confírmelos con el VIN.',
+              tr('Son datos de fichas y catálogos, no reemplazan el manual. Antes de comprar o apretar, confírmelos con el VIN.'),
               style: textos.bodySmall,
             ),
           ),
@@ -137,6 +148,6 @@ class _Fuente extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => TextButton(
     style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 12)),
     onPressed: () => abrirEnlace(context, ref, url),
-    child: Text('Fuente: ${Uri.parse(url).host.replaceFirst('www.', '')}'),
+    child: Text(tr('Fuente: {0}', [Uri.parse(url).host.replaceFirst('www.', '')])),
   );
 }

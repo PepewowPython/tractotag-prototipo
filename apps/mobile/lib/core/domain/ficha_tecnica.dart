@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'catalogo_referencia.dart';
+import '../idioma.dart';
 
 /// Un vehículo visto desde los catálogos: qué es, de qué marca y con qué motor.
 typedef Equipo = ({String tipo, String? marca, String? modelo, String? motor});
@@ -49,7 +50,9 @@ class TorqueDeFicha {
   /// "610 a 680 N·m (450 a 500 lb-pie)"
   String get rango {
     int lb(int nm) => (nm * 0.7376 / 5).round() * 5; // de 5 en 5, como marcan las llaves
-    return min == max ? '$min N·m (${lb(min!)} lb-pie)' : '$min a $max N·m (${lb(min!)} a ${lb(max!)} lb-pie)';
+    return min == max
+        ? tr('{0} N·m ({1} lb-pie)', [min, lb(min!)])
+        : tr('{0} a {1} N·m ({2} a {3} lb-pie)', [min, max, lb(min!), lb(max!)]);
   }
 }
 

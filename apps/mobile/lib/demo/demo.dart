@@ -12,6 +12,7 @@ import '../core/db/base_local.dart';
 import '../core/domain/plantilla.dart';
 import '../core/domain/vehiculo.dart';
 import '../core/network/cliente_api.dart';
+import '../core/platform/cuenta_google.dart';
 import '../features/auth/sesion.dart';
 import '../features/cuenta/actualizacion.dart';
 
@@ -399,6 +400,12 @@ class EnLineaDemo implements EnLinea {
   Future<void> cambiarClave(String actual, String nueva) async => throw const ErrorApi(400, 'En la demostración no hay contraseñas.');
 
   @override
+  Future<LoQueSeBorra> loQueSeBorra() async => throw const ErrorApi(400, 'En la demostración no hay cuentas.');
+
+  @override
+  Future<void> borrarCuenta(LoQueSeBorra visto, {String? clave, IdentidadGoogle? google}) => loQueSeBorra();
+
+  @override
   Future<String> reporte(String vehiculo, Map<String, Object?> opciones) async =>
       throw const ErrorApi(400, 'El reporte lo arma el servidor, y esta demostración funciona sin él.');
 
@@ -412,6 +419,15 @@ class EnLineaDemo implements EnLinea {
       ],
     });
   }
+
+  @override
+  Future<bool> registroAbierto() async => false;
+
+  @override
+  Future<void> registrar(Map<String, Object?> datos) async => throw const ErrorApi(400, 'En la demostración no hay cuentas.');
+
+  @override
+  Future<void> registrarConGoogle(IdentidadGoogle quien, Map<String, Object?> cuenta) => registrar(cuenta);
 
   /// Lo único que la demostración consulta en internet, y solo si hay señal. No envía nada.
   @override

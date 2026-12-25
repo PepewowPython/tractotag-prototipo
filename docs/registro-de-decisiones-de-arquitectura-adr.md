@@ -33,6 +33,9 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 | 021 | La app avisa que hay una versión nueva; Android la instala | Aceptada |
 | 022 | Camiones y buses con el mismo modelo | Aceptada |
 | 023 | Torques y compatibilidad con fuente, o no se muestran | Aceptada |
+| 024 | Cada cuenta se identifica con su NIT o su documento, y el registro nace apagado | Propuesta |
+| 025 | Las traducciones van dentro de la app, con el español como llave | Aplicada, por confirmar |
+| 026 | Borrar una persona la vuelve anónima; borrar una cuenta la elimina completa | Aplicada, por confirmar |
 
 ## ADR 001 — La app móvil se hace en Flutter
 
@@ -254,13 +257,13 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 **Decisión.**
 
 - `empresas.plan` vale `empresa` o `individual`. El dueño tiene el rol `jefe_taller`: registra kilometraje, trabajos, novedades, piezas y pide reportes. Además edita su catálogo, que en una empresa es del administrador.
-- Un tractocamión activo por cuenta, con los remolques que tenga. Lo exige un trigger, también para lo que llega por sincronización. Si vende el camión, lo da de baja y registra el nuevo.
+- Un tractocamión activo por cuenta, con hasta 5 remolques activos (límite que puso el dueño el 24 de diciembre). Lo exige un trigger, también para lo que llega por sincronización. Si vende el camión, lo da de baja y registra el nuevo.
 - Una sola persona: nadie de la cuenta tiene permiso para crear usuarios.
-- Se registra con Google y confirma antes de crear la cuenta. Empieza con el catálogo inicial.
+- Se registra con Google y confirma antes de crear la cuenta. Desde la ADR 024 también puede con contraseña, y siempre con su documento. Empieza con el catálogo inicial.
 
 **Alternativas descartadas.** Un rol nuevo `propietario`: obliga a revisar cada permiso de la base, la API y la app para terminar con casi los mismos del jefe. Registro con teléfono y contraseña: sin administrador ni SMS pagados, quien olvide la clave pierde el acceso, y cualquiera podría registrar un número ajeno.
 
-**Consecuencias.** Hereda el aislamiento entre empresas ya probado. Pasar a plan de empresa es cambiar `plan` y nombrar un administrador; hoy se hace a mano en la base. No hay cobro: el precio y el período de prueba están por decidir. Desde la ADR 022 el vehículo también puede ser un camión o un bus. En este plan Tractotag trata directamente los datos de la persona, sin una empresa cliente en medio: el abogado debe revisarlo. Borrar la cuenta desde la app pasa a ser obligatorio en Google Play y todavía falta.
+**Consecuencias.** Hereda el aislamiento entre empresas ya probado. Pasar a plan de empresa es cambiar `plan` y nombrar un administrador; hoy se hace a mano en la base. Cuesta $ 60.000 al mes, pero el cobro no está programado y el período de prueba está por decidir. Desde la ADR 022 el vehículo también puede ser un camión o un bus. En este plan Tractotag trata directamente los datos de la persona, sin una empresa cliente en medio: el abogado debe revisarlo. Borrar la cuenta desde la app pasa a ser obligatorio en Google Play y todavía falta.
 
 ## ADR 018 — La demo es otra versión de la misma app, no un plan
 
@@ -337,3 +340,54 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 **Alternativas descartadas.** Usar 450 a 500 lb-pie para todos: es demasiado para una NPR. Bloquear lo que esté fuera del rango: la ficha puede estar equivocada.
 
 **Consecuencias.** Faltan torques importantes, como las grapas de Kenworth. Los catálogos van en la app, así que corregir uno exige publicar una versión.
+
+## ADR 024 — Cada cuenta se identifica con su NIT o su documento, y el registro nace apagado
+
+**Estado.** Que la empresa se identifique con el NIT y la persona con su documento lo decidió el dueño del proyecto el 24 de diciembre de 2026. Lo demás describe cómo quedó construido y falta confirmarlo.
+
+**Contexto.** Hasta ahora las empresas las creaba Tractotag a mano en la base, y el plan individual se creaba solo con Google.
+
+**Decisión.**
+
+- `POST /auth/registro` crea una cuenta de empresa, con NIT, o personal, con cédula, cédula de extranjería o PPT. Con Google también se pide el documento.
+- La base no admite dos cuentas con el mismo NIT o documento, ni un plan personal con NIT o uno de empresa con documento.
+- Del NIT se comprueba el dígito de verificación con el cálculo de la DIAN. Se guardan sin puntos.
+- Si el documento ya tiene cuenta, la respuesta no lo dice: con la cédula de otro se sabría si esa persona usa Tractotag.
+- El registro con contraseña solo funciona con `REGISTRO_ABIERTO=1`, y la app lo ofrece solo si el servidor lo tiene encendido.
+
+**Alternativas descartadas.** Entrar con el NIT o la cédula en lugar del correo: son datos públicos y no prueban quién es la persona; eso lo hace la contraseña o Google. Consultar un registro externo: agrega un servicio de otros al ingreso.
+
+**Consecuencias.** El NIT y el documento dicen de quién es la cuenta, pero no se comprueba que quien los escribe sea esa persona o represente a la empresa. Tampoco se comprueba el correo, y en una cuenta personal con contraseña nadie puede dar una nueva si se olvida. Antes de abrirlo al público hay que enviar un correo de confirmación, permitir recuperar la contraseña, decidir cómo se reclama un NIT ocupado y cerrar los puntos de `revision-legal.md`. El documento es un dato personal más que proteger y suprimir.
+
+## ADR 025 — Las traducciones van dentro de la app, con el español como llave
+
+**Estado.** Los cinco idiomas los pidió el dueño del proyecto el 24 de diciembre de 2026. La forma de hacerlo la propuso Claude, está en el código y falta que el dueño la confirme.
+
+**Contexto.** RF-41 pide la app en español, inglés, portugués, alemán y francés. Tiene unos 900 textos, y una parte se arma fuera de las pantallas: vencimientos, avisos en segundo plano y nombres del catálogo.
+
+**Decisión.**
+
+- `tr('texto en español', [valores])` busca la traducción en una lista que viene dentro de la app. Si no está, muestra el español.
+- La base, la sincronización y la API siguen en español. Los nombres que trae Tractotag se traducen al mostrarlos.
+- El idioma se guarda en el celular, no en la cuenta: el trabajo en segundo plano lo necesita sin señal.
+
+**Alternativas descartadas.** Los archivos ARB de Flutter: piden un nombre para cada texto y el contexto de una pantalla, que los avisos y las reglas no tienen. Traducir en el servidor: no funciona sin señal. Un servicio de traducción automática: cuesta, necesita señal y nadie revisaría las indicaciones de seguridad.
+
+**Consecuencias.** Cambiar un texto en español obliga a cambiar su llave en las cuatro listas; una prueba avisa si se olvida. Un texto igual con dos sentidos distintos necesita redactarse diferente. El servidor todavía responde en español.
+
+## ADR 026 — Borrar una persona la vuelve anónima; borrar una cuenta la elimina completa
+
+**Estado.** El borrado lo pidió el dueño del proyecto el 24 de diciembre de 2026. Cómo hacerlo lo propuso Claude, está en el código, y falta que el dueño lo confirme y un abogado lo revise.
+
+**Contexto.** Google Play y Apple exigen poder borrar la cuenta. Pero los registros no se borran (RN-09), y el historial de un vehículo es de la empresa, no de quien hizo el trabajo.
+
+**Decisión.**
+
+- A una persona de una empresa se le quitan nombre, contacto y contraseña, también de la bitácora. La fila queda para que sus trabajos sigan teniendo autor.
+- Un plan personal, o una empresa cuyo único administrador se va, se elimina con todas sus filas y sus archivos.
+- Lo hace una función de la base que corre como dueña de las tablas. La API sigue sin permiso de `DELETE` sobre los registros.
+- Es inmediato, con la contraseña o Google.
+
+**Alternativas descartadas.** Borrar también los trabajos de la persona: deja huecos en el mantenimiento de una empresa que no lo pidió. Impedir que el único administrador se vaya: las tiendas no lo aceptan. Esperar unos días antes de borrar: protege de un arrepentimiento, pero necesita un proceso que corra solo y conserva los datos de quien ya pidió borrarlos.
+
+**Consecuencias.** No se puede deshacer sin una copia de seguridad, y al restaurar una copia hay que repetir los borrados posteriores. Quien tenga la contraseña del único administrador puede borrar la empresa. Una tabla nueva con `empresa_id` debe agregarse a la función; una prueba falla si se olvida.

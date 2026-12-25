@@ -9,6 +9,7 @@ import '../../core/db/base_local.dart';
 import '../../core/domain/vehiculo.dart';
 import '../../core/domain/vencimientos.dart';
 import '../registros/formulario.dart';
+import '../../core/idioma.dart';
 
 /// Crear una tarea o cambiarle el vencimiento (RF-26). Jefe y administrador; funciona sin señal.
 class FormularioTarea extends ConsumerStatefulWidget {
@@ -58,13 +59,13 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
     final horas = int.tryParse(_horas.text);
     final abiertas = ref.read(tareasProvider).value ?? const <TareasAbiertasResult>[];
     final error = a == null && _plantilla == null
-        ? 'Elija qué hay que hacer.'
+        ? tr('Elija qué hay que hacer.')
         : a == null && lugares.isNotEmpty && _posicion == null
-        ? 'Elija en qué pieza se hace.'
+        ? tr('Elija en qué pieza se hace.')
         : km == null && _fecha == null && horas == null
-        ? 'Escriba a qué kilometraje o en qué fecha vence.'
+        ? tr('Escriba a qué kilometraje o en qué fecha vence.')
         : a == null && abiertas.any((t) => t.vehiculoId == v.id && t.plantillaId == _plantilla && t.posicionId == _posicion)
-        ? 'Esa tarea ya está abierta en esa pieza. Cámbiele el vencimiento desde la lista.'
+        ? tr('Esa tarea ya está abierta en esa pieza. Cámbiele el vencimiento desde la lista.')
         : null;
     setState(() {
       _error = error;
@@ -90,7 +91,7 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
             soloLocal: {'estado': _tecnico == null ? 'pendiente' : 'asignada'},
           ),
         ],
-        titulo: 'Tarea nueva',
+        titulo: tr('Tarea nueva'),
         detalle: placa(v.placa),
       );
     } else {
@@ -102,14 +103,14 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
       if (cambios.isNotEmpty) {
         await espacio.base.guardar(
           [CambioLocal('tareas_programadas', 'update', a.id, cambios)],
-          titulo: 'Vencimiento de la tarea',
-          detalle: '${a.tarea}, ${placa(v.placa)}',
+          titulo: tr('Vencimiento de la tarea'),
+          detalle: '${trDato(a.tarea)}, ${placa(v.placa)}',
         );
       }
     }
     espacio.motor.sincronizar().ignore();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(a == null ? 'Tarea creada' : 'Vencimiento cambiado')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(a == null ? tr('Tarea creada') : tr('Vencimiento cambiado'))));
     context.pop();
   }
 
@@ -138,7 +139,7 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
     if (widget.id != null && (a == null || v == null)) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Padding(padding: EdgeInsets.all(Medidas.margen), child: Text('Esta tarea ya está cerrada.')),
+        body: Padding(padding: EdgeInsets.all(Medidas.margen), child: Text(tr('Esta tarea ya está cerrada.'))),
       );
     }
     final sesion = ref.watch(sesionProvider);
@@ -161,17 +162,19 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
     void limpiar() => setState(() => _error = null);
 
     return Formulario(
-      titulo: a == null ? 'Crear tarea' : 'Cambiar vencimiento',
+      titulo: a == null ? tr('Crear tarea') : tr('Cambiar vencimiento'),
       detalle: a == null
-          ? (v == null ? 'Elija el vehículo y qué hay que hacerle.' : [placa(v.placa), ?fija?.nombre].join(', '))
-          : [a.tarea, placa(v!.placa), ?a.posicion].join(', '),
-      accion: a == null ? 'Crear tarea' : 'Guardar vencimiento',
+          ? (v == null
+                ? tr('Elija el vehículo y qué hay que hacerle.')
+                : [placa(v.placa), if (fija != null) trDato(fija.nombre)].join(', '))
+          : [trDato(a.tarea), placa(v!.placa), if (a.posicion case final x?) trDato(x)].join(', '),
+      accion: a == null ? tr('Crear tarea') : tr('Guardar vencimiento'),
       alGuardar: _guardando || v == null ? null : () => _guardar(v, lugares),
       error: _error,
       campos: [
         if (a == null && widget.vehiculo == null)
           Campo(
-            'Vehículo',
+            tr('Vehículo'),
             Opciones(
               opciones: {for (final x in flota) x.datos.id: placa(x.datos.placa)},
               elegida: _vehiculo,
@@ -183,11 +186,11 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
           ),
         if (a == null && v != null)
           Campo(
-            'Qué hay que hacer',
+            tr('Qué hay que hacer'),
             posibles.isEmpty
-                ? const Text('El catálogo no tiene tareas para esta pieza. El administrador las agrega.')
+                ? Text(tr('El catálogo no tiene tareas para esta pieza. El administrador las agrega.'))
                 : Opciones(
-                    opciones: {for (final p in posibles) p.id: p.nombre},
+                    opciones: {for (final p in posibles) p.id: trDato(p.nombre)},
                     elegida: _plantilla,
                     alElegir: (id) => setState(() {
                       _plantilla = id;
@@ -202,9 +205,9 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
           ),
         if (a == null && lugares.length > 1)
           Campo(
-            'En qué pieza',
+            tr('En qué pieza'),
             Opciones(
-              opciones: {for (final p in lugares) p.id: p.nombre},
+              opciones: {for (final p in lugares) p.id: trDato(p.nombre)},
               elegida: _posicion,
               alElegir: (id) => setState(() {
                 _posicion = id;
@@ -214,7 +217,7 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
           ),
         if (a != null || plantilla != null) ...[
           Campo(
-            'Vence a los',
+            tr('Vence a los'),
             TextField(
               key: const Key('vence-km'),
               controller: _km,
@@ -225,21 +228,21 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
             ),
           ),
           const SizedBox(height: 6),
-          Text('Va en ${miles(v!.km)} km.', style: Theme.of(context).textTheme.bodySmall),
+          Text(tr('Va en {0} km.', [miles(v!.km)]), style: Theme.of(context).textTheme.bodySmall),
           if (v.horas != null)
             Campo(
-              'O a las',
+              tr('O a las'),
               TextField(
                 key: const Key('vence-horas'),
                 controller: _horas,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
                 onChanged: (_) => limpiar(),
-                decoration: const InputDecoration(suffixText: 'horas de motor'),
+                decoration: InputDecoration(suffixText: tr('horas de motor')),
               ),
             ),
           Campo(
-            'O en la fecha',
+            tr('O en la fecha'),
             Row(
               children: [
                 Expanded(
@@ -254,22 +257,22 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
                       );
                       if (f != null) setState(() => _fecha = f);
                     },
-                    child: Text(_fecha == null ? 'Elegir fecha' : '${_fecha!.day}/${_fecha!.month}/${_fecha!.year}'),
+                    child: Text(_fecha == null ? tr('Elegir fecha') : fechaCorta(_fecha!)),
                   ),
                 ),
                 if (_fecha != null)
-                  IconButton(tooltip: 'Quitar fecha', onPressed: () => setState(() => _fecha = null), icon: const Icon(Icons.close)),
+                  IconButton(tooltip: tr('Quitar fecha'), onPressed: () => setState(() => _fecha = null), icon: const Icon(Icons.close)),
               ],
             ),
           ),
           const SizedBox(height: 6),
-          Text('Vence con lo primero que se cumpla.', style: Theme.of(context).textTheme.bodySmall),
+          Text(tr('Vence con lo primero que se cumpla.'), style: Theme.of(context).textTheme.bodySmall),
         ],
         if (a == null && plantilla != null && (sesion?.asignaTareas ?? false) && tecnicos.isNotEmpty)
           Campo(
-            'Quién la hace (opcional)',
+            tr('Quién la hace (opcional)'),
             Opciones<String?>(
-              opciones: {null: 'Sin asignar', for (final t in tecnicos) t.id: t.nombre},
+              opciones: {null: tr('Sin asignar'), for (final t in tecnicos) t.id: t.nombre},
               elegida: _tecnico,
               alElegir: (t) => setState(() => _tecnico = t),
             ),

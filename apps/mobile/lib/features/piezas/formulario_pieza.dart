@@ -10,6 +10,7 @@ import '../../core/db/base_local.dart';
 import '../registros/formulario.dart';
 import '../registros/pantalla_cambio.dart' show codigoInterno;
 import 'sugerencias.dart';
+import '../../core/idioma.dart';
 
 /// Registrar una pieza en bodega o corregir sus datos (RF-08). Jefe y administrador; funciona sin señal.
 class FormularioPieza extends ConsumerStatefulWidget {
@@ -51,11 +52,11 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
     final repetido = escrito.isNotEmpty && escrito != a?.codigo?.toUpperCase() && await base.codigoUsado(escrito).getSingle() > 0;
     if (!mounted) return;
     final error = a == null && _tipo == null
-        ? 'Elija qué clase de repuesto es.'
+        ? tr('Elija qué clase de repuesto es.')
         : a != null && escrito.isEmpty
-        ? 'Escriba el código.'
+        ? tr('Escriba el código.')
         : repetido
-        ? 'El código $escrito ya existe.'
+        ? tr('El código {0} ya existe.', [escrito])
         : null;
     setState(() {
       _error = error;
@@ -99,13 +100,13 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
           if (nombre != null && conocido == null) CambioLocal('proveedores', 'insert', proveedor!, {'nombre': nombre}),
           CambioLocal('piezas', a == null ? 'insert' : 'update', a?.id ?? nuevoId(), cambios),
         ],
-        titulo: a == null ? 'Pieza nueva' : 'Datos de la pieza',
+        titulo: a == null ? tr('Pieza nueva') : tr('Datos de la pieza'),
         detalle: '${datos['codigo']}',
       );
       espacio.motor.sincronizar().ignore();
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Repuesto ${datos['codigo']} guardado')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Repuesto {0} guardado', [datos['codigo']]))));
     context.pop();
   }
 
@@ -114,7 +115,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
     if (widget.id != null && _antes == null) {
       final p = ref.watch(fichaPiezaProvider(widget.id!)).value;
       if (p == null) {
-        return SinDatos(ref.watch(fichaPiezaProvider(widget.id!)).isLoading ? null : 'Esta pieza no está en el celular.');
+        return SinDatos(ref.watch(fichaPiezaProvider(widget.id!)).isLoading ? null : tr('Esta pieza no está en el celular.'));
       }
       _antes = p;
       _codigo.text = p.codigo ?? '';
@@ -143,17 +144,17 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
       ),
     );
     return Formulario(
-      titulo: a == null ? 'Registrar repuesto' : 'Editar repuesto',
-      detalle: a == null ? 'Queda en bodega hasta que se instale.' : a.tipo,
-      accion: 'Guardar repuesto',
+      titulo: a == null ? tr('Registrar repuesto') : tr('Editar repuesto'),
+      detalle: a == null ? tr('Queda en bodega hasta que se instale.') : trDato(a.tipo),
+      accion: tr('Guardar repuesto'),
       alGuardar: _guardando ? null : () => _guardar(proveedores),
       error: _error,
       campos: [
         if (a == null)
           Campo(
-            'Clase',
+            tr('Clase'),
             Opciones(
-              opciones: {for (final t in tipos) t.id: t.nombre},
+              opciones: {for (final t in tipos) t.id: trDato(t.nombre)},
               elegida: _tipo,
               alElegir: (t) => setState(() {
                 _tipo = t;
@@ -161,7 +162,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
               }),
             ),
           ),
-        campo('Código', 'codigo', _codigo, ayuda: a == null ? 'Vacío: la app le pone uno' : null),
+        campo(tr('Código'), 'codigo', _codigo, ayuda: a == null ? tr('Vacío: la app le pone uno') : null),
         SugerenciasRepuesto(
           tipo: ref.watch(tiposPiezaProvider).value?.where((t) => t.id == (a?.tipoPiezaId ?? _tipo)).firstOrNull?.tipoPosicion,
           marca: _marca.text,
@@ -170,9 +171,9 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
             if (r.referencia != null) _referencia.text = r.referencia!;
           }),
         ),
-        campo('Marca (opcional)', 'marca', _marca),
-        campo('Referencia (opcional)', 'referencia', _referencia),
-        campo('Proveedor (opcional)', 'proveedor', _proveedor),
+        campo(tr('Marca (opcional)'), 'marca', _marca),
+        campo(tr('Referencia (opcional)'), 'referencia', _referencia),
+        campo(tr('Proveedor (opcional)'), 'proveedor', _proveedor),
         if (sugeridos.isNotEmpty) ...[
           const SizedBox(height: 8),
           Opciones<String>(
@@ -181,10 +182,10 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
             alElegir: (n) => setState(() => _proveedor.text = n),
           ),
         ],
-        campo('Lote (opcional)', 'lote', _lote),
-        campo('Precio (opcional)', 'costo', _costo, numero: true),
+        campo(tr('Lote (opcional)'), 'lote', _lote),
+        campo(tr('Precio (opcional)'), 'costo', _costo, numero: true),
         Campo(
-          'Fecha de compra (opcional)',
+          tr('Fecha de compra (opcional)'),
           OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(Medidas.tactil)),
             onPressed: () async {
@@ -196,7 +197,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
               );
               if (f != null) setState(() => _compra = f);
             },
-            child: Text(_compra == null ? 'Elegir fecha' : '${_compra!.day}/${_compra!.month}/${_compra!.year}'),
+            child: Text(_compra == null ? tr('Elegir fecha') : fechaCorta(_compra!)),
           ),
         ),
       ],

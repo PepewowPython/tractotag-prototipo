@@ -8,6 +8,7 @@ import '../../core/domain/catalogo_referencia.dart';
 import '../../core/domain/ficha_tecnica.dart';
 import '../../core/domain/vencimientos.dart';
 import '../registros/formulario.dart';
+import '../../core/idioma.dart';
 
 /// La lista predeterminada de repuestos para una posición. Elegir uno llena la marca y la referencia; siempre se puede escribir otro.
 class SugerenciasRepuesto extends ConsumerStatefulWidget {
@@ -47,7 +48,7 @@ class _SugerenciasRepuestoState extends ConsumerState<SugerenciasRepuesto> {
     ];
     final marcas = {for (final r in vistos) r.marca: r};
     return Campo(
-      'Repuestos conocidos',
+      tr('Repuestos conocidos'),
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -63,8 +64,8 @@ class _SugerenciasRepuestoState extends ConsumerState<SugerenciasRepuesto> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('${r.marca} ${r.referencia}', style: textos.titleSmall),
-                          if (r.para != null) Text(r.para!, style: textos.bodySmall),
-                          if (leSirve(r)) const TextoEstado(Estado.verde, texto: 'Para este vehículo'),
+                          if (r.para != null) Text(trDato(r.para!), style: textos.bodySmall),
+                          if (leSirve(r)) TextoEstado(Estado.verde, texto: tr('Para este vehículo')),
                         ],
                       ),
                     ),
@@ -77,7 +78,7 @@ class _SugerenciasRepuestoState extends ConsumerState<SugerenciasRepuesto> {
             TextButton(
               style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 12)),
               onPressed: () => setState(() => _todos = true),
-              child: Text('Ver los ${conReferencia.length}'),
+              child: Text(tr('Ver los {0}', [conReferencia.length])),
             ),
           const SizedBox(height: 4),
           Opciones<String>(
@@ -86,7 +87,7 @@ class _SugerenciasRepuestoState extends ConsumerState<SugerenciasRepuesto> {
             alElegir: (m) => widget.alElegir(RepuestoConocido(widget.tipo!, m, null, null)),
           ),
           const SizedBox(height: 8),
-          Text('Confirme la referencia con el motor o el VIN antes de comprar.', style: textos.bodySmall),
+          Text(tr('Confirme la referencia con el motor o el VIN antes de comprar.'), style: textos.bodySmall),
         ],
       ),
     );

@@ -10,6 +10,7 @@ import '../../core/domain/vencimientos.dart';
 import '../admin/catalogo.dart' as catalogo;
 import '../flota/resumen.dart';
 import 'acciones_tarea.dart';
+import '../../core/idioma.dart';
 
 typedef _Tarea = ({FlotaResult vehiculo, Pendiente p});
 
@@ -20,8 +21,9 @@ enum _Lista {
   proximas('Próximas'),
   todas('Todas');
 
-  const _Lista(this.nombre);
-  final String nombre;
+  const _Lista(this._nombre);
+  final String _nombre;
+  String get nombre => tr(_nombre);
 
   bool incluye(_Tarea t, String usuario) => switch (this) {
     mias => t.p.asignadaA == usuario,
@@ -91,10 +93,10 @@ class _PantallaTareasState extends ConsumerState<PantallaTareas> {
                   children: [
                     Row(
                       children: [
-                        Expanded(child: Text(tecnico ? 'Mis tareas' : 'Tareas', style: textos.headlineLarge)),
+                        Expanded(child: Text(tecnico ? tr('Mis tareas') : tr('Tareas'), style: textos.headlineLarge)),
                         if (sesion.gestionaTareas)
                           IconButton.filled(
-                            tooltip: 'Crear tarea',
+                            tooltip: tr('Crear tarea'),
                             style: IconButton.styleFrom(backgroundColor: Colores.tinta, foregroundColor: Colors.white),
                             constraints: const BoxConstraints.tightFor(width: Medidas.tactil, height: Medidas.tactil),
                             onPressed: () => context.push('/tarea-nueva'),
@@ -122,7 +124,7 @@ class _PantallaTareasState extends ConsumerState<PantallaTareas> {
               ]),
               if (!tecnico && sistemas.length > 1)
                 pildoras([
-                  Pildora('Todos los sistemas', elegida: sistema == null, alTocar: () => setState(() => _sistema = null)),
+                  Pildora(tr('Todos los sistemas'), elegida: sistema == null, alTocar: () => setState(() => _sistema = null)),
                   for (final s in sistemas)
                     Pildora(catalogo.sistemas[s] ?? s, elegida: s == sistema, alTocar: () => setState(() => _sistema = s)),
                 ]),
@@ -137,10 +139,10 @@ class _PantallaTareasState extends ConsumerState<PantallaTareas> {
                   padding: const EdgeInsets.all(Medidas.margen),
                   child: Text(
                     _placa.isNotEmpty
-                        ? 'Ninguna tarea coincide con esa placa.'
+                        ? tr('Ninguna tarea coincide con esa placa.')
                         : elegida == _Lista.mias
-                        ? 'No tiene tareas asignadas. El jefe de taller se las asigna.'
-                        : 'No hay tareas en esta lista.',
+                        ? tr('No tiene tareas asignadas. El jefe de taller se las asigna.')
+                        : tr('No hay tareas en esta lista.'),
                   ),
                 ),
               for (final t in vistas) _FilaTarea(t, registra: sesion.registraTrabajos, linea: t != vistas.last),
@@ -168,8 +170,8 @@ class _FilaTarea extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(p.titulo, style: textos.titleSmall),
-          Text([placa(t.vehiculo.placa), ?p.posicion].join(', '), style: textos.bodySmall),
+          Text(trDato(p.titulo), style: textos.titleSmall),
+          Text([placa(t.vehiculo.placa), if (p.posicion case final x?) trDato(x)].join(', '), style: textos.bodySmall),
           const SizedBox(height: 2),
           TextoEstado(p.estado, texto: p.detalle),
           AccionesTarea(t.vehiculo, p),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:workmanager/workmanager.dart';
@@ -13,6 +14,7 @@ import '../platform/boveda.dart';
 import '../sync/espacio.dart';
 import '../sync/motor_sync.dart';
 import 'avisos.dart';
+import '../idioma.dart';
 
 const _revisar = 'revisar';
 const _enviar = 'enviar';
@@ -22,8 +24,15 @@ const _puerto = 'tractotag-abierta';
 
 final _notificaciones = FlutterLocalNotificationsPlugin();
 
-Future<void> _iniciarNotificaciones() =>
-    _notificaciones.initialize(settings: const InitializationSettings(android: AndroidInitializationSettings('ic_monocromo')));
+bool get _enIos => defaultTargetPlatform == TargetPlatform.iOS;
+
+Future<void> _iniciarNotificaciones() => _notificaciones.initialize(
+  settings: const InitializationSettings(
+    android: AndroidInitializationSettings('ic_monocromo'),
+    // El permiso se pide aparte, solo a quien recibe avisos.
+    iOS: DarwinInitializationSettings(requestAlertPermission: false, requestSoundPermission: false, requestBadgePermission: false),
+  ),
+);
 
 Future<void> _mostrar(List<Noticia> noticias) async {
   if (noticias.isEmpty) return;
@@ -38,18 +47,21 @@ Future<void> _mostrar(List<Noticia> noticias) async {
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'taller',
-          'Tareas y novedades',
-          channelDescription: 'Tareas asignadas, próximas o vencidas, y novedades de los conductores',
+          tr('Tareas y novedades'),
+          channelDescription: tr('Tareas asignadas, próximas o vencidas, y novedades de los conductores'),
           importance: Importance.high,
           priority: Priority.high,
           styleInformation: BigTextStyleInformation(n.texto),
         ),
+        iOS: const DarwinNotificationDetails(threadIdentifier: 'taller'),
       ),
     );
   }
 }
 
 /// Se llama al abrir la app. Android repite la revisión cada hora, más o menos, aunque la app esté cerrada.
+/// iOS decide cuándo, según el uso, y no lo hace si la persona cerró la app desde el selector.
+/// Los nombres de los trabajos están repetidos en Info.plist y AppDelegate.swift.
 Future<void> prepararSegundoPlano() async {
   try {
     await Workmanager().initialize(segundoPlano);
@@ -98,6 +110,7 @@ Future<bool> _pedirALaAbierta() async {
 
 Future<void> _hacerlo() async {
   final boveda = BovedaSegura();
+  await cargarIdioma(boveda);
   final almacen = await AlmacenSesion.abrir(boveda);
   final s = almacen.actual;
   if (s == null) return;
@@ -113,7 +126,7 @@ Future<void> _hacerlo() async {
 }
 
 /// La parte de la app abierta: atiende al trabajo en segundo plano, revisa los avisos después de cada sincronización y, si
-/// quedó algo sin enviar por falta de señal, le pide a Android que la despierte cuando vuelva.
+/// quedó algo sin enviar por falta de señal, le pide al celular que la despierte cuando vuelva.
 class AtenderSegundoPlano {
   AtenderSegundoPlano(this._espacio, this._sesion) {
     IsolateNameServer.removePortNameMapping(_puerto);
@@ -141,6 +154,10 @@ class AtenderSegundoPlano {
       await _notificaciones
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.requestNotificationsPermission();
+      await _notificaciones.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(
+        alert: true,
+        sound: true,
+      );
     } on Exception catch (e) {
       debugPrint('Permiso de avisos: $e');
     }
@@ -169,12 +186,10 @@ class AtenderSegundoPlano {
     if (_cerrado) return;
     try {
       if ((await _espacio.base.porEnviar().get()).isEmpty && await _espacio.base.siguienteFoto().getSingleOrNull() == null) return;
-      await Workmanager().registerOneOffTask(
-        _enviar,
-        _enviar,
-        constraints: Constraints(networkType: NetworkType.connected),
-        existingWorkPolicy: ExistingWorkPolicy.keep,
-      );
+      final conRed = Constraints(networkType: NetworkType.connected);
+      // En iOS un trabajo de una sola vez corre ya mismo; el que sabe esperar la señal es el de procesamiento.
+      if (_enIos) return await Workmanager().registerProcessingTask(_enviar, _enviar, constraints: conRed);
+      await Workmanager().registerOneOffTask(_enviar, _enviar, constraints: conRed, existingWorkPolicy: ExistingWorkPolicy.keep);
     } on Object catch (e) {
       debugPrint('Despertar con señal: $e');
     }

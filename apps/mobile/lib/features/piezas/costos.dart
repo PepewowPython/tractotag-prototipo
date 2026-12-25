@@ -7,6 +7,7 @@ import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
+import '../../core/idioma.dart';
 
 String pesos(num n) => '\$ ${miles(n.round())}';
 
@@ -18,7 +19,7 @@ class Precio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
-    return costo == null ? Text('Sin precio', style: textos.bodySmall) : Text(pesos(costo!), style: textos.titleSmall);
+    return costo == null ? Text(tr('Sin precio'), style: textos.bodySmall) : Text(pesos(costo!), style: textos.titleSmall);
   }
 }
 
@@ -33,15 +34,18 @@ class Rodado extends StatelessWidget {
     final d = dura;
     if (d == null || km * 10 < d * 8) {
       return Text(
-        ['Ha rodado ${miles(km)} km', if (d != null) 'suele durar ${miles(d)}'].join(', '),
+        [
+          tr('Ha rodado {0} km', [miles(km)]),
+          if (d != null) tr('suele durar {0}', [miles(d)]),
+        ].join(', '),
         style: Theme.of(context).textTheme.bodySmall,
       );
     }
     return TextoEstado(
       Estado.amarillo,
       texto: km >= d
-          ? 'Ha rodado ${miles(km)} km y suele durar ${miles(d)}'
-          : 'Lleva ${km * 100 ~/ d} % de los ${miles(d)} km que suele durar',
+          ? tr('Ha rodado {0} km y suele durar {1}', [miles(km), miles(d)])
+          : tr('Lleva {0} % de los {1} km que suele durar', [km * 100 ~/ d, miles(d)]),
     );
   }
 }
@@ -57,7 +61,7 @@ class RepuestosDelVehiculo extends ConsumerWidget {
     final v = ref.watch(flotaProvider).value?.where((x) => x.datos.id == id).firstOrNull?.datos;
     final repuestos = ref.watch(repuestosDeProvider(id)).value;
     if (v == null || repuestos == null) {
-      return SinDatos(ref.watch(flotaProvider).value == null || v != null ? null : 'Este vehículo ya no está en la flota.');
+      return SinDatos(ref.watch(flotaProvider).value == null || v != null ? null : tr('Este vehículo ya no está en la flota.'));
     }
     final total = repuestos.fold(0.0, (n, r) => n + (r.costoCop ?? 0));
     final sinPrecio = repuestos.where((r) => r.costoCop == null).length;
@@ -71,13 +75,13 @@ class RepuestosDelVehiculo extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Repuestos de ${placa(v.placa).replaceAll(' ', '\u00a0')}', style: textos.headlineLarge),
+                Text(tr('Repuestos de {0}', [placa(v.placa).replaceAll(' ', '\u00a0')]), style: textos.headlineLarge),
                 const SizedBox(height: 12),
                 Text(pesos(total), style: cifraGrande),
                 Text(
                   [
-                    repuestos.length == 1 ? '1 repuesto instalado' : '${repuestos.length} repuestos instalados',
-                    if (sinPrecio > 0) '$sinPrecio sin precio',
+                    repuestos.length == 1 ? tr('1 repuesto instalado') : tr('{0} repuestos instalados', [repuestos.length]),
+                    if (sinPrecio > 0) tr('{0} sin precio', [sinPrecio]),
                   ].join(', '),
                   style: textos.bodySmall,
                 ),
@@ -85,9 +89,9 @@ class RepuestosDelVehiculo extends ConsumerWidget {
             ),
           ),
           if (repuestos.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: Medidas.margen),
-              child: Text('Todavía no hay repuestos registrados. Toque una pieza en el diagrama para registrar el que lleva.'),
+              child: Text(tr('Todavía no hay repuestos registrados. Toque una pieza en el diagrama para registrar el que lleva.')),
             ),
           for (final r in repuestos)
             Fila(
@@ -100,8 +104,8 @@ class RepuestosDelVehiculo extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(r.posicion, style: textos.titleSmall),
-                        Text([r.marca ?? r.tipo, ?r.referencia, ?r.codigo].join(', '), style: textos.bodySmall),
+                        Text(trDato(r.posicion), style: textos.titleSmall),
+                        Text([r.marca ?? trDato(r.tipo), ?r.referencia, ?r.codigo].join(', '), style: textos.bodySmall),
                         Rodado((v.km - r.kmDesde).clamp(0, 1 << 31), r.vidaUtilKm),
                       ],
                     ),
@@ -135,12 +139,14 @@ class PantallaDuracion extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Cuánto duran', style: textos.headlineLarge),
+                Text(tr('Cuánto duran'), style: textos.headlineLarge),
                 const SizedBox(height: 6),
                 Text(
                   filas.isEmpty
-                      ? 'Aquí se comparan las marcas cuando se cambien repuestos por desgaste. Para eso, al registrarlos anote la marca y el precio.'
-                      : 'Promedio de los repuestos que se retiraron por desgaste, con los últimos 12 meses en el celular.',
+                      ? tr(
+                          'Aquí se comparan las marcas cuando se cambien repuestos por desgaste. Para eso, al registrarlos anote la marca y el precio.',
+                        )
+                      : tr('Promedio de los repuestos que se retiraron por desgaste, con los últimos 12 meses en el celular.'),
                   style: textos.bodySmall,
                 ),
               ],
@@ -153,8 +159,8 @@ class PantallaDuracion extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(f.tipo, style: textos.titleLarge),
-                    if (f.vidaUtilKm != null) Text('Suele durar ${miles(f.vidaUtilKm!)} km', style: textos.bodySmall),
+                    Text(trDato(f.tipo), style: textos.titleLarge),
+                    if (f.vidaUtilKm != null) Text(tr('Suele durar {0} km', [miles(f.vidaUtilKm!)]), style: textos.bodySmall),
                   ],
                 ),
               ),
@@ -167,9 +173,9 @@ class PantallaDuracion extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(f.marca ?? '', style: textos.titleSmall),
-                        Text(f.piezas == 1 ? '1 repuesto' : '${f.piezas} repuestos', style: textos.bodySmall),
+                        Text(f.piezas == 1 ? tr('1 repuesto') : tr('{0} repuestos', [f.piezas]), style: textos.bodySmall),
                         if (f.vidaUtilKm case final d? when f.km != null && f.km! < d * .8)
-                          TextoEstado(Estado.amarillo, texto: 'Duró ${(f.km! * 100 / d).round()} % de lo que suele durar'),
+                          TextoEstado(Estado.amarillo, texto: tr('Duró {0} % de lo que suele durar', [(f.km! * 100 / d).round()])),
                       ],
                     ),
                   ),
@@ -177,7 +183,10 @@ class PantallaDuracion extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text('${miles((f.km ?? 0).round())} km', style: textos.titleSmall),
-                      Text(f.costoMilKm == null ? 'Sin precio' : '${pesos(f.costoMilKm!)} cada 1.000 km', style: textos.bodySmall),
+                      Text(
+                        f.costoMilKm == null ? tr('Sin precio') : tr('{0} cada 1.000 km', [pesos(f.costoMilKm!)]),
+                        style: textos.bodySmall,
+                      ),
                     ],
                   ),
                 ],

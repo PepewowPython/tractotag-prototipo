@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/proveedores.dart';
 import '../../core/domain/vencimientos.dart';
 import '../registros/formulario.dart';
+import '../../core/idioma.dart';
 
 /// El mismo día, meses atrás. Si ese mes es más corto, su último día: el 31 de marzo menos un mes es el 28 de febrero.
 DateTime haceMeses(DateTime hoy, int meses) =>
@@ -42,7 +43,7 @@ class _PantallaReporteState extends ConsumerState<PantallaReporte> {
         'desde': ?desde?.toIso8601String().substring(0, 10),
       });
       if (!await linea.abrir(url)) throw StateError('sin navegador');
-    }).catchError((Object _) => 'No hay una app para abrir el reporte en este celular.');
+    }).catchError((Object _) => tr('No hay una app para abrir el reporte en este celular.'));
     if (!mounted) return;
     setState(() {
       _generando = false;
@@ -54,23 +55,23 @@ class _PantallaReporteState extends ConsumerState<PantallaReporte> {
   Widget build(BuildContext context) {
     final v = ref.watch(flotaProvider).value?.where((x) => x.datos.id == widget.vehiculoId).firstOrNull?.datos;
     return Formulario(
-      titulo: 'Reporte para auditoría',
-      detalle: '${v == null ? '' : '${placa(v.placa)}. '}Trabajos, responsables, kilometraje y novedades. Necesita señal.',
-      accion: _generando ? 'Generando…' : 'Generar reporte',
+      titulo: tr('Reporte para auditoría'),
+      detalle: tr('{0}Trabajos, responsables, kilometraje y novedades. Necesita señal.', [v == null ? '' : '${placa(v.placa)}. ']),
+      accion: _generando ? tr('Generando…') : tr('Generar reporte'),
       alGuardar: _generando ? null : _generar,
       error: _error,
       campos: [
         Campo(
-          'Período',
+          tr('Período'),
           Opciones<int?>(
-            opciones: const {1: 'Último mes', 3: '3 meses', 12: 'Último año', null: 'Todo'},
+            opciones: {1: tr('Último mes'), 3: tr('3 meses'), 12: tr('Último año'), null: tr('Todo')},
             elegida: _meses,
             alElegir: (m) => setState(() => _meses = m),
           ),
         ),
         Campo(
-          'Formato',
-          Opciones(opciones: const {'pdf': 'PDF', 'xlsx': 'Excel'}, elegida: _formato, alElegir: (f) => setState(() => _formato = f)),
+          tr('Formato'),
+          Opciones(opciones: {'pdf': 'PDF', 'xlsx': tr('Excel')}, elegida: _formato, alElegir: (f) => setState(() => _formato = f)),
         ),
         if (_formato == 'pdf')
           Padding(
@@ -79,7 +80,7 @@ class _PantallaReporteState extends ConsumerState<PantallaReporte> {
               contentPadding: EdgeInsets.zero,
               value: _fotos,
               onChanged: (x) => setState(() => _fotos = x),
-              title: Text('Incluir fotos', style: Theme.of(context).textTheme.titleSmall),
+              title: Text(tr('Incluir fotos'), style: Theme.of(context).textTheme.titleSmall),
             ),
           ),
       ],

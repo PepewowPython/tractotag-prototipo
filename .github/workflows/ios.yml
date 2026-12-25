@@ -1,0 +1,36 @@
+name: iOS
+
+# Compila la app en un Mac de GitHub, sin firmarla. Es la única forma de comprobarla sin un Mac propio, y esos minutos
+# cuestan unas diez veces más que los de Linux: por eso solo corre a mano o cuando un PR toca apps/mobile/ios.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['apps/mobile/ios/**', '.github/workflows/ios.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.3 # la misma de ci.yml
+
+jobs:
+  compilar:
+    name: App iOS (compilación sin firma)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      - name: Paquetes fijados en pubspec.lock
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+      - name: Compilar sin firmar
+        working-directory: apps/mobile
+        run: flutter build ios --release --no-codesign --dart-define=API_URL=https://api.invalid

@@ -54,6 +54,22 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 
+  -- Lo que se cobra lo anota la base, y la app solo lo lee (RF-43).
+  IF (SELECT count(*) FROM tt.periodos_vehiculo WHERE hasta IS NULL) <> 1 THEN RAISE EXCEPTION 'PERMISOS: el vehículo no quedó contado'; END IF;
+  UPDATE tt.vehiculos SET activo = false WHERE id = '00000000-0000-7000-8000-0000000000c9';
+  UPDATE tt.vehiculos SET activo = true WHERE id = '00000000-0000-7000-8000-0000000000c9';
+  IF (SELECT count(*) FROM tt.periodos_vehiculo) <> 2 THEN RAISE EXCEPTION 'PERMISOS: la app no pudo dar de baja y reactivar'; END IF;
+  BEGIN
+    UPDATE tt.periodos_vehiculo SET hasta = now();
+    RAISE EXCEPTION 'PERMISOS: tt_app cambió lo que se cobra';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO tt.periodos_vehiculo (empresa_id, vehiculo_id, desde) VALUES ('00000000-0000-7000-8000-000000000009', '00000000-0000-7000-8000-0000000000c9', now());
+    RAISE EXCEPTION 'PERMISOS: tt_app agregó un período';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
   -- La bitácora no se edita.
   BEGIN
     UPDATE tt.bitacora SET operacion = 'x';

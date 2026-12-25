@@ -7,6 +7,7 @@ import '../app/proveedores.dart';
 import '../app/theme.dart';
 import '../features/auth/pantalla_ingreso.dart' show Portada;
 import 'demo.dart';
+import '../core/idioma.dart';
 
 /// Reemplaza el ingreso en la demostración: se elige un papel y se entra, sin contraseña.
 class PantallaDemo extends ConsumerWidget {
@@ -27,9 +28,12 @@ class PantallaDemo extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('¿Con quién quiere entrar?', style: textos.headlineMedium),
+                  Text(tr('¿Con quién quiere entrar?'), style: textos.headlineMedium),
                   const SizedBox(height: 6),
-                  Text('Es una demostración con una flota ficticia. Lo que registre queda solo en este celular.', style: textos.bodySmall),
+                  Text(
+                    tr('Es una demostración con una flota ficticia. Lo que registre queda solo en este celular.'),
+                    style: textos.bodySmall,
+                  ),
                 ],
               ),
             ),
@@ -43,9 +47,9 @@ class PantallaDemo extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(papel, style: textos.titleLarge),
+                          Text(tr(papel), style: textos.titleLarge),
                           const SizedBox(height: 2),
-                          Text('${sesion.nombre}. $detalle', style: textos.bodySmall),
+                          Text('${sesion.nombre}. ${tr(detalle)}', style: textos.bodySmall),
                         ],
                       ),
                     ),

@@ -23,7 +23,7 @@ Se puede mostrar con datos ficticios. **No se deben cargar datos de personas rea
 | Revisar la política, los términos y el contrato de encargo con cada empresa cliente | Abogado |
 | Elegir el país de los servidores. El artículo 26 prohíbe transferir a países sin nivel adecuado de protección, con excepciones | Abogado y dueño |
 | Definir cuánto se conservan los datos después de terminar el contrato | Abogado |
-| **Suprimir los datos de una persona.** Hoy un usuario solo se desactiva: su nombre y contacto siguen en la base y en la bitácora. El artículo 15 permite pedir la supresión y Google Play exige poder borrar la cuenta. Hay que decidir si se anonimiza y se conservan los trabajos | Abogado decide, luego código |
+| **Suprimir los datos de una persona.** Cada quien ya puede borrar su cuenta: se quitan sus datos y se conservan sus trabajos sin nombre (ADR 026). Confirmar que basta, cuánto duran las copias de seguridad y si la empresa debe conservar algo por el PESV. Falta que el administrador pueda suprimir los datos de quien ya no puede entrar | Abogado, luego código |
 | Manual interno para atender consultas y reclamos (artículo 18, literal f) | Dueño |
 
 ## Datos de desgaste (RF-29)
@@ -49,7 +49,7 @@ La app guarda cuánto dura cada repuesto y el administrador puede autorizar prom
 | --- | --- |
 | Apuntar a Android 16 (API 36), obligatorio desde el 31 de agosto de 2026 | Cumple |
 | Política de privacidad en una página web pública y dentro de la app | Falta la página web |
-| Borrado de cuenta desde la app y desde una página web, si la app permite crear cuentas. Aplica: el plan individual crea cuentas desde la app | Falta; impide publicar |
+| Borrado de cuenta desde la app y desde una página web, si la app permite crear cuentas. Aplica: el plan individual y el registro de empresas crean cuentas desde la app | Hecho (ADR 026); la página necesita el servidor publicado |
 | Firma propia. Hoy se usa la de prueba | Falta |
 | Prueba cerrada con 12 personas durante 14 días para cuentas personales creadas después del 13 de noviembre de 2023 | Falta la cuenta |
 

@@ -11,76 +11,76 @@ import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/vehiculo.dart';
-import '../../core/domain/vencimientos.dart';
 import '../registros/formulario.dart';
+import '../../core/idioma.dart';
 
-const sistemas = {
-  'ruedas': 'Ruedas',
-  'suspension': 'Suspensión',
-  'frenos': 'Frenos',
-  'motor': 'Motor',
-  'transmision': 'Transmisión',
-  'electrico': 'Eléctrico',
-  'cabina': 'Cabina',
-  'acople': 'Acople',
-  'carroceria': 'Carrocería',
+Map<String, String> get sistemas => {
+  'ruedas': tr('Ruedas'),
+  'suspension': tr('Suspensión'),
+  'frenos': tr('Frenos'),
+  'motor': tr('Motor'),
+  'transmision': tr('Transmisión'),
+  'electrico': tr('Eléctrico'),
+  'cabina': tr('Cabina'),
+  'acople': tr('Acople'),
+  'carroceria': tr('Carrocería'),
 };
 
 /// Los tipos de posición de la plantilla y el sistema al que pertenecen.
-const lugares = {
-  'LLA': ('Llanta', 'ruedas'),
-  'BAL': ('Ballesta', 'suspension'),
-  'GRA': ('Grapas', 'suspension'),
-  'BUJ': ('Bujes', 'suspension'),
-  'PAS': ('Pasadores', 'suspension'),
-  'AMO': ('Amortiguador', 'suspension'),
-  'FRE': ('Freno', 'frenos'),
-  'AIR': ('Aire', 'frenos'),
-  'MOT': ('Motor', 'motor'),
-  'CAJ': ('Caja', 'transmision'),
-  'DIF': ('Diferencial', 'transmision'),
-  'BAT': ('Baterías', 'electrico'),
-  'LUC': ('Luces', 'electrico'),
-  'BOL': ('Bolsa de aire', 'suspension'),
-  'VAL': ('Válvula niveladora', 'suspension'),
-  'BAN': ('Bandas', 'frenos'),
-  'CAM': ('Campana', 'frenos'),
-  'EMB': ('Embrague', 'transmision'),
-  'CAR': ('Cardán', 'transmision'),
-  'FIA': ('Filtro de aceite', 'motor'),
-  'FIC': ('Filtro de combustible', 'motor'),
-  'FIR': ('Filtro de aire', 'motor'),
-  'COR': ('Correa', 'motor'),
-  'BOM': ('Bomba de agua', 'motor'),
-  'RAD': ('Radiador', 'motor'),
-  'TUR': ('Turbo', 'motor'),
-  'INY': ('Inyectores', 'motor'),
-  'CHI': ('Bujías', 'motor'),
-  'POS': ('Filtro de partículas', 'motor'),
-  'SOP': ('Soportes de motor', 'motor'),
-  'ALT': ('Alternador', 'electrico'),
-  'ARR': ('Arranque', 'electrico'),
-  'PLU': ('Plumillas', 'cabina'),
-  'QUI': ('Quinta rueda', 'acople'),
-  'HID': ('Frenos hidráulicos', 'frenos'),
-  'PUE': ('Puertas', 'carroceria'),
-  'CLI': ('Aire acondicionado', 'carroceria'),
-  'SAL': ('Sillas y salidas', 'carroceria'),
-  'EQU': ('Extintor y botiquín', 'carroceria'),
+Map<String, (String, String)> get lugares => {
+  'LLA': (tr('Llanta'), 'ruedas'),
+  'BAL': (tr('Ballesta'), 'suspension'),
+  'GRA': (tr('Grapas'), 'suspension'),
+  'BUJ': (tr('Bujes'), 'suspension'),
+  'PAS': (tr('Pasadores'), 'suspension'),
+  'AMO': (tr('Amortiguador'), 'suspension'),
+  'FRE': (tr('Freno'), 'frenos'),
+  'AIR': (tr('Aire'), 'frenos'),
+  'MOT': (tr('Motor'), 'motor'),
+  'CAJ': (tr('Caja'), 'transmision'),
+  'DIF': (tr('Diferencial'), 'transmision'),
+  'BAT': (tr('Baterías'), 'electrico'),
+  'LUC': (tr('Luces'), 'electrico'),
+  'BOL': (tr('Bolsa de aire'), 'suspension'),
+  'VAL': (tr('Válvula niveladora'), 'suspension'),
+  'BAN': (tr('Bandas'), 'frenos'),
+  'CAM': (tr('Campana'), 'frenos'),
+  'EMB': (tr('Embrague'), 'transmision'),
+  'CAR': (tr('Cardán'), 'transmision'),
+  'FIA': (tr('Filtro de aceite'), 'motor'),
+  'FIC': (tr('Filtro de combustible'), 'motor'),
+  'FIR': (tr('Filtro de aire'), 'motor'),
+  'COR': (tr('Correa'), 'motor'),
+  'BOM': (tr('Bomba de agua'), 'motor'),
+  'RAD': (tr('Radiador'), 'motor'),
+  'TUR': (tr('Turbo'), 'motor'),
+  'INY': (tr('Inyectores'), 'motor'),
+  'CHI': (tr('Bujías'), 'motor'),
+  'POS': (tr('Filtro de partículas'), 'motor'),
+  'SOP': (tr('Soportes de motor'), 'motor'),
+  'ALT': (tr('Alternador'), 'electrico'),
+  'ARR': (tr('Arranque'), 'electrico'),
+  'PLU': (tr('Plumillas'), 'cabina'),
+  'QUI': (tr('Quinta rueda'), 'acople'),
+  'HID': (tr('Frenos hidráulicos'), 'frenos'),
+  'PUE': (tr('Puertas'), 'carroceria'),
+  'CLI': (tr('Aire acondicionado'), 'carroceria'),
+  'SAL': (tr('Sillas y salidas'), 'carroceria'),
+  'EQU': (tr('Extintor y botiquín'), 'carroceria'),
 };
 
 /// "Cada 25.000 km o 180 días", "A los 100 km de cambiar la llanta"
 String cadaCuanto(PlantillasTareaData p) {
   if (p.disparador?.startsWith('cambio:') ?? false) {
-    final lugar = lugares[p.disparador!.substring(7)]?.$1.toLowerCase() ?? 'la pieza';
-    return 'A los ${miles(p.kmTrasDisparo ?? 0)} km de cambiar: $lugar';
+    final lugar = enFrase(lugares[p.disparador!.substring(7)]?.$1 ?? tr('la pieza'));
+    return tr('A los {0} km de cambiar: {1}', [miles(p.kmTrasDisparo ?? 0), lugar]);
   }
   final partes = [
     if (p.intervaloKm != null) '${miles(p.intervaloKm!)} km',
-    if (p.intervaloDias != null) '${p.intervaloDias} días',
-    if (p.intervaloHoras != null) '${p.intervaloHoras} horas',
+    if (p.intervaloDias != null) tr('{0} días', [p.intervaloDias]),
+    if (p.intervaloHoras != null) tr('{0} horas', [p.intervaloHoras]),
   ];
-  return partes.isEmpty ? 'Sin intervalo' : 'Cada ${partes.join(' o ')}';
+  return partes.isEmpty ? tr('Sin intervalo') : tr('Cada {0}', [partes.join(tr(' o '))]);
 }
 
 /// Tareas con su intervalo y clases de pieza (RF-07). Solo la ve el administrador. Funciona sin señal.
@@ -100,14 +100,14 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
     final filas = _tareas
         ? [
             for (final p in ref.watch(plantillasProvider).value ?? const <PlantillasTareaData>[])
-              (id: p.id, nombre: p.nombre, detalle: cadaCuanto(p), activo: p.activo),
+              (id: p.id, nombre: trDato(p.nombre), detalle: cadaCuanto(p), activo: p.activo),
           ]
         : [
             for (final t in ref.watch(tiposPiezaProvider).value ?? const <TiposPiezaData>[])
               (
                 id: t.id,
-                nombre: t.nombre,
-                detalle: '${t.codigo}, va en ${lugares[t.tipoPosicion]?.$1.toLowerCase() ?? 'cualquier lugar'}',
+                nombre: trDato(t.nombre),
+                detalle: tr('{0}, va en {1}', [t.codigo, enFrase(lugares[t.tipoPosicion]?.$1 ?? tr('cualquier lugar'))]),
                 activo: t.activo,
               ),
           ];
@@ -117,7 +117,7 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
       bottomNavigationBar: BarraAccion(
         child: FilledButton(
           onPressed: () => context.push('$ruta/nueva'),
-          child: Text(_tareas ? 'Agregar tarea' : 'Agregar clase de pieza'),
+          child: Text(_tareas ? tr('Agregar tarea') : tr('Agregar clase de pieza')),
         ),
       ),
       body: ListView(
@@ -127,9 +127,13 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Catálogo', style: textos.headlineLarge),
+                Text(tr('Catálogo'), style: textos.headlineLarge),
                 const SizedBox(height: 12),
-                Opciones(opciones: const {true: 'Tareas', false: 'Piezas'}, elegida: _tareas, alElegir: (x) => setState(() => _tareas = x)),
+                Opciones(
+                  opciones: {true: tr('Tareas'), false: tr('Piezas')},
+                  elegida: _tareas,
+                  alElegir: (x) => setState(() => _tareas = x),
+                ),
               ],
             ),
           ),
@@ -143,7 +147,7 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(f.nombre, style: textos.titleSmall),
-                        Text(f.activo ? f.detalle : '${f.detalle}. Desactivada', style: textos.bodySmall),
+                        Text(f.activo ? f.detalle : tr('{0}. Desactivada', [f.detalle]), style: textos.bodySmall),
                       ],
                     ),
                   ),
@@ -159,7 +163,7 @@ class _PantallaCatalogoState extends ConsumerState<PantallaCatalogo> {
 
 /// "Cambio de aceite" → "CAMBIO-DE-ACEITE-4F2K". El código es obligatorio en el servidor, pero a nadie le sirve inventarlo.
 String _codigo(String nombre, int maximo) {
-  const con = 'ÁÉÍÓÚÜÑ';
+  final con = 'ÁÉÍÓÚÜÑ';
   const sin = 'AEIOUUN';
   var t = nombre.toUpperCase();
   for (var i = 0; i < con.length; i++) {
@@ -175,7 +179,7 @@ Future<void> _guardarEnCatalogo(WidgetRef ref, String tabla, String? id, Map<Str
   final espacio = await ref.read(espacioProvider.future);
   await espacio.base.guardar(
     [CambioLocal(tabla, id == null ? 'insert' : 'update', id ?? nuevoId(), datos)],
-    titulo: 'Catálogo',
+    titulo: tr('Catálogo'),
     detalle: nombre,
   );
   espacio.motor.sincronizar().ignore();
@@ -224,15 +228,15 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
     final aviso = int.tryParse(_aviso.text);
     final nombre = _nombre.text.trim();
     final error = nombre.isEmpty
-        ? 'Escriba el nombre de la tarea.'
+        ? tr('Escriba el nombre de la tarea.')
         : a == null && _sistema == null
-        ? 'Elija dónde se hace.'
+        ? tr('Elija dónde se hace.')
         : km == null && dias == null && horas == null
-        ? 'Escriba cada cuántos kilómetros, días u horas se hace.'
+        ? tr('Escriba cada cuántos kilómetros, días u horas se hace.')
         : km == 0 || dias == 0 || horas == 0
-        ? 'El intervalo debe ser mayor que cero.'
+        ? tr('El intervalo debe ser mayor que cero.')
         : aviso == null || aviso > 100
-        ? 'El aviso va de 0 a 100 %.'
+        ? tr('El aviso va de 0 a 100 %.')
         : null;
     setState(() {
       _error = error;
@@ -262,7 +266,7 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
     if (widget.id != null && _antes == null) {
       final p = ref.watch(plantillasProvider).value?.where((x) => x.id == widget.id).firstOrNull;
       if (p == null) {
-        return SinDatos(ref.watch(plantillasProvider).value == null ? null : 'Esta tarea ya no está en el catálogo.');
+        return SinDatos(ref.watch(plantillasProvider).value == null ? null : tr('Esta tarea ya no está en el catálogo.'));
       }
       _antes = p;
       _nombre.text = p.nombre;
@@ -287,16 +291,16 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
       ),
     );
     return Formulario(
-      titulo: a == null ? 'Agregar tarea' : 'Editar tarea',
+      titulo: a == null ? tr('Agregar tarea') : tr('Editar tarea'),
       detalle: a == null
-          ? 'Se programa en toda la flota desde el kilometraje y la fecha de hoy.'
-          : 'El cambio aplica a las próximas veces. Lo que ya está programado no se mueve.',
-      accion: 'Guardar tarea',
+          ? tr('Se programa en toda la flota desde el kilometraje y la fecha de hoy.')
+          : tr('El cambio aplica a las próximas veces. Lo que ya está programado no se mueve.'),
+      accion: tr('Guardar tarea'),
       alGuardar: _guardando ? null : _guardar,
       error: _error,
       campos: [
         Campo(
-          'Nombre',
+          tr('Nombre'),
           TextField(
             key: const Key('nombre'),
             controller: _nombre,
@@ -307,7 +311,7 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
         ),
         if (a == null)
           Campo(
-            '¿Dónde se hace?',
+            tr('¿Dónde se hace?'),
             Opciones(
               opciones: {for (final MapEntry(:key, :value) in lugares.entries) key: value.$1},
               elegida: _lugar,
@@ -319,12 +323,12 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
             ),
           ),
         Campo(
-          'En qué vehículos',
+          tr('En qué vehículos'),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              Pildora('Todos', elegida: _aplica.isEmpty, alTocar: () => setState(() => _aplica = {})),
+              Pildora(tr('Todos'), elegida: _aplica.isEmpty, alTocar: () => setState(() => _aplica = {})),
               for (final MapEntry(:key, :value) in tiposVehiculo.entries)
                 Pildora(
                   value.$2,
@@ -334,17 +338,17 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
             ],
           ),
         ),
-        numero(porCambio ? 'Kilómetros después del cambio' : 'Cada cuántos kilómetros', 'intervalo-km', _km, 'km'),
-        if (!porCambio) numero('O cada cuántos días', 'intervalo-dias', _dias, 'días'),
-        if (!porCambio) numero('O cada cuántas horas de motor', 'intervalo-horas', _horas, 'horas'),
-        numero('Avisar cuando falte', 'aviso', _aviso, '%'),
+        numero(porCambio ? tr('Kilómetros después del cambio') : tr('Cada cuántos kilómetros'), 'intervalo-km', _km, 'km'),
+        if (!porCambio) numero(tr('O cada cuántos días'), 'intervalo-dias', _dias, tr('días')),
+        if (!porCambio) numero(tr('O cada cuántas horas de motor'), 'intervalo-horas', _horas, tr('horas')),
+        numero(tr('Avisar cuando falte'), 'aviso', _aviso, '%'),
         if (a != null)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _activo,
             onChanged: (x) => setState(() => _activo = x),
-            title: Text('Activa', style: Theme.of(context).textTheme.titleSmall),
-            subtitle: const Text('Si la desactiva, no se vuelve a programar'),
+            title: Text(tr('Activa'), style: Theme.of(context).textTheme.titleSmall),
+            subtitle: Text(tr('Si la desactiva, no se vuelve a programar')),
           ),
       ],
     );
@@ -379,9 +383,9 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
     final a = _antes;
     final nombre = _nombre.text.trim();
     final error = nombre.isEmpty
-        ? 'Escriba el nombre.'
+        ? tr('Escriba el nombre.')
         : a == null && _lugar == null
-        ? 'Elija dónde va.'
+        ? tr('Elija dónde va.')
         : null;
     setState(() {
       _error = error;
@@ -403,7 +407,7 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
     if (widget.id != null && _antes == null) {
       final t = ref.watch(tiposPiezaProvider).value?.where((x) => x.id == widget.id).firstOrNull;
       if (t == null) {
-        return SinDatos(ref.watch(tiposPiezaProvider).value == null ? null : 'Esta clase ya no está en el catálogo.');
+        return SinDatos(ref.watch(tiposPiezaProvider).value == null ? null : tr('Esta clase ya no está en el catálogo.'));
       }
       _antes = t;
       _nombre.text = t.nombre;
@@ -412,14 +416,14 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
     }
     final a = _antes;
     return Formulario(
-      titulo: a == null ? 'Agregar clase de pieza' : 'Editar clase de pieza',
-      detalle: a == null ? 'Por ejemplo: llanta de tracción, ballesta de 10 hojas.' : 'Código ${a.codigo}',
-      accion: 'Guardar clase',
+      titulo: a == null ? tr('Agregar clase de pieza') : tr('Editar clase de pieza'),
+      detalle: a == null ? tr('Por ejemplo: llanta de tracción, ballesta de 10 hojas.') : tr('Código {0}', [a.codigo]),
+      accion: tr('Guardar clase'),
       alGuardar: _guardando ? null : _guardar,
       error: _error,
       campos: [
         Campo(
-          'Nombre',
+          tr('Nombre'),
           TextField(
             key: const Key('nombre'),
             controller: _nombre,
@@ -429,7 +433,7 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
           ),
         ),
         Campo(
-          'Cuánto suele durar (opcional)',
+          tr('Cuánto suele durar (opcional)'),
           TextField(
             key: const Key('dura'),
             controller: _dura,
@@ -439,12 +443,12 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
               FilteringTextInputFormatter.deny(RegExp('^0')),
               LengthLimitingTextInputFormatter(7),
             ],
-            decoration: const InputDecoration(suffixText: 'km', helperText: 'Con esto se comparan las marcas y se avisa'),
+            decoration: InputDecoration(suffixText: 'km', helperText: tr('Con esto se comparan las marcas y se avisa')),
           ),
         ),
         if (a == null)
           Campo(
-            '¿Dónde va?',
+            tr('¿Dónde va?'),
             Opciones(
               opciones: {for (final MapEntry(:key, :value) in lugares.entries) key: value.$1},
               elegida: _lugar,
@@ -459,8 +463,8 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
             contentPadding: EdgeInsets.zero,
             value: _activo,
             onChanged: (x) => setState(() => _activo = x),
-            title: Text('Activa', style: Theme.of(context).textTheme.titleSmall),
-            subtitle: const Text('Si la desactiva, no se ofrece al cambiar piezas'),
+            title: Text(tr('Activa'), style: Theme.of(context).textTheme.titleSmall),
+            subtitle: Text(tr('Si la desactiva, no se ofrece al cambiar piezas')),
           ),
       ],
     );

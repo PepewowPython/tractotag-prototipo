@@ -4,10 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/theme.dart';
 import '../../core/domain/vencimientos.dart';
+import '../../core/idioma.dart';
 
 /// Identifica el texto de assets/politica.txt. Cambiarla cada vez que cambie el texto: el servidor guarda
 /// cuál aceptó cada usuario (Ley 1581 de 2012, artículos 9 y 12).
-const versionPolitica = '2026-12-22-borrador';
+const versionPolitica = '2026-12-24.2-borrador';
 
 /// Se puede leer sin iniciar sesión, porque hay que conocerla antes de aceptarla.
 class PantallaPolitica extends StatefulWidget {
@@ -24,7 +25,7 @@ class _PantallaPoliticaState extends State<PantallaPolitica> {
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Política de datos')),
+      appBar: AppBar(title: Text(tr('Política de datos'))),
       body: SafeArea(
         child: FutureBuilder(
           future: _texto,
@@ -32,8 +33,8 @@ class _PantallaPoliticaState extends State<PantallaPolitica> {
             padding: const EdgeInsets.all(Medidas.margen),
             children: [
               if (versionPolitica.endsWith('borrador')) ...[
-                const Aviso(
-                  'Borrador sin revisar por un abogado. Solo para pruebas con datos ficticios.',
+                Aviso(
+                  tr('Borrador sin revisar por un abogado. Solo para pruebas con datos ficticios.'),
                   icono: Icons.info_outline,
                   estado: Estado.amarillo,
                 ),
@@ -51,7 +52,7 @@ class _PantallaPoliticaState extends State<PantallaPolitica> {
                     child: Text(linea, style: textos.bodyMedium),
                   ),
               const SizedBox(height: 12),
-              Text('Versión $versionPolitica', style: textos.bodySmall),
+              Text(tr('Versión {0}', [versionPolitica]), style: textos.bodySmall),
             ],
           ),
         ),

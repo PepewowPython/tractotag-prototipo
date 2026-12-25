@@ -134,11 +134,11 @@ dropdown(ws, f"I2:I{n}", ["Pendiente", "En curso", "Hecho"])
 ws = wb.create_sheet("Precios")
 rows = [
     ["Supuestos (cámbielos; lo demás se recalcula)", None],
-    ["TRM, pesos por dólar", 4000],
-    ["Precio de Tractotag por vehículo al mes (COP)", 15000],
+    ["TRM, pesos por dólar (24 de diciembre de 2026)", 3450.90],
+    ["Precio de Tractotag por vehículo al mes, plan empresarial (COP)", 60000],
     ["Vehículos por cliente", 20],
     ["Clientes al final del año 1", 10],
-    ["Costo de nube y servicios al mes (COP)", 1200000],
+    ["Costo de nube al mes, Render (COP)", 109000],
     ["Costo promedio de una varada (COP)", 3000000],
     ["Varadas evitadas por vehículo al año", 0.5],
     [None, None],

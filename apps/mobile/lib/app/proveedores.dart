@@ -25,6 +25,7 @@ import '../demo/demo.dart';
 import '../features/auth/sesion.dart';
 import '../features/cuenta/actualizacion.dart';
 import '../features/flota/resumen.dart';
+import '../core/idioma.dart';
 
 export '../core/sync/espacio.dart';
 
@@ -32,6 +33,20 @@ export '../core/sync/espacio.dart';
 final demoProvider = Provider<bool>((ref) => modoDemo);
 
 final bovedaProvider = Provider<Boveda>((ref) => BovedaSegura());
+
+/// El idioma de la app (RF-41). Quien arme textos fuera de una pantalla debe mirarlo para rehacerlos.
+final idiomaProvider = NotifierProvider<IdiomaElegido, Idioma>(IdiomaElegido.new);
+
+class IdiomaElegido extends Notifier<Idioma> {
+  @override
+  Idioma build() => idiomaActual;
+
+  Future<void> elegir(Idioma idioma) async {
+    idiomaActual = idioma;
+    state = idioma;
+    await ref.read(bovedaProvider).escribir('idioma', idioma.name);
+  }
+}
 
 /// Se abre en main antes de dibujar la primera pantalla.
 final almacenSesionProvider = Provider<AlmacenSesion>((ref) => throw UnimplementedError('falta en main'));
@@ -151,8 +166,23 @@ class EnLinea {
   Future<void> crearUsuario(Map<String, Object?> datos) => _api.crearUsuario(datos);
   Future<void> editarUsuario(String id, Map<String, Object?> datos) => _api.editarUsuario(id, datos);
   Future<void> cambiarClave(String actual, String nueva) => _api.cambiarClave(actual, nueva);
+  Future<LoQueSeBorra> loQueSeBorra() => _api.loQueSeBorra();
+  Future<void> borrarCuenta(LoQueSeBorra visto, {String? clave, IdentidadGoogle? google}) =>
+      _api.borrarCuenta(visto, clave: clave, google: google);
   Future<String> reporte(String vehiculo, Map<String, Object?> opciones) => _api.reporte(vehiculo, opciones);
   Future<void> compartirDesgaste(bool comparte) => _api.compartirDesgaste(comparte);
+
+  Future<void> registrar(Map<String, Object?> datos) => _api.registrar(datos);
+  Future<void> registrarConGoogle(IdentidadGoogle quien, Map<String, Object?> cuenta) => _api.registrarConGoogle(quien, cuenta);
+
+  /// Si el servidor deja crear cuentas con contraseña. Sin señal no se ofrece.
+  Future<bool> registroAbierto() async {
+    try {
+      return (await _api.version())['registro_abierto'] == true;
+    } on Exception {
+      return false;
+    }
+  }
 
   /// Qué versión de la app hay publicada. null si no se pudo saber: nunca estorba para trabajar.
   Future<VersionPublicada?> version() async {
@@ -170,21 +200,39 @@ final enLineaProvider = Provider<EnLinea>(
   (ref) => ref.watch(demoProvider) ? EnLineaDemo(() => ref.read(espacioProvider.future)) : EnLinea(ref.watch(apiProvider)),
 );
 
+final loQueSeBorraProvider = FutureProvider.autoDispose<LoQueSeBorra>(
+  (ref) => ref.watch(enLineaProvider).loQueSeBorra(),
+  retry: (_, _) => null,
+);
+
+final registroAbiertoProvider = FutureProvider.autoDispose<bool>(
+  (ref) => ref.watch(enLineaProvider).registroAbierto(),
+  retry: (_, _) => null,
+);
+
 /// Qué decirle a la persona cuando algo en línea falla. null si no falló.
 Future<String?> intentar(Future<void> Function() accion) async {
   try {
     await accion();
     return null;
   } on SinConexion {
-    return 'Esto necesita señal. Lo que escribió sigue aquí.';
+    return tr('Esto necesita señal. Lo que escribió sigue aquí.');
   } on SesionVencida {
-    return 'La sesión venció. Inicie sesión de nuevo desde su perfil.';
+    return tr('La sesión venció. Inicie sesión de nuevo desde su perfil.');
   } on ErrorApi catch (e) {
-    return e.detalle ?? 'El servidor no respondió bien. Intente en unos minutos.';
+    return (e.detalle == null ? null : tr(e.detalle!)) ?? tr('El servidor no respondió bien. Intente en unos minutos.');
   }
 }
 
-final usuariosProvider = _consulta((b) => b.todosLosUsuarios().watch());
+/// Inactivo y sin correo ni teléfono solo queda quien borró su cuenta: no se muestra ni se edita.
+final usuariosProvider = _consulta(
+  (b) => b.todosLosUsuarios().watch().map(
+    (l) => [
+      for (final u in l)
+        if (u.activo || u.correo != null || u.telefono != null) u,
+    ],
+  ),
+);
 final plantillasProvider = _consulta((b) => b.plantillas().watch());
 final tiposPiezaProvider = _consulta((b) => b.todosLosTipos().watch());
 
@@ -276,6 +324,7 @@ final plantillaProvider = FutureProvider.family<Plantilla?, String?>((ref, confi
 
 /// La flota con su estado, lo más urgente primero.
 final flotaProvider = Provider<AsyncValue<List<VehiculoConEstado>>>((ref) {
+  ref.watch(idiomaProvider);
   final v = ref.watch(_vehiculosProvider);
   final t = ref.watch(_tareasProvider);
   final i = ref.watch(_inspeccionesProvider);
@@ -316,14 +365,14 @@ Future<void> _borrarBase(String dueno) async {
   }
 }
 
-/// Cierra la sesión y borra de este celular la base del usuario y su llave.
-Future<void> cerrarSesion(WidgetRef ref) async {
+/// Cierra la sesión y borra de este celular la base del usuario y su llave. Si la cuenta ya se borró, no hay a quién avisarle.
+Future<void> cerrarSesion(WidgetRef ref, {bool avisar = true}) async {
   final almacen = ref.read(almacenSesionProvider);
   final boveda = ref.read(bovedaProvider);
   final usuarioId = almacen.actual!.usuarioId;
   final espacio = await ref.read(espacioProvider.future);
   try {
-    await ref.read(apiProvider).cerrarSesion().timeout(const Duration(seconds: 8));
+    if (avisar) await ref.read(apiProvider).cerrarSesion().timeout(const Duration(seconds: 8));
   } on Exception {
     // Sin señal también se puede salir: aquí se borra todo y el token del servidor vence solo.
   }

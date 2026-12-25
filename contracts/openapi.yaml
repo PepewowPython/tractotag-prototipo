@@ -96,9 +96,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [id_token]
+              required: [id_token, documento]
               properties:
                 id_token: { type: string, description: Token de identidad que Google entrega a la app }
+                documento: { $ref: '#/components/schemas/Documento' }
                 dispositivo_id: { $ref: '#/components/schemas/Uuid' }
       responses:
         '201':
@@ -110,6 +111,41 @@ paths:
         '409': { $ref: '#/components/responses/Conflicto' }
         '429': { $ref: '#/components/responses/DemasiadasSolicitudes' }
         '503': { description: El ingreso con Google no está activado o Google no responde }
+
+  /auth/registro:
+    post:
+      tags: [auth]
+      summary: Crear una cuenta (RF-40)
+      description: Con nit y empresa crea una empresa y su primer administrador; con documento, una cuenta de plan individual. Responde con la sesión abierta. Apagado salvo con REGISTRO_ABIERTO=1.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, correo, clave]
+              oneOf:
+                - required: [empresa, nit]
+                - required: [documento]
+              properties:
+                empresa: { type: string, maxLength: 120, description: Razón social }
+                nit: { type: string, description: Con dígito de verificación. Admite puntos y espacios, examples: ['900123456-8'] }
+                documento: { $ref: '#/components/schemas/Documento' }
+                nombre: { type: string, maxLength: 120, description: De la persona }
+                correo: { type: string, format: email }
+                clave: { type: string, minLength: 10, maxLength: 200 }
+                dispositivo_id: { $ref: '#/components/schemas/Uuid' }
+      responses:
+        '201':
+          description: Cuenta creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sesion' }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '409': { $ref: '#/components/responses/Conflicto' }
+        '429': { $ref: '#/components/responses/DemasiadasSolicitudes' }
+        '503': { description: El registro no está activado }
 
   /auth/refresh:
     post:
@@ -158,6 +194,45 @@ paths:
         '204': { description: Clave cambiada; hay que iniciar sesión otra vez }
         '400': { $ref: '#/components/responses/SolicitudInvalida' }
         '403': { description: La clave actual no es correcta }
+
+  /auth/borrado:
+    get:
+      tags: [auth]
+      summary: Qué se borraría si el usuario borra su cuenta (RF-42)
+      responses:
+        '200':
+          description: persona quita sus datos y conserva sus trabajos; cuenta borra la empresa completa
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [alcance, empresa, plan, personas, vehiculos]
+                properties:
+                  alcance: { type: string, enum: [persona, cuenta] }
+                  empresa: { type: string }
+                  plan: { type: string, enum: [empresa, individual] }
+                  personas: { type: integer }
+                  vehiculos: { type: integer }
+    post:
+      tags: [auth]
+      summary: Borrar la cuenta propia. Es inmediato y no se puede deshacer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [alcance]
+              description: Con clave o con id_token de Google, uno de los dos
+              properties:
+                alcance: { type: string, enum: [persona, cuenta], description: El que devolvió GET }
+                clave: { type: string, format: password }
+                id_token: { type: string }
+      responses:
+        '204': { description: Borrada }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '403': { description: La clave no es correcta o la cuenta de Google es otra }
+        '409': { description: El alcance cambió desde que se consultó; no se borró nada }
 
   /auth/politica:
     post:
@@ -335,6 +410,7 @@ paths:
                   minima: { type: integer }
                   ultima: { type: integer }
                   url: { type: [string, 'null'], format: uri }
+                  registro_abierto: { type: boolean, description: Si la app puede ofrecer crear una cuenta }
 
   /empresa:
     patch:
@@ -923,6 +999,12 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
 
   schemas:
+    Documento:
+      type: object
+      required: [tipo, numero]
+      properties:
+        tipo: { type: string, enum: [CC, CE, PPT] }
+        numero: { type: string, description: De 4 a 10 cifras. Admite puntos }
     Uuid:
       type: string
       format: uuid

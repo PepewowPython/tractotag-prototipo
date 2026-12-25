@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
 import '../../core/sync/motor_sync.dart';
+import '../../core/idioma.dart';
 
 class PantallaPorEnviar extends ConsumerWidget {
   const PantallaPorEnviar({super.key});
@@ -30,7 +31,7 @@ class PantallaPorEnviar extends ConsumerWidget {
           valueListenable: espacio.motor.avance,
           builder: (context, a, _) => FilledButton(
             onPressed: a.enCurso ? null : espacio.motor.sincronizar,
-            child: Text(a.enCurso ? 'Sincronizando…' : 'Enviar ahora'),
+            child: Text(a.enCurso ? tr('Sincronizando…') : tr('Enviar ahora')),
           ),
         ),
       ),
@@ -44,26 +45,29 @@ class PantallaPorEnviar extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Por enviar', style: textos.headlineLarge),
+                    Text(tr('Por enviar'), style: textos.headlineLarge),
                     const SizedBox(height: 6),
-                    Text(ultima == null ? 'Todavía no se ha conectado' : 'Última conexión: ${cuando(ultima)}', style: textos.bodySmall),
+                    Text(
+                      ultima == null ? tr('Todavía no se ha conectado') : tr('Última conexión: {0}', [cuando(ultima)]),
+                      style: textos.bodySmall,
+                    ),
                     const SizedBox(height: Medidas.separacion),
                     const AvisoSesionVencida(),
                     if (a.problema == Problema.servidor)
-                      const Aviso(
-                        'El servidor tuvo un problema. Los registros siguen guardados y se intentará de nuevo.',
+                      Aviso(
+                        tr('El servidor tuvo un problema. Los registros siguen guardados y se intentará de nuevo.'),
                         icono: Icons.error_outline,
                         estado: Estado.amarillo,
                       )
                     else if (a.problema == Problema.sinConexion)
                       Aviso(
                         porEnviar.isEmpty && fotos == 0
-                            ? 'Sin señal. Puede seguir trabajando.'
-                            : 'Sin señal. Lo guardado en el celular se envía solo cuando vuelva.',
+                            ? tr('Sin señal. Puede seguir trabajando.')
+                            : tr('Sin señal. Lo guardado en el celular se envía solo cuando vuelva.'),
                         icono: Icons.cloud_off_outlined,
                       )
                     else if (cola.isEmpty && fotos == 0 && fotosMalas.isEmpty)
-                      const Aviso('Todo está enviado.', icono: Icons.cloud_done_outlined),
+                      Aviso(tr('Todo está enviado.'), icono: Icons.cloud_done_outlined),
                   ],
                 ),
               ),
@@ -73,35 +77,35 @@ class PantallaPorEnviar extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${contarFotos(fotos)} por subir', style: textos.titleSmall),
-                      Text('El registro ya se envió. Falta la imagen.', style: textos.bodySmall),
+                      Text(tr('{0} por subir', [contarFotos(fotos)]), style: textos.titleSmall),
+                      Text(tr('El registro ya se envió. Falta la imagen.'), style: textos.bodySmall),
                     ],
                   ),
                 ),
               if (rechazados.isNotEmpty || fotosMalas.isNotEmpty) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(Medidas.margen, 24, Medidas.margen, 4),
-                  child: Text('Necesita corrección', style: textos.titleLarge),
+                  child: Text(tr('Necesita corrección'), style: textos.titleLarge),
                 ),
                 for (final f in fotosMalas)
                   Fila(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Una foto no se pudo subir', style: textos.titleSmall),
-                        Text('El servidor no la aceptó: ${f.error}', style: textos.bodyMedium),
+                        Text(tr('Una foto no se pudo subir'), style: textos.titleSmall),
+                        Text(tr('El servidor no la aceptó: {0}', [f.error]), style: textos.bodyMedium),
                         TextButton(
                           style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
                           onPressed: () async {
                             final si = await confirmar(
                               context,
-                              '¿Descartar la foto?',
-                              'Se borra de este celular y no se puede recuperar.',
-                              'Descartar',
+                              tr('¿Descartar la foto?'),
+                              tr('Se borra de este celular y no se puede recuperar.'),
+                              tr('Descartar'),
                             );
                             if (si) await (espacio.base.delete(espacio.base.fotosPendientes)..where((x) => x.id.equals(f.id))).go();
                           },
-                          child: const Text('Descartar'),
+                          child: Text(tr('Descartar')),
                         ),
                       ],
                     ),
@@ -113,12 +117,12 @@ class PantallaPorEnviar extends ConsumerWidget {
                       children: [
                         _Registro(c),
                         const SizedBox(height: 8),
-                        Text('El servidor no lo aceptó: ${c.motivo}', style: textos.bodyMedium),
-                        Text('Regístrelo de nuevo con el dato correcto y descarte este.', style: textos.bodySmall),
+                        Text(tr('El servidor no lo aceptó: {0}', [tr(c.motivo!)]), style: textos.bodyMedium),
+                        Text(tr('Regístrelo de nuevo con el dato correcto y descarte este.'), style: textos.bodySmall),
                         TextButton(
                           style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
                           onPressed: () => _descartar(context, espacio.base, c),
-                          child: const Text('Descartar'),
+                          child: Text(tr('Descartar')),
                         ),
                       ],
                     ),
@@ -132,7 +136,12 @@ class PantallaPorEnviar extends ConsumerWidget {
   }
 
   Future<void> _descartar(BuildContext context, BaseLocal base, OutboxData c) async {
-    final si = await confirmar(context, '¿Descartar ${c.titulo}?', 'Se borra de este celular y no se puede recuperar.', 'Descartar');
+    final si = await confirmar(
+      context,
+      tr('¿Descartar {0}?', [c.titulo]),
+      tr('Se borra de este celular y no se puede recuperar.'),
+      tr('Descartar'),
+    );
     if (si) await base.descartar(c.grupo);
   }
 }
@@ -144,7 +153,7 @@ Future<bool> confirmar(BuildContext context, String titulo, String texto, String
         title: Text(titulo, style: Theme.of(context).textTheme.titleLarge),
         content: Text(texto),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Volver')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Volver'))),
           TextButton(onPressed: () => Navigator.pop(context, true), child: Text(accion)),
         ],
       ),

@@ -29,9 +29,9 @@ function token(cambios = {}, { llave = google.privateKey, cabeza = {} } = {}) {
     email: 'jefe@demo.tractotag.test', email_verified: true, hd: 'demo.tractotag.test', ...cambios })}`;
   return `${t}.${sign('RSA-SHA256', Buffer.from(t), llave).toString('base64url')}`;
 }
-async function entrar(id_token, ruta = '') {
+async function entrar(id_token, ruta = '', documento = undefined) {
   const r = await fetch(`${API}/v1/auth/google${ruta}`, { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ id_token, dispositivo_id: randomUUID() }) });
+    body: JSON.stringify({ id_token, dispositivo_id: randomUUID(), documento }) });
   return { status: r.status, json: await r.json() };
 }
 
@@ -65,10 +65,12 @@ try {
 
   console.log('Plan individual');
   const correo = `dueno${ahora}@gmail.com`;
+  const cedula = { tipo: 'CC', numero: String(ahora) };
   const suyo = token({ email: correo, hd: undefined, name: 'Pedro Dueño' });
   ok((await entrar(suyo)).status === 404, 'un correo sin registrar responde 404 y no crea nada');
-  ok((await entrar(token({ email: correo, hd: undefined }, { llave: intruso.privateKey }), '/registro')).status === 401, 'no registra un token falso');
-  const altas = await Promise.all([entrar(suyo, '/registro'), entrar(suyo, '/registro')]);
+  ok((await entrar(token({ email: correo, hd: undefined }, { llave: intruso.privateKey }), '/registro', cedula)).status === 401, 'no registra un token falso');
+  ok((await entrar(suyo, '/registro')).status === 400, 'sin documento no la crea');
+  const altas = await Promise.all([entrar(suyo, '/registro', cedula), entrar(suyo, '/registro', cedula)]);
   ok(altas.map((a) => a.status).sort().join() === '201,409', 'dos toques seguidos crean una sola cuenta');
   const alta = altas.find((a) => a.status === 201);
   ok(alta.json.usuario.plan === 'individual' && alta.json.usuario.nombre === 'Pedro Dueño', 'queda con plan individual y su nombre');
@@ -87,10 +89,20 @@ try {
   const { json: { cambios } } = await de('GET', '/sync/pull?cursor=0&limite=2000');
   ok(cambios.vehiculos.length === 2 && cambios.usuarios.length === 1 && cambios.tareas_programadas.length > 0, 'recibe solo lo suyo, con sus primeras tareas');
   ok((await de('POST', '/usuarios', { nombre: 'x', telefono: '3000000097', rol: 'conductor', clave: 'clave-inicial-1' })).status === 403, 'no agrega más personas');
+  for (const n of [4, 5, 6, 7]) ok((await nuevo('remolque', `IND10${n}`)).status === 201, `remolque ${n - 2} de 5`);
+  const sexto = await nuevo('remolque', 'IND108');
+  ok(sexto.status === 400 && sexto.json.detail.includes('hasta 5 remolques'), 'un sexto remolque se rechaza y dice por qué');
   const r2 = await fetch(`${API}/v1/auth/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ refresh_token: alta.json.refresh_token }) }).then((r) => r.json());
   ok(r2.usuario.plan === 'individual', 'al renovar la sesión conserva el plan');
   ok((await entrar(suyo)).status === 200, 'y vuelve a entrar con Google');
+
+  console.log('Borrar la cuenta (RF-42)');
+  const conGoogle = (id_token) => fetch(`${API}/v1/auth/borrado`, { method: 'POST', body: JSON.stringify({ alcance: 'cuenta', id_token }),
+    headers: { authorization: `Bearer ${alta.json.token_acceso}`, 'content-type': 'application/json' } }).then((r) => r.status);
+  ok(await conGoogle(token({}, { llave: intruso.privateKey })) === 401, 'un token falso no borra');
+  ok(await conGoogle(token()) === 403, 'la cuenta de Google de otra persona no borra');
+  ok(await conGoogle(suyo) === 204 && (await entrar(suyo)).status === 404, 'con la suya se borra y deja de existir');
 } finally {
   api.kill();
   jwks.close();

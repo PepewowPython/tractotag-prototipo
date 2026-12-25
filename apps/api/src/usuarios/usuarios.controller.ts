@@ -5,19 +5,13 @@ import { AuthService } from '../auth/auth.service';
 import { Rol, Sesion, SesionActual } from '../auth/sesion';
 import { POR_PAGINA, asignaciones, camposPermitidos, idOpcional, leerCursor, opcional, paginar } from '../comun/crud';
 import { exigirRol, traducirErrorDb } from '../comun/roles';
-import { claveNueva, esObjeto, texto, uuid } from '../comun/validar';
+import { claveNueva, correo, esObjeto, texto, uuid } from '../comun/validar';
 import { DbService } from '../db/db.service';
 
 // Usuarios de la empresa (RF-22). Los ve el jefe (para asignar tareas y vehículos) y los administra el administrador.
 const ROLES: Rol[] = ['conductor', 'tecnico', 'jefe_taller', 'administrador'];
 const CAMPOS_EDITABLES = ['nombre', 'correo', 'telefono', 'rol', 'activo', 'clave'] as const;
 const COLUMNAS = 'id, empresa_id, nombre, correo::text, telefono, rol::text, activo';
-
-function correo(v: unknown): string {
-  const c = texto(v, 'correo', 200).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) throw new BadRequestException('correo no es válido');
-  return c;
-}
 
 // Se guarda solo con dígitos, que es como lo escribe el conductor al iniciar sesión.
 function telefono(v: unknown): string {
@@ -44,7 +38,7 @@ export class UsuariosController {
     return this.db.enSesion(sesion, async (c) => {
       const r = await c.query(
         `SELECT ${COLUMNAS} FROM tt.usuarios
-         WHERE ($1::text IS NULL OR rol::text = $1::text) AND ($2::uuid IS NULL OR id > $2::uuid)
+         WHERE borrado_en IS NULL AND ($1::text IS NULL OR rol::text = $1::text) AND ($2::uuid IS NULL OR id > $2::uuid)
          ORDER BY id LIMIT ${POR_PAGINA + 1}`,
         [soloRol, desde],
       );
@@ -96,7 +90,7 @@ export class UsuariosController {
 
     const claves = Object.keys(v);
     return this.db.escribir(sesion, async (c) => {
-      const previo = (await c.query('SELECT rol::text FROM tt.usuarios WHERE id = $1 FOR UPDATE', [usuarioId])).rows[0];
+      const previo = (await c.query('SELECT rol::text FROM tt.usuarios WHERE id = $1 AND borrado_en IS NULL FOR UPDATE', [usuarioId])).rows[0];
       if (!previo) throw new NotFoundException('El usuario no existe en su empresa');
       const r = await traducirErrorDb(() => c.query(
         `UPDATE tt.usuarios SET ${asignaciones(claves)} WHERE id = $1 RETURNING ${COLUMNAS}`,

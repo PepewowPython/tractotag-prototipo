@@ -51,7 +51,7 @@ Duración: 30 a 40 minutos. Lo que va entre corchetes es para quien entrevista.
 
 13. ¿Quién en su taller usaría esto todos los días? ¿Tiene celular Android?
 14. ¿Qué es lo primero que le pediría a la app? ¿Qué sobra?
-15. Si esto le cuesta [precio de la hoja Precios] por vehículo al mes, ¿le parece barato, justo o caro? ¿Por qué?
+15. Si esto le cuesta $ 60.000 al mes por vehículo y $ 15.000 por remolque, ¿le parece barato, justo o caro? ¿Por qué?
 16. ¿Quién decide la compra en su empresa?
 
 **5. El cierre**
@@ -93,7 +93,7 @@ Señores
 
 1. **Piloto.** Participar en un piloto gratuito de [4] semanas con [número] vehículos, a partir de [fecha estimada].
 2. **Criterio de éxito.** El piloto se considera exitoso si [el taller registra en la app al menos el 80% de las intervenciones de los vehículos del piloto y la app funciona sin pérdida de datos].
-3. **Intención de compra.** Si el piloto es exitoso, la empresa tiene la intención de suscribirse para [número] vehículos a un precio de [valor] pesos por vehículo al mes, [más IVA / IVA incluido], por un periodo mínimo de [12] meses.
+3. **Intención de compra.** Si el piloto es exitoso, la empresa tiene la intención de suscribirse para [número] vehículos a un precio de $ 60.000 por vehículo con motor y $ 15.000 por remolque al mes, [más IVA / IVA incluido], por un periodo mínimo de [12] meses.
 4. **Datos.** Los datos de la flota pertenecen a la empresa, que puede exportarlos cuando quiera.
 5. **Carácter.** Esta carta expresa una intención y no constituye un contrato ni una obligación de compra para ninguna de las partes.
 

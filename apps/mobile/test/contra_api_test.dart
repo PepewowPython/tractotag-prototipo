@@ -394,6 +394,24 @@ void main() {
       expect(nuevo.sesion.actual!.vencida, isTrue);
     });
 
+    test('una persona borra su cuenta: no vuelve a entrar y su empresa sigue (RF-42)', () async {
+      final admin = await celular('admin@demo.tractotag.test');
+      final correo = 'b${DateTime.now().microsecondsSinceEpoch}@demo.tractotag.test';
+      final id = nuevoId();
+      final clave = claveInicial();
+      await admin.api.crearUsuario({'id': id, 'nombre': 'Persona que se va', 'correo': correo, 'rol': 'tecnico', 'clave': clave});
+      final suyo = await celular();
+      await suyo.api.ingresar(correo, clave);
+      final que = await suyo.api.loQueSeBorra();
+      expect((que.completa, que.individual), (false, false));
+      await expectLater(suyo.api.borrarCuenta(que, clave: 'otra-clave-larga'), throwsA(isA<ErrorApi>()));
+      await suyo.api.borrarCuenta(que, clave: clave);
+      await expectLater(suyo.api.ingresar(correo, clave), throwsA(isA<ErrorApi>()));
+      await admin.sincronizar();
+      final u = (await admin.base.todosLosUsuarios().get()).firstWhere((x) => x.id == id);
+      expect((u.nombre, u.correo, u.activo), ('Usuario eliminado', null, false));
+    });
+
     test('un cambio del catálogo, una novedad atendida y el reporte', () async {
       final admin = await celular('admin@demo.tractotag.test');
       final jefe = await celular('jefe@demo.tractotag.test');

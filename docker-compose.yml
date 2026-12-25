@@ -84,6 +84,8 @@ services:
       CARPETA_ARCHIVOS: /datos
       # Opcional y público (no es una clave). Vacío: sin ingreso con Google.
       GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      # 1: se pueden crear cuentas desde la app, con NIT o documento (RF-40).
+      REGISTRO_ABIERTO: "${REGISTRO_ABIERTO:-0}"
       APP_CONSTRUCCION_MINIMA: "${APP_CONSTRUCCION_MINIMA:-0}"
       APP_CONSTRUCCION_ULTIMA: "${APP_CONSTRUCCION_ULTIMA:-0}"
       APP_URL_DESCARGA: "${APP_URL_DESCARGA:-}"

@@ -1,9 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { PoolClient } from 'pg';
-import { ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, HttpException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
+import { Documento } from '../comun/identificacion';
 import { CONFIG, Config } from '../config';
+import { AlmacenService } from '../archivos/almacen.service';
 import { DbService } from '../db/db.service';
 import { VerificadorGoogle } from './google';
 import { ContenidoToken, Rol, Sesion } from './sesion';
@@ -18,6 +20,16 @@ interface FilaLogin {
   hash_clave: string;
 }
 
+// Con nit y empresa es de una empresa; con documento, de una persona.
+interface CuentaNueva {
+  nombre: string;
+  correo: string;
+  clave: string;
+  empresa?: string;
+  nit?: string;
+  documento?: Documento;
+}
+
 // Hash de una clave que no es de nadie: se verifica cuando el usuario no existe para que la respuesta
 // tarde lo mismo y no delate qué correos están registrados.
 const HASH_SEÑUELO =
@@ -29,6 +41,7 @@ export class AuthService {
     private readonly db: DbService,
     private readonly jwt: JwtService,
     @Inject(CONFIG) private readonly config: Config,
+    private readonly almacen: AlmacenService,
   ) {
     this.verificador = config.googleClientId ? new VerificadorGoogle(config.googleClientId, config.googleLlaves) : null;
   }
@@ -99,28 +112,54 @@ export class AuthService {
     return this.abrir(candidatos[0], dispositivoId);
   }
 
-  // Plan individual: el dueño de un camión se registra solo. Únicamente con Google, porque así el correo está
-  // comprobado y nadie queda sin poder recuperar el acceso: no tiene un administrador que le dé otra clave.
-  async registrarIndividual(token: string, dispositivoId: string | null, ip: string) {
+  // Plan individual: el dueño de un camión se registra solo, con su documento. Google comprueba el correo.
+  async registrarConGoogle(token: string, documento: Documento, dispositivoId: string | null, ip: string) {
     if (!this.verificador) throw new ServiceUnavailableException('El registro con Google no está activado.');
     this.exigirIntentos([[`registro|${ip}`, 10]]);
     const { correo, nombre } = await this.verificador.identidad(token);
-    const sesion: Sesion = { usuarioId: randomUUID(), empresaId: randomUUID(), rol: 'jefe_taller', dispositivoId: null };
-    // Nadie la conoce: solo existe porque el ingreso ignora a los usuarios sin clave.
-    const hash = await this.cifrar(randomBytes(32).toString('base64url'));
-    await this.db.escribir(sesion, async (c) => {
-      // Dos toques seguidos no crean dos cuentas.
-      await c.query('SELECT pg_advisory_xact_lock(7475, hashtext($1))', [correo]);
-      if ((await c.query('SELECT 1 FROM tt.usuario_para_login($1)', [correo])).rowCount) {
-        throw new ConflictException('Ese correo ya tiene una cuenta. Entre con ella.');
+    // Nadie conoce la clave: solo existe porque el ingreso ignora a los usuarios sin clave.
+    return this.crearCuenta({ nombre, correo, clave: randomBytes(32).toString('base64url'), documento }, dispositivoId);
+  }
+
+  // El correo no se comprueba (todavía no se envían mensajes) y el NIT o el documento tampoco: por eso el registro
+  // está apagado mientras REGISTRO_ABIERTO no sea 1.
+  async registrarConClave(d: CuentaNueva, dispositivoId: string | null, ip: string) {
+    if (!this.config.registroAbierto) throw new ServiceUnavailableException('El registro no está activado.');
+    this.exigirIntentos([[`registro|${ip}`, 10]]);
+    return this.crearCuenta(d, dispositivoId);
+  }
+
+  private async crearCuenta(d: CuentaNueva, dispositivoId: string | null) {
+    const rol: Rol = d.nit ? 'administrador' : 'jefe_taller';
+    const sesion: Sesion = { usuarioId: randomUUID(), empresaId: randomUUID(), rol, dispositivoId: null };
+    const hash = await this.cifrar(d.clave);
+    try {
+      await this.db.escribir(sesion, async (c) => {
+        // Dos toques seguidos no crean dos cuentas.
+        await c.query('SELECT pg_advisory_xact_lock(7475, hashtext($1))', [d.correo]);
+        // Con el mismo correo en dos cuentas, Google no sabría a cuál entrar.
+        if ((await c.query('SELECT 1 FROM tt.usuario_para_login($1)', [d.correo])).rowCount) {
+          throw new ConflictException('Ese correo ya tiene una cuenta. Entre con ella.');
+        }
+        await c.query(
+          'INSERT INTO tt.empresas (id, nombre, plan, nit, documento_tipo, documento) VALUES ($1, $2, $3, $4, $5, $6)',
+          [sesion.empresaId, d.empresa ?? d.nombre, d.nit ? 'empresa' : 'individual', d.nit ?? null, d.documento?.tipo ?? null, d.documento?.numero ?? null]);
+        await c.query(
+          'INSERT INTO tt.usuarios (id, empresa_id, nombre, correo, rol, hash_clave) VALUES ($1, $2, $3, $4, $5, $6)',
+          [sesion.usuarioId, sesion.empresaId, d.nombre, d.correo, rol, hash]);
+        await c.query('SELECT tt.catalogo_inicial($1)', [sesion.empresaId]);
+      });
+    } catch (e: any) {
+      if (e?.code === '23505' && e.constraint === 'empresas_nit_key') {
+        throw new ConflictException('Ese NIT ya tiene una cuenta. Pida al administrador de su empresa que lo agregue.');
       }
-      await c.query(`INSERT INTO tt.empresas (id, nombre, plan) VALUES ($1, $2, 'individual')`, [sesion.empresaId, nombre]);
-      await c.query(
-        `INSERT INTO tt.usuarios (id, empresa_id, nombre, correo, rol, hash_clave) VALUES ($1, $2, $3, $4, 'jefe_taller', $5)`,
-        [sesion.usuarioId, sesion.empresaId, nombre, correo, hash]);
-      await c.query('SELECT tt.catalogo_inicial($1)', [sesion.empresaId]);
-    });
-    return this.abrir((await this.conCorreo(correo))[0], dispositivoId);
+      // No dice que es el documento: con la cédula de otro se sabría si esa persona usa Tractotag.
+      if (e?.code === '23505' && e.constraint === 'empresas_documento_key') {
+        throw new ConflictException('No se pudo crear la cuenta con esos datos. Si ya tiene una, entre con ella.');
+      }
+      throw e;
+    }
+    return this.abrir((await this.conCorreo(d.correo))[0], dispositivoId);
   }
 
   private conCorreo(correo: string) {
@@ -233,6 +272,42 @@ export class AuthService {
       await c.query('UPDATE tt.usuarios SET hash_clave = $2 WHERE id = $1', [sesion.usuarioId, hashNueva]);
       await this.cerrarTodas(c, sesion.usuarioId);
     });
+  }
+
+  // RF-42: qué se borraría si la persona de la sesión borra su cuenta.
+  async loQueSeBorra(sesion: Sesion) {
+    const r = await this.db.enSesion(sesion, (c) => c.query(
+      `SELECT tt.alcance_borrado() AS alcance, e.nombre AS empresa, e.plan,
+              (SELECT count(*)::int FROM tt.usuarios WHERE activo) AS personas,
+              (SELECT count(*)::int FROM tt.vehiculos) AS vehiculos
+       FROM tt.empresas e WHERE e.id = $1`, [sesion.empresaId]));
+    if (!r.rows[0]?.alcance) throw new UnauthorizedException('La cuenta ya no está activa');
+    return r.rows[0];
+  }
+
+  // Confirma con la clave, o con Google si la persona entra así. No se puede deshacer.
+  async borrarCuenta(sesion: Sesion, alcance: string, prueba: { clave: string } | { idToken: string }) {
+    const llaves: [string, number][] = [[`borrar|${sesion.usuarioId}`, 10]];
+    this.exigirIntentos(llaves);
+    const u = (await this.db.enSesion(sesion, (c) =>
+      c.query('SELECT hash_clave, correo::text FROM tt.usuarios WHERE id = $1 AND activo', [sesion.usuarioId]))).rows[0];
+    if (!u?.hash_clave) throw new UnauthorizedException('La cuenta ya no está activa');
+    if ('clave' in prueba) {
+      if (!(await argon2.verify(u.hash_clave, prueba.clave))) throw new ForbiddenException('La contraseña no es correcta');
+    } else {
+      if (!this.verificador) throw new ServiceUnavailableException('El ingreso con Google no está activado. Confirme con su contraseña.');
+      const { correo } = await this.verificador.identidad(prueba.idToken);
+      if (correo !== u.correo?.toLowerCase()) throw new ForbiddenException('Elija la misma cuenta de Google con la que entra');
+    }
+    this.devolverIntento(llaves);
+    await this.db.escribir(sesion, (c) => c.query('SELECT tt.borrar_cuenta($1)', [alcance]));
+    const log = new Logger('Cuentas');
+    // Sin datos personales. Sirve para repetir el borrado si se restaura una copia de seguridad.
+    log.log(`Borrado: ${alcance} ${alcance === 'cuenta' ? sesion.empresaId : sesion.usuarioId}`);
+    if (alcance === 'cuenta') {
+      // La base ya no la tiene: si falla, la cuenta quedó borrada y la carpeta se quita a mano.
+      await this.almacen.borrarCarpeta(sesion.empresaId).catch((e) => log.error(`Falta borrar la carpeta ${sesion.empresaId}: ${e}`));
+    }
   }
 
   cifrar(clave: string): Promise<string> {

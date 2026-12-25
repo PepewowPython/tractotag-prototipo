@@ -2031,4 +2031,214 @@ LANGUAGE sql AS $$
 $$;
 SELECT tt.catalogo_inicial(id) FROM tt.empresas;
 
+-- Cada cuenta tiene un identificador legal único y acorde con su plan: NIT la empresa, documento la persona (RF-40, ADR 024).
+-- Puede faltar en las cuentas creadas antes; el registro lo exige.
+ALTER TABLE tt.empresas
+  ADD COLUMN documento_tipo text CHECK (documento_tipo IN ('CC', 'CE', 'PPT')),
+  ADD COLUMN documento text CHECK (documento ~ '^[1-9][0-9]{3,9}$'),
+  ADD CONSTRAINT empresas_documento_key UNIQUE (documento_tipo, documento),
+  ADD CONSTRAINT empresas_documento_completo CHECK ((documento IS NULL) = (documento_tipo IS NULL)),
+  ADD CONSTRAINT empresas_identificacion_del_plan CHECK (CASE plan WHEN 'individual' THEN nit IS NULL ELSE documento IS NULL END);
+
+-- Borrar la cuenta (RF-42, RN-16, ADR 026).
+ALTER TABLE tt.usuarios
+  ADD COLUMN borrado_en timestamptz,
+  DROP CONSTRAINT usuarios_check,
+  ADD CONSTRAINT usuarios_contacto CHECK (correo IS NOT NULL OR telefono IS NOT NULL OR borrado_en IS NOT NULL);
+
+-- Los hechos no se borran, salvo con la cuenta completa. La marca sola no alcanza: la aplicación no tiene permiso de DELETE.
+CREATE OR REPLACE FUNCTION tt.prohibir_borrado() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF current_setting('app.borrando_cuenta', true) = OLD.empresa_id::text THEN RETURN OLD; END IF;
+  RAISE EXCEPTION 'Las filas de % no se borran; use anulado_por (RN-09)', TG_TABLE_NAME;
+END $$;
+
+-- 'cuenta' si al irse la persona de la sesión se borra todo; 'persona' si solo se quitan sus datos. NULL si ya no está activa.
+CREATE FUNCTION tt.alcance_borrado() RETURNS text
+LANGUAGE sql STABLE AS $$
+  SELECT CASE WHEN e.plan = 'individual' OR (u.rol = 'administrador' AND NOT EXISTS (
+                SELECT 1 FROM tt.usuarios o
+                WHERE o.empresa_id = u.empresa_id AND o.id <> u.id AND o.rol = 'administrador' AND o.activo AND o.hash_clave IS NOT NULL))
+              THEN 'cuenta' ELSE 'persona' END
+  FROM tt.usuarios u JOIN tt.empresas e ON e.id = u.empresa_id
+  WHERE u.id = tt.usuario_actual() AND u.empresa_id = tt.empresa_actual() AND u.activo
+$$;
+
+-- Borra a la persona de la sesión, o su cuenta completa. p_alcance es lo que ella vio antes de confirmar.
+CREATE FUNCTION tt.borrar_cuenta(p_alcance text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = tt, public, pg_temp AS $$
+DECLARE
+  e uuid := tt.empresa_actual();
+  yo uuid := tt.usuario_actual();
+  alcance text;
+BEGIN
+  PERFORM tt.bloquear_escritura(); -- dos administradores no se van a la vez
+  alcance := tt.alcance_borrado();
+  IF alcance IS NULL THEN RAISE EXCEPTION 'La cuenta ya no está activa' USING ERRCODE = 'TT401'; END IF;
+  IF alcance IS DISTINCT FROM p_alcance THEN
+    RAISE EXCEPTION 'Cambió lo que se borraría. Revíselo y confirme otra vez.' USING ERRCODE = 'TT409';
+  END IF;
+
+  IF alcance = 'persona' THEN
+    UPDATE tt.tareas_programadas SET asignada_a = NULL WHERE empresa_id = e AND asignada_a = yo AND estado IN ('pendiente', 'asignada');
+    UPDATE tt.vehiculos SET conductor_id = NULL WHERE empresa_id = e AND conductor_id = yo;
+    DELETE FROM tt.refresh_tokens WHERE empresa_id = e AND usuario_id = yo;
+    UPDATE tt.dispositivos SET token_push = NULL WHERE empresa_id = e AND usuario_id = yo;
+    UPDATE tt.usuarios SET nombre = 'Usuario eliminado', correo = NULL, telefono = NULL, hash_clave = NULL, activo = false, borrado_en = now()
+    WHERE empresa_id = e AND id = yo;
+    -- Después del cambio anterior, que también dejó los datos viejos en la bitácora.
+    UPDATE tt.bitacora SET antes = antes - ARRAY['nombre', 'correo', 'telefono'], despues = despues - ARRAY['nombre', 'correo', 'telefono']
+    WHERE empresa_id = e AND tabla = 'usuarios' AND fila_id = yo;
+    RETURN;
+  END IF;
+
+  -- En una sola instrucción, para que las llaves foráneas se revisen al final y no importe el orden.
+  PERFORM set_config('app.borrando_cuenta', e::text, true);
+  WITH a AS (DELETE FROM tt.fotos WHERE empresa_id = e),
+       b AS (DELETE FROM tt.novedades WHERE empresa_id = e),
+       c AS (DELETE FROM tt.intervenciones WHERE empresa_id = e),
+       d AS (DELETE FROM tt.tareas_programadas WHERE empresa_id = e),
+       f AS (DELETE FROM tt.instalaciones WHERE empresa_id = e),
+       g AS (DELETE FROM tt.piezas WHERE empresa_id = e),
+       h AS (DELETE FROM tt.proveedores WHERE empresa_id = e),
+       i AS (DELETE FROM tt.plantillas_tarea WHERE empresa_id = e),
+       j AS (DELETE FROM tt.tipos_pieza WHERE empresa_id = e),
+       k AS (DELETE FROM tt.lecturas_km WHERE empresa_id = e),
+       l AS (DELETE FROM tt.posiciones WHERE empresa_id = e),
+       m AS (DELETE FROM tt.acoples WHERE empresa_id = e),
+       n AS (DELETE FROM tt.reportes WHERE empresa_id = e),
+       o AS (DELETE FROM tt.vehiculos WHERE empresa_id = e),
+       p AS (DELETE FROM tt.lotes_sync WHERE empresa_id = e),
+       q AS (DELETE FROM tt.refresh_tokens WHERE empresa_id = e),
+       r AS (DELETE FROM tt.dispositivos WHERE empresa_id = e),
+       s AS (DELETE FROM tt.ediciones_campo WHERE empresa_id = e),
+       t AS (DELETE FROM tt.bitacora WHERE empresa_id = e),
+       u AS (DELETE FROM tt.usuarios WHERE empresa_id = e)
+  DELETE FROM tt.empresas WHERE id = e;
+  PERFORM set_config('app.borrando_cuenta', '', true);
+END $$;
+
+-- Plan individual: un vehículo con motor y hasta 5 remolques activos (RF-34, CAM-03).
+CREATE OR REPLACE FUNCTION tt.limitar_plan() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE otros int;
+BEGIN
+  -- Bloquear la empresa evita que dos registros a la vez pasen el límite.
+  PERFORM 1 FROM tt.empresas WHERE id = NEW.empresa_id AND plan = 'individual' FOR UPDATE;
+  IF NOT FOUND THEN RETURN NEW; END IF;
+  SELECT count(*) INTO otros FROM tt.vehiculos
+  WHERE empresa_id = NEW.empresa_id AND activo AND id <> NEW.id AND (tipo = 'remolque') = (NEW.tipo = 'remolque');
+  IF NEW.tipo = 'remolque' AND otros >= 5 THEN
+    RAISE EXCEPTION 'el plan individual permite hasta 5 remolques; dé de baja uno o pase al plan de empresa' USING ERRCODE = 'TT422';
+  ELSIF NEW.tipo <> 'remolque' AND otros >= 1 THEN
+    RAISE EXCEPTION 'el plan individual es para un solo vehículo con motor; dé de baja el otro o pase al plan de empresa'
+      USING ERRCODE = 'TT422';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER vehiculos_limitar_plan ON tt.vehiculos;
+CREATE TRIGGER vehiculos_limitar_plan
+  BEFORE INSERT OR UPDATE OF activo, tipo ON tt.vehiculos
+  FOR EACH ROW WHEN (NEW.activo) EXECUTE FUNCTION tt.limitar_plan();
+
+-- Cuándo estuvo activo cada vehículo (RF-43). De aquí sale lo que se cobra: la aplicación solo lo lee.
+CREATE TABLE tt.periodos_vehiculo (
+  id           uuid PRIMARY KEY DEFAULT tt.uuid_v7(),
+  empresa_id   uuid NOT NULL REFERENCES tt.empresas(id) ON DELETE CASCADE,
+  vehiculo_id  uuid NOT NULL REFERENCES tt.vehiculos(id) ON DELETE CASCADE,
+  desde        timestamptz NOT NULL,
+  hasta        timestamptz CHECK (hasta >= desde)
+);
+CREATE UNIQUE INDEX periodos_vehiculo_abierto ON tt.periodos_vehiculo (vehiculo_id) WHERE hasta IS NULL;
+CREATE INDEX periodos_vehiculo_empresa ON tt.periodos_vehiculo (empresa_id, desde);
+ALTER TABLE tt.periodos_vehiculo ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tt.periodos_vehiculo FORCE ROW LEVEL SECURITY;
+CREATE POLICY periodos_vehiculo_empresa ON tt.periodos_vehiculo
+  USING (empresa_id = tt.empresa_actual()) WITH CHECK (empresa_id = tt.empresa_actual());
+
+-- Con la hora del servidor: la del celular la puede cambiar cualquiera. Corre como dueña porque la aplicación no escribe aquí.
+CREATE FUNCTION tt.anotar_periodo() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = tt, public, pg_temp AS $$
+BEGIN
+  IF NEW.activo THEN
+    INSERT INTO tt.periodos_vehiculo (empresa_id, vehiculo_id, desde) VALUES (NEW.empresa_id, NEW.id, now())
+    ON CONFLICT (vehiculo_id) WHERE hasta IS NULL DO NOTHING;
+  ELSE
+    UPDATE tt.periodos_vehiculo SET hasta = now() WHERE vehiculo_id = NEW.id AND hasta IS NULL;
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER vehiculos_anotar_periodo
+  AFTER INSERT OR UPDATE OF activo ON tt.vehiculos
+  FOR EACH ROW EXECUTE FUNCTION tt.anotar_periodo();
+
+-- Vehículos activos al terminar cada día, con la hora de la empresa de la sesión. Hoy cuenta hasta este momento.
+CREATE FUNCTION tt.vehiculos_por_dia(p_desde date, p_hasta date) RETURNS TABLE (dia date, con_motor int, remolques int)
+LANGUAGE sql STABLE AS $$
+  SELECT d.dia, (count(v.id) FILTER (WHERE v.tipo <> 'remolque'))::int, (count(v.id) FILTER (WHERE v.tipo = 'remolque'))::int
+  FROM tt.empresas e
+  CROSS JOIN LATERAL (SELECT g::date AS dia, least((g::date + 1)::timestamp AT TIME ZONE e.zona_horaria, now()) AS cierre
+                      FROM generate_series(p_desde::timestamp, least(p_hasta, (now() AT TIME ZONE e.zona_horaria)::date)::timestamp, interval '1 day') g) d
+  LEFT JOIN tt.periodos_vehiculo p ON p.empresa_id = e.id AND p.desde <= d.cierre AND (p.hasta IS NULL OR p.hasta > d.cierre)
+  LEFT JOIN tt.vehiculos v ON v.id = p.vehiculo_id
+  WHERE e.id = tt.empresa_actual()
+  GROUP BY d.dia ORDER BY d.dia
+$$;
+
+-- Lo que cuesta al mes, en pesos y sin IVA (CAM-03). Subir un precio es agregar una fila: no cambia lo ya cobrado.
+CREATE TABLE tt.precios (
+  desde       date PRIMARY KEY CHECK (extract(day FROM desde) = 1),
+  motor       int NOT NULL CHECK (motor >= 0),       -- empresa: cada vehículo con motor
+  remolque    int NOT NULL CHECK (remolque >= 0),    -- empresa: cada remolque
+  individual  int NOT NULL CHECK (individual >= 0)   -- plan individual completo
+);
+INSERT INTO tt.precios (desde, motor, remolque, individual) VALUES ('2020-01-01', 60000, 15000, 60000);
+
+-- Lo que la cuenta de la sesión paga el día 1 de p_mes: ese mes por adelantado y los días de lo que agregó en el anterior.
+CREATE FUNCTION tt.cobro_del_mes(p_mes date) RETURNS TABLE (concepto text, cantidad int, precio int, valor int)
+LANGUAGE plpgsql STABLE AS $$
+#variable_conflict use_column
+DECLARE
+  mes date := date_trunc('month', p_mes)::date;
+  previo date := (date_trunc('month', p_mes) - interval '1 month')::date;
+  dias_previo int := date_trunc('month', p_mes)::date - (date_trunc('month', p_mes) - interval '1 month')::date;
+  e tt.empresas; ahora tt.precios; antes tt.precios; creada date;
+BEGIN
+  SELECT * INTO e FROM tt.empresas WHERE id = tt.empresa_actual();
+  IF NOT FOUND THEN RETURN; END IF;
+  IF mes > (now() AT TIME ZONE e.zona_horaria)::date THEN
+    RAISE EXCEPTION 'ese mes todavía no empieza' USING ERRCODE = 'TT422';
+  END IF;
+  SELECT * INTO ahora FROM tt.precios WHERE desde <= mes ORDER BY desde DESC LIMIT 1;
+  SELECT * INTO antes FROM tt.precios WHERE desde <= previo ORDER BY desde DESC LIMIT 1;
+
+  IF e.plan = 'individual' THEN
+    creada := (e.creado_en AT TIME ZONE e.zona_horaria)::date;
+    IF creada >= mes THEN RETURN; END IF;
+    RETURN QUERY SELECT 'Plan individual, mes'::text, 1, ahora.individual, ahora.individual;
+    IF creada >= previo THEN
+      RETURN QUERY SELECT 'Plan individual, días del mes anterior'::text, mes - creada, antes.individual,
+                          round(antes.individual::numeric * (mes - creada) / dias_previo)::int;
+    END IF;
+    RETURN;
+  END IF;
+
+  RETURN QUERY
+  WITH dias AS (SELECT * FROM tt.vehiculos_por_dia(previo - 1, mes - 1)),
+  -- Los cupos de un mes no bajan: empiezan en lo pagado el día 1 y suben el día en que hay más.
+  cupos AS (SELECT dia, max(con_motor) OVER w AS motor, max(remolques) OVER w AS remolque,
+                   first_value(con_motor) OVER w AS motor_pagado, first_value(remolques) OVER w AS remolque_pagado
+            FROM dias WINDOW w AS (ORDER BY dia)),
+  suma AS (SELECT sum(motor - motor_pagado)::int AS motor, sum(remolque - remolque_pagado)::int AS remolque FROM cupos),
+  cierre AS (SELECT con_motor, remolques FROM dias WHERE dia = mes - 1)
+  SELECT l.concepto, l.cantidad, l.precio, l.valor FROM cierre, suma, LATERAL (VALUES
+    (1, 'Vehículos con motor, mes', con_motor, ahora.motor, con_motor * ahora.motor),
+    (2, 'Remolques, mes', remolques, ahora.remolque, remolques * ahora.remolque),
+    (3, 'Vehículos con motor, días del mes anterior', suma.motor, antes.motor, round(antes.motor::numeric * suma.motor / dias_previo)::int),
+    (4, 'Remolques, días del mes anterior', suma.remolque, antes.remolque, round(antes.remolque::numeric * suma.remolque / dias_previo)::int)
+  ) l(orden, concepto, cantidad, precio, valor)
+  WHERE l.cantidad > 0 ORDER BY l.orden;
+END $$;
+
 COMMIT;

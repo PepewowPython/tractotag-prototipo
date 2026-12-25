@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tractotag/app/proveedores.dart';
 import 'package:tractotag/core/db/base_local.dart';
+import 'package:tractotag/core/platform/boveda.dart';
 import 'package:tractotag/core/platform/camara.dart';
 import 'package:tractotag/main.dart' as app;
 
@@ -23,6 +24,8 @@ void main() {
   WidgetController.hitTestWarningShouldBeFatal = true; // un toque que no llega es una falla, no una advertencia
 
   testWidgets('en el celular', (t) async {
+    // El emulador está en inglés, y esta prueba busca los textos en español.
+    await BovedaSegura().escribir('idioma', 'es');
     await app.iniciar(camara: _CamaraDibujada());
     await _esperar(t, () => find.byKey(const Key('usuario')).evaluate().isNotEmpty || find.text('Flota').evaluate().isNotEmpty);
 

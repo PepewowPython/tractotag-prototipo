@@ -75,6 +75,7 @@ Las rutas en línea que escriben usan `DbService.escribir`, que toma el mismo ca
 | `CARPETA_ARCHIVOS` | Dónde se guardan fotos y reportes (`/datos` en la imagen) |
 | `APP_CONSTRUCCION_MINIMA`, `APP_CONSTRUCCION_ULTIMA`, `APP_URL_DESCARGA` | Aviso de versión nueva en la app (ADR 021). Sin dirección no se avisa |
 | `GOOGLE_CLIENT_ID` | Ingreso con Google. Vacío, queda apagado |
+| `REGISTRO_ABIERTO` | Con `1` se pueden crear cuentas con contraseña desde la app, de empresa con NIT o personales con documento (ADR 024). Apagado por defecto |
 | `MINUTOS_TOKEN`, `DIAS_REFRESH`, `GRACIA_REFRESH_SEGUNDOS` | Duración de la sesión: 15, 30 y 60 por defecto |
 
 ## Dependencias

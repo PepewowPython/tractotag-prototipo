@@ -6,16 +6,17 @@ import '../../app/piezas_ui.dart';
 import '../../app/theme.dart';
 import '../../core/domain/plantilla.dart';
 import '../../core/domain/vencimientos.dart';
+import '../../core/idioma.dart';
 
 /// Lo que no es de un eje: motor, caja, baterías, luces.
 const zonaChasis = 0;
 
 String nombreZona(int zona, String tipo) => zona != zonaChasis
-    ? 'Eje $zona'
+    ? tr('Eje {0}', [zona])
     : switch (tipo) {
-        'remolque' => 'Luces',
-        'bus' => 'Motor y carrocería',
-        _ => 'Motor, cabina y chasis',
+        'remolque' => tr('Luces'),
+        'bus' => tr('Motor y carrocería'),
+        _ => tr('Motor, cabina y chasis'),
       };
 
 /// El vehículo visto desde arriba. Se toca por zonas: una llanta sola es muy pequeña para acertar con guantes.

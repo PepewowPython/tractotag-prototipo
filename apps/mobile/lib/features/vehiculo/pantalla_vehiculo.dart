@@ -9,15 +9,18 @@ import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/plantilla.dart';
 import '../../core/domain/vehiculo.dart';
+import '../../core/domain/tablero.dart';
 import '../../core/domain/vencimientos.dart';
 import '../auth/sesion.dart';
 import '../cuenta/pantalla_por_enviar.dart' show confirmar;
 import '../flota/resumen.dart';
 import '../piezas/costos.dart';
+import '../registros/formulario.dart' show Opciones;
 import '../registros/pantalla_cambio.dart';
 import '../tareas/acciones_tarea.dart';
 import 'diagrama.dart';
 import 'remolque.dart';
+import '../../core/idioma.dart';
 
 /// El diagrama llena la pantalla y un panel encima muestra lo que se tocó: el vehículo, un eje o una pieza.
 class PantallaVehiculo extends ConsumerStatefulWidget {
@@ -53,7 +56,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
         appBar: AppBar(),
         body: flota == null
             ? const Center(child: CircularProgressIndicator())
-            : const Padding(padding: EdgeInsets.all(Medidas.margen), child: Aviso('Este vehículo ya no está a su cargo.')),
+            : Padding(padding: EdgeInsets.all(Medidas.margen), child: Aviso(tr('Este vehículo ya no está a su cargo.'))),
       );
     }
     final principal = flota!.where((x) => x.datos.id == widget.id).firstOrNull ?? v;
@@ -112,7 +115,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                     left: Medidas.margen,
                     right: Medidas.margen,
                     top: arriba,
-                    child: const Text('Todavía no hay dibujo para esta configuración. Abajo están sus pendientes.'),
+                    child: Text(tr('Todavía no hay dibujo para esta configuración. Abajo están sus pendientes.')),
                   ),
                 Positioned(
                   left: 12,
@@ -122,7 +125,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                     children: [
                       _Flotante(
                         child: IconButton(
-                          tooltip: 'Volver',
+                          tooltip: tr('Volver'),
                           constraints: const BoxConstraints.tightFor(width: Medidas.tactil, height: Medidas.tactil),
                           onPressed: () => context.pop(),
                           icon: const Icon(Icons.arrow_back),
@@ -131,7 +134,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                       const Spacer(),
                       if (remolque != null)
                         _Selector(
-                          opciones: {principal.datos.id: 'Tracto', remolque.datos.id: 'Remolque'},
+                          opciones: {principal.datos.id: tr('Tracto'), remolque.datos.id: tr('Remolque')},
                           elegida: _id,
                           alElegir: (id) => setState(() {
                             _id = id;
@@ -188,7 +191,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
     final novedades = ref.watch(novedadesProvider(d.id)).value ?? const [];
     final sesion = ref.watch(sesionProvider);
     final taller = sesion != null && sesion.reportaNovedades && !sesion.esConductor;
-    final reportar = OutlinedButton(onPressed: () => context.push('/novedad/${d.id}'), child: const Text('Reportar novedad'));
+    final reportar = OutlinedButton(onPressed: () => context.push('/novedad/${d.id}'), child: Text(tr('Reportar novedad')));
     final ficha = [
       [?d.marca, ?d.modelo].join(' '),
       configuraciones[d.configuracion]?.$2 ?? '',
@@ -214,24 +217,24 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
             Text(
               [
                 if (ficha.isNotEmpty) ficha,
-                if (d.horas != null) '${miles(d.horas!)} horas de motor',
-                if (d.remolque != null) 'con remolque ${placa(d.remolque!)}',
+                if (d.horas != null) tr('{0} horas de motor', [miles(d.horas!)]),
+                if (d.remolque != null) tr('con remolque {0}', [placa(d.remolque!)]),
               ].join(', '),
               style: textos.bodySmall,
             ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () => registrarKm(context, d), child: const Text('Actualizar kilometraje')),
+            FilledButton(onPressed: () => registrarKm(context, d), child: Text(tr('Actualizar kilometraje'))),
             // Para el conductor, reportar es lo principal; el taller trabaja sobre los pendientes.
             if (sesion?.esConductor ?? false) ...[const SizedBox(height: 8), reportar],
             const SizedBox(height: 20),
-            Text('Pendientes', style: textos.titleLarge),
+            Text(tr('Pendientes'), style: textos.titleLarge),
           ],
         ),
       ),
       if (urgentes.isEmpty)
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 0),
-          child: Text('No hay nada vencido ni próximo. Toque un eje para ver sus piezas.'),
+          child: Text(tr('No hay nada vencido ni próximo. Toque un eje para ver sus piezas.')),
         ),
       for (final p in urgentes) _pendiente(v.datos, p, linea: p != urgentes.last),
       if (programadas.isNotEmpty)
@@ -244,10 +247,10 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
               icon: Icon(_verProgramadas ? Icons.expand_less : Icons.expand_more),
               label: Text(
                 _verProgramadas
-                    ? 'Ocultar las que están al día'
+                    ? tr('Ocultar las que están al día')
                     : programadas.length == 1
-                    ? 'Ver 1 tarea al día'
-                    : 'Ver ${programadas.length} tareas al día',
+                    ? tr('Ver 1 tarea al día')
+                    : tr('Ver {0} tareas al día', [programadas.length]),
               ),
             ),
           ),
@@ -257,18 +260,18 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
       if (sesion?.gestionaTareas ?? false)
         Padding(
           padding: const EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 0),
-          child: OutlinedButton(onPressed: () => context.push('/tarea-nueva?vehiculo=${d.id}'), child: const Text('Crear tarea')),
+          child: OutlinedButton(onPressed: () => context.push('/tarea-nueva?vehiculo=${d.id}'), child: Text(tr('Crear tarea'))),
         ),
       if (novedades.isNotEmpty || taller)
         Padding(
           padding: const EdgeInsets.fromLTRB(Medidas.margen, 20, Medidas.margen, 0),
-          child: Text('Novedades', style: textos.titleLarge),
+          child: Text(tr('Novedades'), style: textos.titleLarge),
         ),
       for (final n in novedades)
         _hecho(
           n.id,
-          n.descripcion,
-          [_fecha(n.reportadoEn), ?n.quien].join(', '),
+          mostrarNovedad(n.descripcion, ref.watch(tableroProvider).value),
+          [_fecha(n.reportadoEn), ?quienFue(n.quien)].join(', '),
           n.fotos,
           linea: n != novedades.last,
           alAtender: sesion?.registraTrabajos ?? false ? () => _atender(n, d) : null,
@@ -304,56 +307,56 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(Medidas.margen, 28, Medidas.margen, 0),
-        child: Text('Datos', style: textos.titleLarge),
+        child: Text(tr('Datos'), style: textos.titleLarge),
       ),
       if (esRemolque)
-        dato('Lo lleva', loLleva == null ? 'Ningún tracto' : placa(loLleva))
+        dato(tr('Lo lleva'), loLleva == null ? tr('Ningún tracto') : placa(loLleva))
       else ...[
         if (d.tipo == 'tractocamion')
           dato(
-            'Remolque',
-            d.remolque == null ? 'Sin remolque' : placa(d.remolque!),
+            tr('Remolque'),
+            d.remolque == null ? tr('Sin remolque') : placa(d.remolque!),
             alTocar: sesion.enganchaRemolques ? () => cambiarRemolque(context, d) : null,
           ),
-        if (!sesion.individual) dato('Conductor', d.conductor ?? 'Sin conductor'),
+        if (!sesion.individual) dato(tr('Conductor'), d.conductor ?? tr('Sin conductor')),
       ],
       dato(
-        'Datos del vehículo',
+        tr('Datos del vehículo'),
         [
           ?d.marca,
           ?d.modelo,
-          if (d.motor != null) 'motor ${d.motor}',
+          if (d.motor != null) tr('motor {0}', [d.motor]),
           if (d.anio != null) '${d.anio}',
-          if (d.vin != null) 'VIN ${d.vin}',
-        ].join(', ').ifEmpty('Sin marca ni modelo'),
+          if (d.vin != null) tr('VIN {0}', [d.vin]),
+        ].join(', ').ifEmpty(tr('Sin marca ni modelo')),
         alTocar: sesion.editaFlota ? () => context.push('/vehiculo/${d.id}/editar') : null,
       ),
       dato(
-        d.tipo == 'bus' ? 'Suspensión' : 'Suspensión trasera',
+        d.tipo == 'bus' ? tr('Suspensión') : tr('Suspensión trasera'),
         suspensiones[d.suspension] ?? d.suspension,
         alTocar: sesion.editaFlota ? () => context.push('/vehiculo/${d.id}/editar') : null,
         linea: !esRemolque || sesion.editaFlota,
       ),
-      if (preguntaFrenos(d.tipo)) dato('Frenos', frenos[d.frenos] ?? d.frenos),
-      if (!esRemolque) dato('Combustible', combustibles[d.combustible] ?? d.combustible, linea: sesion.editaFlota),
+      if (preguntaFrenos(d.tipo)) dato(tr('Frenos'), frenos[d.frenos] ?? d.frenos),
+      if (!esRemolque) dato(tr('Combustible'), combustibles[d.combustible] ?? d.combustible, linea: sesion.editaFlota),
       if (!sesion.esConductor)
-        dato('Ficha técnica', 'Torques, motor y repuestos que le sirven', alTocar: () => context.push('/vehiculo/${d.id}/ficha')),
+        dato(tr('Ficha técnica'), tr('Torques, motor y repuestos que le sirven'), alTocar: () => context.push('/vehiculo/${d.id}/ficha')),
       if (sesion.editaFlota) ...[
-        dato('Repuestos instalados', _resumenRepuestos(d.id), alTocar: () => context.push('/vehiculo/${d.id}/repuestos')),
-        dato('Reporte para auditoría', 'Historial en PDF o Excel', alTocar: () => context.push('/reporte/${d.id}'), linea: false),
+        dato(tr('Repuestos instalados'), _resumenRepuestos(d.id), alTocar: () => context.push('/vehiculo/${d.id}/repuestos')),
+        dato(tr('Reporte para auditoría'), tr('Historial en PDF o Excel'), alTocar: () => context.push('/reporte/${d.id}'), linea: false),
       ],
     ];
   }
 
   String _costo(PiezaInstaladaResult p, int km) {
-    if (p.costoCop == null) return 'Sin precio';
+    if (p.costoCop == null) return tr('Sin precio');
     final rodo = km - p.kmDesde;
-    return rodo < 1000 ? pesos(p.costoCop!) : '${pesos(p.costoCop!)}, ${pesos(p.costoCop! * 1000 / rodo)} cada 1.000 km';
+    return rodo < 1000 ? pesos(p.costoCop!) : tr('{0}, {1} cada 1.000 km', [pesos(p.costoCop!), pesos(p.costoCop! * 1000 / rodo)]);
   }
 
   String _resumenRepuestos(String vehiculo) {
     final r = ref.watch(repuestosDeProvider(vehiculo)).value ?? const <RepuestosDeResult>[];
-    if (r.isEmpty) return 'Ninguno registrado';
+    if (r.isEmpty) return tr('Ninguno registrado');
     return '${r.length}, ${pesos(r.fold(0.0, (n, x) => n + (x.costoCop ?? 0)))}';
   }
 
@@ -375,8 +378,8 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p.titulo, style: textos.titleSmall),
-                if (conPosicion && p.posicion != null && p.posicion != p.titulo) Text(p.posicion!, style: textos.bodySmall),
+                Text(trDato(p.titulo), style: textos.titleSmall),
+                if (conPosicion && p.posicion != null && p.posicion != p.titulo) Text(trDato(p.posicion!), style: textos.bodySmall),
                 const SizedBox(height: 2),
                 TextoEstado(p.estado, texto: p.detalle),
                 AccionesTarea(v, p),
@@ -392,9 +395,9 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
   Future<void> _atender(NovedadesDeResult n, FlotaResult v) async {
     final si = await confirmar(
       context,
-      '¿Ya se atendió?',
-      '"${n.descripcion}" sale de la lista. Queda en el reporte del vehículo.',
-      'Marcar atendida',
+      tr('¿Ya se atendió?'),
+      tr('"{0}" sale de la lista. Queda en el reporte del vehículo.', [mostrarNovedad(n.descripcion, ref.read(tableroProvider).value)]),
+      tr('Marcar atendida'),
     );
     if (!si) return;
     final espacio = await ref.read(espacioProvider.future);
@@ -402,7 +405,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
       [
         CambioLocal('novedades', 'update', n.id, const {'estado': 'cerrada'}),
       ],
-      titulo: 'Novedad atendida',
+      titulo: tr('Novedad atendida'),
       detalle: placa(v.placa),
     );
     espacio.motor.sincronizar().ignore();
@@ -428,7 +431,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                     style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 12)),
                     onPressed: alAtender,
                     icon: const Icon(Icons.check, size: 20),
-                    label: const Text('Marcar atendida'),
+                    label: Text(tr('Marcar atendida')),
                   ),
               ],
             ),
@@ -448,7 +451,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        IconButton(tooltip: 'Volver al panel anterior', onPressed: _atras, icon: const Icon(Icons.arrow_back)),
+        IconButton(tooltip: tr('Volver al panel anterior'), onPressed: _atras, icon: const Icon(Icons.arrow_back)),
         const SizedBox(width: 4),
         Expanded(
           child: Padding(
@@ -499,7 +502,8 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
           child: Row(
             spacing: 8,
             children: [
-              for (final lado in ['Izquierda', 'Derecha']) Expanded(child: Text(lado, style: Theme.of(context).textTheme.bodySmall)),
+              for (final lado in [tr('Izquierda'), tr('Derecha')])
+                Expanded(child: Text(lado, style: Theme.of(context).textTheme.bodySmall)),
             ],
           ),
         ),
@@ -546,7 +550,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
       child: Text(t, style: textos.titleLarge),
     );
     return [
-      _encabezado(p.nombre, de(p.id)),
+      _encabezado(trDato(p.nombre), de(p.id)),
       for (final x in pendientes) _pendiente(v.datos, x, linea: x != pendientes.last, conPosicion: false),
       if (ref.watch(sesionProvider)?.gestionaTareas ?? false)
         Padding(
@@ -556,21 +560,21 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
             child: TextButton.icon(
               onPressed: () => context.push('/tarea-nueva?vehiculo=${v.datos.id}&posicion=${p.id}'),
               icon: const Icon(Icons.add, size: 20),
-              label: const Text('Crear tarea aquí'),
+              label: Text(tr('Crear tarea aquí')),
             ),
           ),
         ),
-      titulo('Repuesto instalado'),
+      titulo(tr('Repuesto instalado')),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: Medidas.margen),
         child: pieza == null
-            ? Text('No hay un repuesto registrado en esta posición.', style: textos.bodySmall)
+            ? Text(tr('No hay un repuesto registrado en esta posición.'), style: textos.bodySmall)
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text([pieza.tipo, ?pieza.marca, ?pieza.referencia].join(' '), style: textos.titleSmall),
-                  if (pieza.codigo != null) Text('Código ${pieza.codigo}', style: textos.bodyMedium),
-                  Text('Instalada a los ${miles(pieza.kmDesde)} km, ${_fecha(pieza.desde)}.', style: textos.bodySmall),
+                  Text([trDato(pieza.tipo), ?pieza.marca, ?pieza.referencia].join(' '), style: textos.titleSmall),
+                  if (pieza.codigo != null) Text(tr('Código {0}', [pieza.codigo]), style: textos.bodyMedium),
+                  Text(tr('Instalada a los {0} km, {1}.', [miles(pieza.kmDesde), _fecha(pieza.desde)]), style: textos.bodySmall),
                   Rodado((v.datos.km - pieza.kmDesde).clamp(0, 1 << 31), pieza.vidaUtilKm),
                   if (ref.watch(sesionProvider)?.editaFlota ?? false) Text(_costo(pieza, v.datos.km), style: textos.titleSmall),
                 ],
@@ -581,48 +585,51 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(onPressed: () => context.push('/pieza/${pieza.piezaId}'), child: const Text('Ver ficha e historial')),
+            child: TextButton(onPressed: () => context.push('/pieza/${pieza.piezaId}'), child: Text(tr('Ver ficha e historial'))),
           ),
         ),
       if (ref.watch(sesionProvider)?.registraTrabajos ?? false)
         Padding(
           padding: const EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 0),
-          child: OutlinedButton(onPressed: () => context.push('/inspeccion/${p.id}'), child: const Text('Inspeccionar')),
+          child: OutlinedButton(onPressed: () => context.push('/inspeccion/${p.id}'), child: Text(tr('Inspeccionar'))),
         ),
       if (cambia)
         Padding(
           padding: const EdgeInsets.fromLTRB(Medidas.margen, 8, Medidas.margen, 0),
           child: OutlinedButton(
             onPressed: () => context.push('/cambio/${p.id}'),
-            child: Text(pieza == null ? 'Registrar repuesto' : 'Cambiar repuesto'),
+            child: Text(pieza == null ? tr('Registrar repuesto') : tr('Cambiar repuesto')),
           ),
         ),
       if (hijas.isNotEmpty) ...[
-        titulo('Sus partes'),
+        titulo(tr('Sus partes')),
         for (final h in hijas)
           Fila(
             linea: h != hijas.last,
             alTocar: () => _abrirPosicion(h),
             child: Row(
               children: [
-                Expanded(child: Text(nombreCorto(h.nombre), style: textos.titleSmall)),
+                Expanded(child: Text(trDato(nombreCorto(h.nombre)), style: textos.titleSmall)),
                 TextoEstado(de(h.id)),
                 const Icon(Icons.chevron_right),
               ],
             ),
           ),
       ],
-      titulo('Últimos trabajos'),
+      titulo(tr('Últimos trabajos')),
       if (trabajos.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Medidas.margen),
-          child: Text('Todavía no hay trabajos en esta posición.', style: textos.bodySmall),
+          child: Text(tr('Todavía no hay trabajos en esta posición.'), style: textos.bodySmall),
         ),
       for (final t in trabajos)
         _hecho(
           t.id,
-          [t.tarea ?? _tipos[t.tipo] ?? 'Trabajo', if (t.resultado == 'rechazado') 'rechazado'].join(', '),
-          [_fecha(t.realizadoEn), '${miles(t.km)} km', ?t.quien].join(', '),
+          [
+            if (t.tarea case final x?) trDato(x) else _tipos[t.tipo] ?? tr('Trabajo'),
+            if (t.resultado == 'rechazado') tr('rechazado'),
+          ].join(', '),
+          [_fecha(t.realizadoEn), '${miles(t.km)} km', ?quienFue(t.quien)].join(', '),
           t.fotos,
           linea: t != trabajos.last,
           notas: t.observaciones,
@@ -635,11 +642,11 @@ extension on String {
   String ifEmpty(String otro) => isEmpty ? otro : this;
 }
 
-const _tipos = {'inspeccion': 'Inspección', 'cambio_pieza': 'Cambio de pieza', 'tarea': 'Tarea'};
+Map<String, String> get _tipos => {'inspeccion': tr('Inspección'), 'cambio_pieza': tr('Cambio de pieza'), 'tarea': tr('Tarea')};
 
 String _fecha(String iso) {
   final f = DateTime.parse(iso).toLocal();
-  return '${f.day}/${f.month}/${f.year}';
+  return fechaCorta(f);
 }
 
 /// "Llanta exterior, eje 2, lado izquierdo" → "Llanta exterior": el eje y el lado ya se ven en la pantalla.
@@ -669,8 +676,8 @@ class _Pieza extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                nombreCorto(posicion.nombre).replaceFirst(RegExp(r' \(.*'), '') +
-                    (conLado ? (posicion.lado == 'I' ? ', izquierda' : ', derecha') : ''),
+                trDato(nombreCorto(posicion.nombre)).replaceFirst(RegExp(r' \(.*'), '') +
+                    (conLado ? (posicion.lado == 'I' ? tr(', izquierda') : tr(', derecha')) : ''),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 2),
@@ -763,6 +770,10 @@ class _FormularioKm extends ConsumerStatefulWidget {
 class _FormularioKmState extends ConsumerState<_FormularioKm> {
   final _texto = TextEditingController();
   final _horas = TextEditingController();
+
+  /// Escribe lo que sumaron las rutas y no lo que marca el tablero (CAM-04).
+  bool _recorrido = false;
+  bool _confirmarMucho = false;
   bool _confirmarMenor = false;
   bool _guardando = false;
   String? _error;
@@ -776,21 +787,41 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
 
   void _alEscribir(String _) => setState(() {
     _confirmarMenor = false;
+    _confirmarMucho = false;
     _error = null;
   });
 
+  /// Borra lo escrito: un total sumado como recorrido duplicaría el kilometraje.
+  void _elegir(bool recorrido) {
+    if (recorrido == _recorrido) return;
+    _texto.clear();
+    _recorrido = recorrido;
+    _alEscribir('');
+  }
+
   Future<void> _guardar() async {
     final v = widget.vehiculo;
-    final km = int.tryParse(_texto.text);
-    if (km == null || km <= 0) return setState(() => _error = 'Escriba el kilometraje que marca el tablero.');
+    final escrito = int.tryParse(_texto.text);
+    if (escrito == null || escrito <= 0) {
+      return setState(
+        () => _error = _recorrido ? tr('Escriba los kilómetros que recorrió.') : tr('Escriba el kilometraje que marca el tablero.'),
+      );
+    }
+    if (_recorrido && escrito > 5000 && !_confirmarMucho) {
+      return setState(() {
+        _confirmarMucho = true;
+        _error = tr('Son muchos kilómetros para un recorrido. Si es el total del tablero, elija esa opción. Si está bien, guárdelo.');
+      });
+    }
+    final km = _recorrido ? v.km + escrito : escrito;
     final horas = int.tryParse(_horas.text);
     final menosHoras = horas != null && horas < (v.horas ?? 0);
     final menor = km < v.km || menosHoras;
     if (menor && !_confirmarMenor) {
       return setState(() {
         _confirmarMenor = true;
-        final actual = km < v.km ? '${miles(v.km)} km' : '${miles(v.horas!)} horas de motor';
-        _error = 'Es menor que el actual, $actual. Revise el número. Si está bien, guárdelo y el taller lo revisará.';
+        final actual = km < v.km ? '${miles(v.km)} km' : tr('{0} horas de motor', [miles(v.horas!)]);
+        _error = tr('Es menor que el actual, {0}. Revise el número. Si está bien, guárdelo y el taller lo revisará.', [actual]);
       });
     }
     setState(() => _guardando = true);
@@ -806,12 +837,12 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
           soloLocal: {'por_revisar': menor, 'creado_por': usuario.usuarioId},
         ),
       ],
-      titulo: 'Kilometraje ${miles(km)}',
+      titulo: tr('Kilometraje {0}', [miles(km)]),
       detalle: placa(v.placa),
     );
     espacio.motor.sincronizar().ignore();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kilometraje guardado en el celular')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Kilometraje guardado en el celular'))));
     Navigator.of(context).pop();
   }
 
@@ -824,9 +855,11 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Kilometraje de ${placa(widget.vehiculo.placa)}', style: textos.titleLarge),
+          Text(tr('Kilometraje de {0}', [placa(widget.vehiculo.placa)]), style: textos.titleLarge),
           const SizedBox(height: 4),
-          Text('Escriba lo que marca el tablero. El último es ${miles(widget.vehiculo.km)} km.', style: textos.bodySmall),
+          Text(tr('El último es {0} km.', [miles(widget.vehiculo.km)]), style: textos.bodySmall),
+          const SizedBox(height: 16),
+          Opciones(opciones: {false: tr('Total del tablero'), true: tr('Solo lo recorrido')}, elegida: _recorrido, alElegir: _elegir),
           const SizedBox(height: 16),
           TextField(
             key: const Key('km'),
@@ -836,12 +869,20 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
             onChanged: _alEscribir,
-            decoration: const InputDecoration(suffixText: 'km'),
+            decoration: InputDecoration(prefixText: _recorrido ? '+ ' : null, suffixText: 'km'),
           ),
+          if (_recorrido) ...[
+            const SizedBox(height: 8),
+            Text(
+              tr('Queda en {0} km.', [miles(widget.vehiculo.km + (int.tryParse(_texto.text) ?? 0))]),
+              key: const Key('total'),
+              style: textos.titleMedium,
+            ),
+          ],
           if (widget.vehiculo.tipo != 'remolque') ...[
             const SizedBox(height: 16),
-            Text('Horas de motor, si el tablero las muestra', style: textos.titleSmall),
-            if (widget.vehiculo.horas case final h?) Text('Las últimas son ${miles(h)}.', style: textos.bodySmall),
+            Text(tr('Horas de motor, si el tablero las muestra'), style: textos.titleSmall),
+            if (widget.vehiculo.horas case final h?) Text(tr('Las últimas son {0}.', [miles(h)]), style: textos.bodySmall),
             const SizedBox(height: 8),
             TextField(
               key: const Key('horas'),
@@ -849,12 +890,12 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
               onChanged: _alEscribir,
-              decoration: const InputDecoration(suffixText: 'horas'),
+              decoration: InputDecoration(suffixText: tr('horas')),
             ),
           ],
           if (_error != null) ...[const SizedBox(height: 12), Aviso(_error!, icono: Icons.warning_amber_rounded, estado: Estado.amarillo)],
           const SizedBox(height: 16),
-          FilledButton(onPressed: _guardando ? null : _guardar, child: Text(_confirmarMenor ? 'Guardar para revisión' : 'Guardar')),
+          FilledButton(onPressed: _guardando ? null : _guardar, child: Text(_confirmarMenor ? tr('Guardar para revisión') : tr('Guardar'))),
         ],
       ),
     );

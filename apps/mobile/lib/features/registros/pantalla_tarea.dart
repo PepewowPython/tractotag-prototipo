@@ -12,6 +12,7 @@ import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
 import 'campos_resultado.dart';
 import 'formulario.dart';
+import '../../core/idioma.dart';
 
 /// Un dato que pide la plantilla de la tarea: {"clave":"torque_nm","tipo":"numero","min":400}
 class DatoRequerido {
@@ -20,12 +21,12 @@ class DatoRequerido {
   final bool esNumero;
   final num? minimo;
 
-  static const _conocidos = {
-    'torque_nm': ('Torque aplicado', 'N·m'),
-    'litros': ('Aceite usado', 'litros'),
-    'referencia_aceite': ('Referencia del aceite', null),
-    'flecha_mm': ('Flecha de la ballesta', 'mm'),
-    'presion_psi': ('Presión', 'psi'),
+  static Map<String, (String, String?)> get _conocidos => {
+    'torque_nm': (tr('Torque aplicado'), 'N·m'),
+    'litros': (tr('Aceite usado'), tr('litros')),
+    'referencia_aceite': (tr('Referencia del aceite'), null),
+    'flecha_mm': (tr('Flecha de la ballesta'), 'mm'),
+    'presion_psi': (tr('Presión'), 'psi'),
   };
 
   String get nombre {
@@ -39,19 +40,23 @@ class DatoRequerido {
   /// El valor escrito, o el mensaje que explica qué corregir.
   (Object?, String?) leer(String texto) {
     final t = texto.trim();
-    if (t.isEmpty) return (null, 'Falta: ${nombre.toLowerCase()}.');
+    if (t.isEmpty) return (null, tr('Falta: {0}.', [enFrase(nombre)]));
     if (!esNumero) return (t, null);
     final n = num.tryParse(t.replaceAll(',', '.'));
-    if (n == null) return (null, '$nombre debe ser un número.');
+    if (n == null) return (null, tr('{0} debe ser un número.', [nombre]));
     if (minimo != null && n < minimo!) {
-      return (null, '$nombre: el mínimo es $minimo${unidad == null ? '' : ' $unidad'}. Revise el dato o márquelo como rechazado.');
+      return (
+        null,
+        tr('{0}: el mínimo es {1}{2}. Revise el dato o márquelo como rechazado.', [nombre, minimo, unidad == null ? '' : ' $unidad']),
+      );
     }
     return (n, null);
   }
 }
 
 /// "Requinteo de tuercas de rueda" → "Guardar requinteo"
-String accionGuardar(String tarea) => 'Guardar ${tarea.split(' ').first.toLowerCase()}';
+String accionGuardar(String tarea) =>
+    idiomaActual != Idioma.es ? tr('Guardar el trabajo') : tr('Guardar {0}', [tarea.split(' ').first.toLowerCase()]);
 
 class PantallaTarea extends ConsumerStatefulWidget {
   const PantallaTarea(this.id, {super.key});
@@ -99,7 +104,7 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
     }
     if (_tornillo != null) mediciones['tornillo'] = _tornillo;
     final km = int.tryParse(_km.text);
-    if (km == null || km <= 0) error ??= 'Escriba el kilometraje que marca el tablero.';
+    if (km == null || km <= 0) error ??= tr('Escriba el kilometraje que marca el tablero.');
     final notas = _notas.text.trim();
     error ??= faltaEnResultado(_resultado, notas, _fotos);
     setState(() {
@@ -128,14 +133,14 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
           if (notas.isNotEmpty) 'observaciones': notas,
         }),
       ],
-      titulo: t.tarea,
-      detalle: [placa(v.placa), ?t.posicion].join(', '),
+      titulo: trDato(t.tarea),
+      detalle: [placa(v.placa), if (t.posicion case final x?) trDato(x)].join(', '),
       fotos: _fotos,
       fotosDe: ('intervencion_id', id),
     );
     espacio.motor.sincronizar().ignore();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Trabajo guardado en el celular')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Trabajo guardado en el celular'))));
     context.pop();
   }
 
@@ -152,9 +157,9 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
       motor: v.motor,
     ));
     if (torques.isEmpty) {
-      return const [
+      return [
         SizedBox(height: 16),
-        Aviso('No tenemos la ficha de este vehículo. Use el torque de su manual o pregúntelo en el concesionario.'),
+        Aviso(tr('No tenemos la ficha de este vehículo. Use el torque de su manual o pregúntelo en el concesionario.')),
       ];
     }
     final elegido = torques.length == 1 ? torques.single : torques.where((x) => x.tornillo == _tornillo).firstOrNull;
@@ -163,9 +168,9 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
     return [
       if (torques.length > 1)
         Campo(
-          'Tornillo',
+          tr('Tornillo'),
           Opciones(
-            opciones: {for (final x in torques) x.tornillo!: x.tornillo!},
+            opciones: {for (final x in torques) x.tornillo!: tr(x.tornillo!)},
             elegida: _tornillo,
             alElegir: (x) => setState(() => _tornillo = x),
           ),
@@ -173,12 +178,12 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
       const SizedBox(height: 16),
       Aviso(
         elegido == null
-            ? 'Elija la medida del tornillo para ver el torque recomendado.'
+            ? tr('Elija la medida del tornillo para ver el torque recomendado.')
             : [
-                fuera ? 'Fuera de lo recomendado: ${elegido.rango}.' : 'Recomendado: ${elegido.rango}.',
-                if (torques.length == 1 && elegido.tornillo != null) 'Tornillo ${elegido.tornillo}.',
-                ?elegido.nota,
-                'Si el manual del vehículo dice otra cosa, use el manual.',
+                fuera ? tr('Fuera de lo recomendado: {0}.', [elegido.rango]) : tr('Recomendado: {0}.', [elegido.rango]),
+                if (torques.length == 1 && elegido.tornillo != null) tr('Tornillo {0}.', [tr(elegido.tornillo!)]),
+                if (elegido.nota case final x?) tr(x),
+                tr('Si el manual del vehículo dice otra cosa, use el manual.'),
               ].join(' '),
         icono: fuera ? Icons.warning_amber_rounded : Icons.build_outlined,
         estado: fuera ? Estado.amarillo : null,
@@ -207,14 +212,14 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
         appBar: AppBar(),
         body: tareas == null || flota == null
             ? const Center(child: CircularProgressIndicator())
-            : const Padding(padding: EdgeInsets.all(Medidas.margen), child: Aviso('Esta tarea ya se registró o se canceló.')),
+            : Padding(padding: EdgeInsets.all(Medidas.margen), child: Aviso(tr('Esta tarea ya se registró o se canceló.'))),
       );
     }
     if (_km.text.isEmpty && !_guardando && _error == null) _km.text = '${v.km}';
 
     return Formulario(
-      titulo: t.tarea,
-      detalle: [placa(v.placa), ?t.posicion].join(', '),
+      titulo: trDato(t.tarea),
+      detalle: [placa(v.placa), if (t.posicion case final x?) trDato(x)].join(', '),
       accion: accionGuardar(t.tarea),
       alGuardar: _guardando ? null : () => _guardar(v),
       error: _error,
@@ -238,13 +243,13 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
             ),
           ),
         Campo(
-          'Kilometraje',
+          tr('Kilometraje'),
           TextField(
             key: const Key('km-tarea'),
             controller: _km,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
-            onChanged: (_) => setState(() => _error = _km.text.isEmpty ? 'Escriba el kilometraje que marca el tablero.' : null),
+            onChanged: (_) => setState(() => _error = _km.text.isEmpty ? tr('Escriba el kilometraje que marca el tablero.') : null),
             decoration: const InputDecoration(suffixText: 'km'),
           ),
         ),
@@ -266,7 +271,7 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
         if (_resultado == 'rechazado')
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Text('La tarea sigue pendiente hasta que se apruebe.', style: Theme.of(context).textTheme.bodySmall),
+            child: Text(tr('La tarea sigue pendiente hasta que se apruebe.'), style: Theme.of(context).textTheme.bodySmall),
           ),
       ],
     );

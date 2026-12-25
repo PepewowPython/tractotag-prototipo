@@ -11,9 +11,7 @@ import '../../core/domain/tablero.dart';
 import '../../core/domain/vencimientos.dart';
 import 'campo_fotos.dart';
 import 'formulario.dart';
-
-const _tablero = 'Luz del tablero';
-const _lugares = ['Llantas', 'Suspensión', 'Frenos', 'Motor', _tablero, 'Luces', 'Otro'];
+import '../../core/idioma.dart';
 
 /// Algo que anda mal y el taller debe saber. Lo usa sobre todo el conductor, en la vía.
 class PantallaNovedad extends ConsumerStatefulWidget {
@@ -46,16 +44,16 @@ class _PantallaNovedadState extends ConsumerState<PantallaNovedad> {
   Future<void> _guardar(FlotaResult v, Tablero? tablero) async {
     final escrito = _descripcion.text.trim();
     final spn = int.tryParse(_spn.text);
-    final deTablero = _lugar == _tablero ? tablero?.resumen(_luces, spn, int.tryParse(_fmi.text)) ?? '' : '';
+    final deTablero = _lugar == lugarTablero ? tablero?.resumen(_luces, spn, int.tryParse(_fmi.text)) ?? '' : '';
     final texto = [deTablero, escrito].where((t) => t.isNotEmpty).join('. ');
     final error = _lugar == null
-        ? 'Elija dónde es.'
-        : _lugar == _tablero && spn == null && _fmi.text.isNotEmpty
-        ? 'Escriba también el SPN, el primer número del código.'
-        : texto.isEmpty && _lugar == _tablero
-        ? 'Elija la luz, escriba el código o cuente qué pasa.'
+        ? tr('Elija dónde es.')
+        : _lugar == lugarTablero && spn == null && _fmi.text.isNotEmpty
+        ? tr('Escriba también el SPN, el primer número del código.')
+        : texto.isEmpty && _lugar == lugarTablero
+        ? tr('Elija la luz, escriba el código o cuente qué pasa.')
         : texto.isEmpty
-        ? 'Escriba qué pasa.'
+        ? tr('Escriba qué pasa.')
         : null;
     setState(() {
       _error = error;
@@ -80,14 +78,14 @@ class _PantallaNovedadState extends ConsumerState<PantallaNovedad> {
           'reportado_por': usuario,
         }),
       ],
-      titulo: 'Novedad',
+      titulo: tr('Novedad'),
       detalle: placa(v.placa),
       fotos: _fotos,
       fotosDe: ('novedad_id', id),
     );
     espacio.motor.sincronizar().ignore();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Novedad guardada en el celular')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Novedad guardada en el celular'))));
     context.pop();
   }
 
@@ -110,14 +108,14 @@ class _PantallaNovedadState extends ConsumerState<PantallaNovedad> {
     );
     return [
       Campo(
-        '¿Cuáles están encendidas?',
+        tr('¿Cuáles están encendidas?'),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             for (final l in tablero.luces)
               Pildora(
-                l.nombre,
+                tr(l.nombre),
                 elegida: _luces.contains(l.id),
                 alTocar: () => setState(() {
                   _luces = _luces.contains(l.id) ? ({..._luces}..remove(l.id)) : {..._luces, l.id};
@@ -131,7 +129,7 @@ class _PantallaNovedadState extends ConsumerState<PantallaNovedad> {
         Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Aviso(
-            '${l.urgencia.texto}. ${l.nombre}: ${l.hacer}',
+            '${l.urgencia.texto}. ${tr(l.nombre)}: ${tr(l.hacer)}',
             icono: l.urgencia == Urgencia.pare ? Icons.error_outline : Icons.info_outline,
             estado: l.urgencia.estado,
           ),
@@ -139,18 +137,19 @@ class _PantallaNovedadState extends ConsumerState<PantallaNovedad> {
       if (elegidas.isNotEmpty) ...[
         const SizedBox(height: 8),
         Text(
-          'Son indicaciones de Cummins y Freightliner. Si el manual de su vehículo dice otra cosa, siga el manual.',
+          tr('Son indicaciones de Cummins y Freightliner. Si el manual de su vehículo dice otra cosa, siga el manual.'),
           style: textos.bodySmall,
         ),
       ],
       Campo(
-        'Código de falla (opcional)',
+        tr('Código de falla (opcional)'),
         Row(children: [numero('SPN', 'spn', _spn, 6), const SizedBox(width: 12), numero('FMI', 'fmi', _fmi, 2)]),
       ),
       if (spn != null) ...[
         const SizedBox(height: 6),
         Text(
-          tablero.significado(spn, int.tryParse(_fmi.text)) ?? 'Este código no está en la lista. Guárdelo igual: el taller lo busca.',
+          tablero.significado(spn, int.tryParse(_fmi.text), mostrar: true) ??
+              tr('Este código no está en la lista. Guárdelo igual: el taller lo busca.'),
           style: textos.bodyMedium,
         ),
       ],
@@ -166,22 +165,22 @@ class _PantallaNovedadState extends ConsumerState<PantallaNovedad> {
         appBar: AppBar(),
         body: flota == null
             ? const Center(child: CircularProgressIndicator())
-            : const Padding(padding: EdgeInsets.all(Medidas.margen), child: Aviso('Este vehículo ya no está a su cargo.')),
+            : Padding(padding: EdgeInsets.all(Medidas.margen), child: Aviso(tr('Este vehículo ya no está a su cargo.'))),
       );
     }
     final tablero = ref.watch(tableroProvider).value;
     return Formulario(
-      titulo: 'Reportar novedad',
-      detalle: '${placa(v.placa)}, el taller la verá con su nombre y la hora',
-      accion: 'Guardar novedad',
+      titulo: tr('Reportar novedad'),
+      detalle: tr('{0}, el taller la verá con su nombre y la hora', [placa(v.placa)]),
+      accion: tr('Guardar novedad'),
       alGuardar: _guardando ? null : () => _guardar(v, tablero),
       error: _error,
       campos: [
-        Campo('Fotos (opcional)', CampoFotos(fotos: _fotos, alCambiar: (f) => setState(() => _fotos = f))),
+        Campo(tr('Fotos (opcional)'), CampoFotos(fotos: _fotos, alCambiar: (f) => setState(() => _fotos = f))),
         Campo(
-          '¿Dónde es?',
+          tr('¿Dónde es?'),
           Opciones(
-            opciones: {for (final l in _lugares) l: l},
+            opciones: {for (final l in lugaresNovedad) l: tr(l)},
             elegida: _lugar,
             alElegir: (l) => setState(() {
               _lugar = l;
@@ -189,9 +188,9 @@ class _PantallaNovedadState extends ConsumerState<PantallaNovedad> {
             }),
           ),
         ),
-        if (_lugar == _tablero && tablero != null) ..._camposTablero(tablero),
+        if (_lugar == lugarTablero && tablero != null) ..._camposTablero(tablero),
         Campo(
-          _lugar == _tablero ? '¿Qué más pasa? (opcional)' : '¿Qué pasa?',
+          _lugar == lugarTablero ? tr('¿Qué más pasa? (opcional)') : tr('¿Qué pasa?'),
           TextField(
             key: const Key('descripcion'),
             controller: _descripcion,
@@ -203,13 +202,13 @@ class _PantallaNovedadState extends ConsumerState<PantallaNovedad> {
           ),
         ),
         Campo(
-          'Kilometraje (opcional)',
+          tr('Kilometraje (opcional)'),
           TextField(
             key: const Key('km-novedad'),
             controller: _km,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
-            decoration: InputDecoration(suffixText: 'km', hintText: 'El último es ${miles(v.km)}'),
+            decoration: InputDecoration(suffixText: 'km', hintText: tr('El último es {0}', [miles(v.km)])),
           ),
         ),
       ],

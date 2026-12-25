@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import '../../features/auth/sesion.dart';
 import '../../features/cuenta/pantalla_politica.dart';
 import '../platform/cuenta_google.dart';
+import '../idioma.dart';
 
 const urlApi = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000');
 
@@ -60,21 +61,28 @@ class ClienteApi implements ApiSync {
     );
   }
 
-  /// registrar: crea la cuenta de quien maneja su propio camión.
-  Future<void> ingresarConGoogle(IdentidadGoogle quien, {bool registrar = false}) async {
+  Future<void> ingresarConGoogle(IdentidadGoogle quien) => _google('/auth/google', quien);
+
+  /// Crea la cuenta de quien maneja su propio camión, con su documento.
+  Future<void> registrarConGoogle(IdentidadGoogle quien, Map<String, Object?> cuenta) => _google('/auth/google/registro', quien, cuenta);
+
+  Future<void> _google(String ruta, IdentidadGoogle quien, [Map<String, Object?> datos = const {}]) async {
     final dispositivo = await _sesion.dispositivoPara(quien.correo);
     await _abrir(
-      await _pedir(
-        'POST',
-        registrar ? '/auth/google/registro' : '/auth/google',
-        cuerpo: {'id_token': quien.token, 'dispositivo_id': dispositivo},
-      ),
+      await _pedir('POST', ruta, cuerpo: {...datos, 'id_token': quien.token, 'dispositivo_id': dispositivo}),
       dispositivo,
+      conGoogle: true,
     );
   }
 
-  Future<void> _abrir(Map<String, dynamic> r, String dispositivo) async {
-    final nueva = Sesion.deRespuesta(r, dispositivo);
+  /// Crea la cuenta y deja abierta su sesión.
+  Future<void> registrar(Map<String, Object?> datos) async {
+    final dispositivo = await _sesion.dispositivoPara(datos['correo']! as String);
+    await _abrir(await _pedir('POST', '/auth/registro', cuerpo: {...datos, 'dispositivo_id': dispositivo}), dispositivo);
+  }
+
+  Future<void> _abrir(Map<String, dynamic> r, String dispositivo, {bool conGoogle = false}) async {
+    final nueva = Sesion.deRespuesta(r, dispositivo, conGoogle: conGoogle);
     // La casilla de la política es obligatoria para llegar aquí. El servidor guarda qué versión aceptó.
     await _pedir('POST', '/auth/politica', token: nueva.tokenAcceso, cuerpo: {'version': versionPolitica});
     await _sesion.guardar(nueva);
@@ -105,7 +113,7 @@ class ClienteApi implements ApiSync {
       await _pedir('PUT', permiso['url'] as String, cuerpo: jpeg, tipo: 'image/jpeg');
     } on ErrorApi catch (e) {
       // La URL dura unos minutos. Si venció a mitad de camino se pide otra en el próximo intento.
-      if (e.estado == 403) throw const ErrorApi(503, 'venció el permiso para subir la foto');
+      if (e.estado == 403) throw ErrorApi(503, 'venció el permiso para subir la foto');
       rethrow;
     }
   }
@@ -118,6 +126,16 @@ class ClienteApi implements ApiSync {
 
   Future<void> crearUsuario(Map<String, Object?> datos) => _conSesion('POST', '/usuarios', cuerpo: datos);
   Future<void> editarUsuario(String id, Map<String, Object?> datos) => _conSesion('PATCH', '/usuarios/$id', cuerpo: datos);
+
+  /// Qué se borraría si la persona borra su cuenta (RF-42).
+  Future<LoQueSeBorra> loQueSeBorra() async => LoQueSeBorra.deJson(await _conSesion('GET', '/auth/borrado'));
+
+  /// Se confirma con la contraseña o con Google, según cómo entra la persona.
+  Future<void> borrarCuenta(LoQueSeBorra visto, {String? clave, IdentidadGoogle? google}) => _conSesion(
+    'POST',
+    '/auth/borrado',
+    cuerpo: {'alcance': visto.completa ? 'cuenta' : 'persona', 'clave': ?clave, 'id_token': ?google?.token},
+  );
 
   /// El servidor cierra todas las sesiones al cambiar la clave: se entra otra vez con la nueva.
   Future<void> cambiarClave(String actual, String nueva) async {
@@ -132,10 +150,10 @@ class ClienteApi implements ApiSync {
     for (var i = 0; i < 120; i++) {
       final r = await _conSesion('GET', '/reportes/trabajos/$trabajo');
       if (r['estado'] == 'listo') return r['url'] as String;
-      if (r['estado'] == 'fallido') throw const ErrorApi(500, 'No se pudo generar el reporte. Pruebe con un período más corto.');
+      if (r['estado'] == 'fallido') throw ErrorApi(500, tr('No se pudo generar el reporte. Pruebe con un período más corto.'));
       await Future<void>.delayed(pausa);
     }
-    throw const ErrorApi(504, 'El reporte se está demorando. Intente de nuevo en unos minutos.');
+    throw ErrorApi(504, tr('El reporte se está demorando. Intente de nuevo en unos minutos.'));
   }
 
   /// Dirección temporal para ver una foto que ya está en el servidor.
@@ -163,7 +181,7 @@ class ClienteApi implements ApiSync {
     bool sigueAbierta() => identical(_sesion.actual, s);
     try {
       final r = await _pedir('POST', '/auth/refresh', cuerpo: {'refresh_token': s.refreshToken});
-      if (sigueAbierta()) await _sesion.guardar(Sesion.deRespuesta(r, s.dispositivoId));
+      if (sigueAbierta()) await _sesion.guardar(Sesion.deRespuesta(r, s.dispositivoId, conGoogle: s.conGoogle));
     } on ErrorApi catch (e) {
       if (e.estado != 401) rethrow;
       if (sigueAbierta()) await _sesion.guardar(s.comoVencida());
@@ -187,4 +205,26 @@ class ClienteApi implements ApiSync {
     if (estado >= 200 && estado < 300) return datos is Map<String, dynamic> ? datos : const {};
     throw ErrorApi(estado, datos is Map ? datos['detail'] as String? : null);
   }
+}
+
+/// Lo que el servidor borraría: solo los datos de la persona o la cuenta completa.
+class LoQueSeBorra {
+  const LoQueSeBorra({
+    required this.completa,
+    required this.empresa,
+    required this.individual,
+    required this.personas,
+    required this.vehiculos,
+  });
+  LoQueSeBorra.deJson(Map<String, dynamic> j)
+    : completa = j['alcance'] != 'persona',
+      empresa = j['empresa'] as String,
+      individual = j['plan'] == 'individual',
+      personas = j['personas'] as int,
+      vehiculos = j['vehiculos'] as int;
+  final bool completa;
+  final String empresa;
+  final bool individual;
+  final int personas;
+  final int vehiculos;
 }

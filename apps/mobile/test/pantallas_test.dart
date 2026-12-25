@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:tractotag/app/piezas_ui.dart';
 import 'package:tractotag/app/proveedores.dart';
 import 'package:tractotag/core/db/base_local.dart';
 import 'package:tractotag/core/domain/plantilla.dart';
+import 'package:tractotag/core/idioma.dart';
 import 'package:tractotag/core/network/cliente_api.dart';
 import 'package:tractotag/core/sync/motor_sync.dart';
 import 'package:tractotag/features/auth/sesion.dart';
@@ -57,11 +59,26 @@ class _Linea implements EnLinea {
     return 'https://ejemplo/reporte';
   }
 
+  LoQueSeBorra? seBorra;
+  @override
+  Future<LoQueSeBorra> loQueSeBorra() async => seBorra ?? (throw const SinConexion());
+  @override
+  Future<void> borrarCuenta(LoQueSeBorra visto, {String? clave, IdentidadGoogle? google}) =>
+      _pedir('borrar', {'completa': visto.completa, 'clave': ?clave, 'google': ?google?.token});
+
   VersionPublicada? publicada;
   @override
   Future<VersionPublicada?> version() async => publicada;
   @override
   Future<void> compartirDesgaste(bool comparte) => _pedir('desgaste', {'comparte': comparte});
+
+  bool registro = false;
+  @override
+  Future<bool> registroAbierto() async => registro;
+  @override
+  Future<void> registrar(Map<String, Object?> datos) => _pedir('cuenta', datos);
+  @override
+  Future<void> registrarConGoogle(IdentidadGoogle quien, Map<String, Object?> cuenta) => _pedir('google ${quien.token}', cuenta);
 
   @override
   Future<bool> abrir(String url) async {
@@ -99,6 +116,7 @@ const _dueno = Sesion(
   tokenAcceso: 't',
   refreshToken: 'r',
   individual: true,
+  conGoogle: true,
 );
 
 const _jefa = Sesion(
@@ -173,6 +191,7 @@ void probar(String nombre, Future<void> Function(WidgetTester) cuerpo) => testWi
 void main() {
   final carpetaCapturas = Platform.environment['CAPTURAS'];
 
+  tearDown(() => idiomaActual = Idioma.es);
   setUpAll(() async {
     for (final (familia, archivo) in [('Inter', 'Inter'), ('SpaceGrotesk', 'SpaceGrotesk')]) {
       await (FontLoader(familia)..addFont(rootBundle.load('assets/fonts/$archivo.ttf'))).load();
@@ -299,7 +318,37 @@ void main() {
 
   Future<void> captura(WidgetTester t, String nombre) async {
     expect(t.takeException(), isNull);
-    if (carpetaCapturas != null) await expectLater(find.byType(AppTractotag), matchesGoldenFile('$carpetaCapturas/$nombre.png'));
+    Future<void> foto(String archivo) async {
+      if (carpetaCapturas == null) return;
+      await expectLater(find.byType(AppTractotag), matchesGoldenFile('$carpetaCapturas/$archivo.png'));
+    }
+
+    await foto(nombre);
+    // RF-41: la misma pantalla en los demás idiomas, sin textos cortados ni en español, y de vuelta donde estaba.
+    final idiomas = ProviderScope.containerOf(t.element(find.byType(AppTractotag))).read(idiomaProvider.notifier);
+    for (final i in [...Idioma.values.skip(1), Idioma.es]) {
+      await idiomas.elegir(i);
+      await _asentar(t);
+      expect(t.takeException(), isNull, reason: '$nombre en ${i.nombre}');
+      if (i == Idioma.es) break;
+      // Un error o un aviso breve que ya estaba en pantalla se queda en el idioma en que salió.
+      final yaDichos = find.byWidgetPredicate((w) => w is SnackBar || w is AlertDialog || (w is Aviso && w.estado != null));
+      final dichos = {
+        for (final x in t.widgetList<RichText>(find.descendant(of: yaDichos, matching: find.byType(RichText)))) x.text.toPlainText(),
+      };
+      final politica = File('assets/politica.txt').readAsStringSync(); // se traduce cuando un abogado la apruebe
+      final sinTraducir = {
+        for (final x in t.widgetList<RichText>(find.byType(RichText)))
+          if (x.text.toPlainText() case final texto
+              when !i.textos.containsValue(texto) && !dichos.contains(texto) && !politica.contains(texto))
+            // Entero, o metido dentro de otra frase.
+            for (final MapEntry(key: es, value: suyo) in i.textos.entries)
+              if (es != suyo && (texto == es || (es.length > 12 && es.contains(' ') && texto.contains(es) && !texto.contains(suyo))))
+                '$es, en: $texto',
+      };
+      expect(sinTraducir, isEmpty, reason: '$nombre en ${i.nombre}');
+      await foto('$nombre-${i.name}');
+    }
   }
 
   probar('ingreso: no entra sin aceptar la política', (t) async {
@@ -327,6 +376,53 @@ void main() {
     expect(find.byKey(const Key('politica')), findsOneWidget);
   });
 
+  probar('registro: no se ofrece si el servidor no lo tiene encendido', (t) async {
+    await abrir(t, sesion: null);
+    expect(find.text('Crear una cuenta'), findsNothing);
+  });
+
+  probar('registro: revisa el NIT, exige la política y envía los datos', (t) async {
+    final linea = _Linea((_) async => throw const ErrorApi(409, 'Ese NIT ya tiene una cuenta.'))..registro = true;
+    await abrir(t, sesion: null, linea: linea);
+    await t.ensureVisible(find.text('Crear una cuenta'));
+    await captura(t, 'ingreso-con-registro');
+    await t.tap(find.text('Crear una cuenta'));
+    await _asentar(t);
+    for (final (campo, texto) in [
+      ('empresa', 'Transportes Prueba S.A.S. '),
+      ('nit', '900.123.456-7'),
+      ('nombre', 'Pilar Prueba'),
+      ('correo', 'pilar@prueba.co'),
+      ('clave', 'clave-de-prueba'),
+    ]) {
+      await t.ensureVisible(find.byKey(Key(campo)));
+      await t.enterText(find.byKey(Key(campo)), texto);
+    }
+    Future<void> guardar() async {
+      await t.tap(find.widgetWithText(FilledButton, 'Crear cuenta'));
+      await _asentar(t);
+    }
+
+    await guardar();
+    expect(find.textContaining('dígito de verificación no corresponde'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('nit')), '900.123.456-8');
+    await guardar();
+    expect(find.textContaining('debe aceptar la política'), findsOneWidget);
+    expect(linea.pedidos, isEmpty);
+    await t.ensureVisible(find.byKey(const Key('politica')));
+    await t.tap(find.byKey(const Key('politica')));
+    await guardar();
+    expect(linea.pedidos.single.$2, {
+      'empresa': 'Transportes Prueba S.A.S.',
+      'nit': '900.123.456-8',
+      'nombre': 'Pilar Prueba',
+      'correo': 'pilar@prueba.co',
+      'clave': 'clave-de-prueba',
+    });
+    expect(find.text('Ese NIT ya tiene una cuenta.'), findsOneWidget);
+    await captura(t, 'registro');
+  });
+
   probar('ingreso con Google: solo si está configurado', (t) async {
     await abrir(t, sesion: null);
     expect(find.text('Continuar con Google'), findsNothing);
@@ -335,7 +431,8 @@ void main() {
   probar('ingreso con Google: exige la política, permite cancelar y envía la identidad', (t) async {
     final google = _Google();
     final api = _ApiGoogle(await AlmacenSesion.abrir(BovedaEnMemoria()));
-    await abrir(t, sesion: null, google: google, api: api);
+    final linea = _Linea((_) async {});
+    await abrir(t, sesion: null, google: google, api: api, linea: linea);
     final boton = find.text('Continuar con Google');
     Future<void> tocar() async {
       await t.ensureVisible(boton);
@@ -360,12 +457,21 @@ void main() {
     await captura(t, 'ingreso-google');
     await t.tap(find.text('Volver'));
     await _asentar(t);
-    expect(api.registrados, 0, reason: 'nunca crea la cuenta sin que la persona lo confirme');
+    expect(linea.pedidos, isEmpty, reason: 'nunca crea la cuenta sin que la persona lo confirme');
 
     await tocar();
     await t.tap(find.text('Crear mi cuenta'));
     await _asentar(t);
-    expect(api.registrados, 1);
+    expect(find.text('ana@gmail.com'), findsOneWidget);
+    expect(find.byKey(const Key('clave')), findsNothing);
+    await t.enterText(find.byKey(const Key('documento')), '1000000001');
+    await t.tap(find.byKey(const Key('politica')));
+    await t.tap(find.widgetWithText(FilledButton, 'Crear cuenta'));
+    await _asentar(t);
+    expect(linea.pedidos.single.$1, 'google x.y.z');
+    expect(linea.pedidos.single.$2, {
+      'documento': {'tipo': 'CC', 'numero': '1000000001'},
+    });
   });
 
   probar('plan individual: su camión, su catálogo y nada de otras personas', (t) async {
@@ -1019,6 +1125,77 @@ void main() {
     expect((c.tabla, c.operacion, c.datos), ('novedades', 'update', '{"estado":"cerrada"}'));
   });
 
+  Future<void> irABorrar(WidgetTester t) async {
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    await bajarHasta(t, 'Borrar mi cuenta');
+    await t.tap(find.text('Borrar mi cuenta'));
+    await _asentar(t);
+  }
+
+  probar('borrar la cuenta: dice qué se borra, pide la contraseña y confirma (RF-42)', (t) async {
+    final linea = _Linea((d) async => d['clave'] == 'mala' ? throw const ErrorApi(403, 'La contraseña no es correcta') : null);
+    await abrir(t, linea: linea);
+    await irABorrar(t);
+    final boton = find.widgetWithText(FilledButton, 'Borrar mi cuenta');
+    expect(find.textContaining('necesita señal'), findsOneWidget);
+    expect(t.widget<FilledButton>(boton).onPressed, isNull);
+    linea.seBorra = const LoQueSeBorra(completa: false, empresa: 'Transportes Demo', individual: false, personas: 3, vehiculos: 4);
+    await t.tap(find.text('Reintentar'));
+    await _asentar(t);
+    expect(find.textContaining('En Transportes Demo se borran'), findsOneWidget);
+    expect(find.textContaining('único administrador'), findsNothing);
+    await captura(t, 'borrar-persona');
+    await t.tap(boton);
+    await _asentar(t);
+    expect(find.text('Escriba su contraseña.'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('clave')), 'mala');
+    await t.tap(boton);
+    await _asentar(t);
+    await t.tap(find.text('Volver'));
+    await _asentar(t);
+    expect(linea.pedidos, isEmpty, reason: 'sin confirmar no se borra nada');
+    await t.tap(boton);
+    await _asentar(t);
+    await t.tap(find.text('Borrar para siempre'));
+    await _asentar(t);
+    expect(find.text('La contraseña no es correcta'), findsOneWidget);
+    expect(linea.pedidos.single.$2, {'completa': false, 'clave': 'mala'});
+  });
+
+  probar('borrar la cuenta: el único administrador ve que se borra la empresa', (t) async {
+    final linea = _Linea((_) async {})
+      ..seBorra = const LoQueSeBorra(completa: true, empresa: 'Transportes Demo', individual: false, personas: 3, vehiculos: 4);
+    await abrir(t, sesion: _admin, linea: linea);
+    await irABorrar(t);
+    expect(find.textContaining('Vehículos: 4. Personas: 3.'), findsOneWidget);
+    expect(find.textContaining('único administrador'), findsOneWidget);
+    await captura(t, 'borrar-empresa');
+  });
+
+  probar('borrar la cuenta: quien entra con Google confirma con Google', (t) async {
+    final google = _Google();
+    final linea = _Linea((_) async => throw const ErrorApi(409, 'Cambió'))
+      ..seBorra = const LoQueSeBorra(completa: true, empresa: 'Pedro Dueño', individual: true, personas: 1, vehiculos: 1);
+    await abrir(t, sesion: _dueno, linea: linea, google: google);
+    await irABorrar(t);
+    expect(find.byKey(const Key('clave')), findsNothing);
+    await captura(t, 'borrar-personal');
+    Future<void> borrar() async {
+      await t.tap(find.text('Confirmar con Google y borrar'));
+      await _asentar(t);
+      await t.tap(find.text('Borrar para siempre'));
+      await _asentar(t);
+    }
+
+    await borrar();
+    expect((google.veces, linea.pedidos.length), (1, 0), reason: 'canceló en Google');
+    google.quien = (correo: 'pedro@gmail.com', token: 'x.y.z');
+    await borrar();
+    expect(linea.pedidos.single.$2, {'completa': true, 'google': 'x.y.z'});
+    expect(find.text('Cambió'), findsOneWidget);
+  });
+
   probar('contraseña: revisa antes de enviar y dice lo que respondió el servidor', (t) async {
     final linea = _Linea((d) async => d['actual'] == 'mala' ? throw const ErrorApi(400, 'La clave actual no es correcta') : null);
     await abrir(t, linea: linea);
@@ -1206,6 +1383,49 @@ void main() {
     expect(find.text('153.000 km'), findsOneWidget);
     final c = (await t.runAsync(() => base.cola().get()))!.single;
     expect((c.tabla, c.titulo, c.motivo), ('lecturas_km', 'Kilometraje 153.000', null));
+  });
+
+  probar('kilometraje por recorrido: suma al último y avisa si parece el total (CAM-04)', (t) async {
+    final base = await abrir(t);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await t.tap(find.text('Actualizar kilometraje'));
+    await _asentar(t);
+    final campo = find.byKey(const Key('km'));
+    String total() => t.widget<Text>(find.byKey(const Key('total'))).data!;
+    await t.enterText(campo, '152400');
+    await t.tap(find.text('Solo lo recorrido'));
+    await t.pump();
+    expect(t.widget<TextField>(campo).controller!.text, isEmpty, reason: 'un total no se suma por error');
+    await t.tap(find.widgetWithText(FilledButton, 'Guardar'));
+    await t.pump();
+    expect(find.text('Escriba los kilómetros que recorrió.'), findsOneWidget);
+    await t.enterText(campo, '152340');
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Guardar'));
+    await t.pump();
+    expect(find.textContaining('Son muchos kilómetros'), findsOneWidget);
+    expect((await t.runAsync(() => base.cola().get()))!, isEmpty);
+    await t.enterText(campo, '200');
+    await t.pump();
+    expect(total(), 'Queda en 152.340 km.');
+    expect(find.textContaining('Son muchos kilómetros'), findsNothing);
+    await captura(t, 'kilometraje-recorrido');
+    await t.tap(find.widgetWithText(FilledButton, 'Guardar'));
+    await _asentar(t);
+    expect(find.text('152.340 km'), findsOneWidget);
+    // La siguiente suma parte de la anterior, aunque no se haya enviado.
+    await t.tap(find.text('Actualizar kilometraje'));
+    await _asentar(t);
+    await t.tap(find.text('Solo lo recorrido'));
+    await t.enterText(campo, '6000');
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Guardar'));
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Guardar'));
+    await _asentar(t);
+    final cola = (await t.runAsync(() => base.cola().get()))!;
+    expect([for (final c in cola) (jsonDecode(c.datos) as Map)['km']], [152340, 158340]);
   });
 
   probar('perfil y por enviar: no deja salir con registros sin enviar', (t) async {
@@ -1618,6 +1838,18 @@ void main() {
     expect(VersionPublicada.deJson({'ultima': 9, 'url': 'http://inseguro/app.apk'}), isNull);
   });
 
+  probar('en iPhone no ofrece el APK de Android', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      final linea = _Linea()..publicada = const VersionPublicada(minima: 1, ultima: 9, url: 'https://ejemplo/app.apk');
+      await abrir(t, linea: linea, construida: 5);
+      expect(find.text('Perfil'), findsOneWidget);
+      expect(find.textContaining('Hay una versión nueva'), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   probar('la administradora decide si comparte el desgaste', (t) async {
     final linea = _Linea((_) async {});
     await abrir(t, sesion: _admin, linea: linea);
@@ -1811,12 +2043,10 @@ class _Google implements CuentaGoogle {
 class _ApiGoogle extends ClienteApi {
   _ApiGoogle(AlmacenSesion sesion) : super('http://127.0.0.1:1', sesion);
   String? recibido;
-  int registrados = 0;
 
   @override
-  Future<void> ingresarConGoogle(IdentidadGoogle quien, {bool registrar = false}) async {
+  Future<void> ingresarConGoogle(IdentidadGoogle quien) async {
     recibido = quien.token;
-    if (!registrar) throw const ErrorApi(404, 'ana@gmail.com no está registrado.');
-    registrados++;
+    throw const ErrorApi(404, 'ana@gmail.com no está registrado.');
   }
 }

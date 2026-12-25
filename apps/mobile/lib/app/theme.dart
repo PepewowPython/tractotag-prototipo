@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../core/idioma.dart';
 
 /// Colores, letras y medidas de docs/identidad-visual.md. Las pantallas usan estos nombres, no valores sueltos.
 abstract final class Colores {
@@ -21,9 +22,10 @@ enum EstadoMantenimiento {
   amarillo('Próxima', Icons.schedule, Color(0xFFFFF4CC), Color(0xFF7A4F0A), Color(0xFFB7791F)),
   rojo('Vencida', Icons.warning_amber_rounded, Color(0xFFFDE2DD), Color(0xFF9A3412), Color(0xFFC2410C));
 
-  const EstadoMantenimiento(this.texto, this.icono, this.fondo, this.sobreFondo, this.borde);
+  const EstadoMantenimiento(this._texto, this.icono, this.fondo, this.sobreFondo, this.borde);
 
-  final String texto;
+  final String _texto;
+  String get texto => tr(_texto);
   final IconData icono;
   final Color fondo;
   final Color sobreFondo;

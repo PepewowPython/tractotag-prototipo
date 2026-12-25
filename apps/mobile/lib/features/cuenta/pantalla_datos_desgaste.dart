@@ -5,6 +5,7 @@ import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/domain/vencimientos.dart';
+import '../../core/idioma.dart';
 
 /// El administrador decide si el desgaste de sus repuestos entra en promedios que Tractotag puede vender (RF-29, ADR 020).
 class PantallaDatosDesgaste extends ConsumerStatefulWidget {
@@ -57,32 +58,36 @@ class _PantallaDatosDesgasteState extends ConsumerState<PantallaDatosDesgaste> {
                 children: [
                   if (_error != null) ...[Aviso(_error!, icono: Icons.error_outline, estado: Estado.rojo), const SizedBox(height: 12)],
                   if (comparte)
-                    OutlinedButton(onPressed: _guardando ? null : () => _cambiar(false), child: const Text('Dejar de compartir'))
+                    OutlinedButton(onPressed: _guardando ? null : () => _cambiar(false), child: Text(tr('Dejar de compartir')))
                   else
-                    FilledButton(onPressed: _guardando ? null : () => _cambiar(true), child: const Text('Compartir promedios')),
+                    FilledButton(onPressed: _guardando ? null : () => _cambiar(true), child: Text(tr('Compartir promedios'))),
                 ],
               ),
             ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 24),
         children: [
-          Text('Datos de desgaste', style: textos.headlineLarge),
+          Text(tr('Datos de desgaste'), style: textos.headlineLarge),
           const SizedBox(height: 6),
-          Text(comparte ?? false ? 'Su empresa comparte promedios.' : 'Su empresa no comparte nada.', style: textos.bodyMedium),
+          Text(comparte ?? false ? tr('Su empresa comparte promedios.') : tr('Su empresa no comparte nada.'), style: textos.bodyMedium),
           parrafo(
-            'Para qué',
-            'Saber cuánto dura cada marca les sirve a talleres, aseguradoras y fabricantes. Tractotag podría vender esos promedios.',
+            tr('Para qué'),
+            tr('Saber cuánto dura cada marca les sirve a talleres, aseguradoras y fabricantes. Tractotag podría vender esos promedios.'),
           ),
           parrafo(
-            'Qué se comparte',
-            'Clase de repuesto, marca, referencia, suspensión del vehículo y kilómetros que duró. Siempre como promedio de al menos 5 empresas y 30 repuestos.',
+            tr('Qué se comparte'),
+            tr(
+              'Clase de repuesto, marca, referencia, suspensión del vehículo y kilómetros que duró. Siempre como promedio de al menos 5 empresas y 30 repuestos.',
+            ),
           ),
-          parrafo('Qué no se comparte', 'Su empresa, placas, personas, precios, proveedores ni fotos.'),
+          parrafo(tr('Qué no se comparte'), tr('Su empresa, placas, personas, precios, proveedores ni fotos.')),
           parrafo(
-            'Si cambia de opinión',
-            'Puede dejar de compartir cuando quiera. Sus datos salen desde la siguiente consulta; lo que ya se entregó no se puede recoger.',
+            tr('Si cambia de opinión'),
+            tr(
+              'Puede dejar de compartir cuando quiera. Sus datos salen desde la siguiente consulta; lo que ya se entregó no se puede recoger.',
+            ),
           ),
-          parrafo('Su decisión no cambia el servicio', 'La app funciona igual si no comparte. Hoy no se vende nada.'),
+          parrafo(tr('Su decisión no cambia el servicio'), tr('La app funciona igual si no comparte. Hoy no se vende nada.')),
         ],
       ),
     );

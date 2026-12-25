@@ -135,6 +135,8 @@ jobs:
           API_URL: http://127.0.0.1:3000
       - name: Ingreso con Google, con una identidad simulada
         run: make api-google
+      - name: Registro de cuentas, con NIT o documento
+        run: make api-registro
       - name: Registros si algo falla
         if: failure()
         run: docker compose logs api db

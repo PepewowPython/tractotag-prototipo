@@ -31,6 +31,9 @@ abrir() { "${ADB[@]}" shell am start -W -n "$APP/co.tractotag.tractotag.MainActi
 "${ADB[@]}" shell svc wifi disable; "${ADB[@]}" shell svc data disable
 "${ADB[@]}" logcat -c || true
 abrir
+# La app arranca en el idioma del emulador, que suele ser inglés: se cambia como lo haría una persona (RF-41).
+tocar 'English\|Español'
+ver 'Deutsch'; tocar 'Español'
 ver 'Jefa de taller'; foto 1-elegir
 tocar 'Jefa de taller'
 ver 'TDM 101'; foto 2-flota

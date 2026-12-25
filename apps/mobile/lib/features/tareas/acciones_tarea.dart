@@ -10,6 +10,7 @@ import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
 import '../flota/resumen.dart';
 import '../registros/formulario.dart';
+import '../../core/idioma.dart';
 
 /// Lo que se puede hacer con una tarea desde cualquier lista: la de tareas y la del vehículo (RF-16, RF-26).
 class AccionesTarea extends ConsumerWidget {
@@ -22,7 +23,7 @@ class AccionesTarea extends ConsumerWidget {
     final sesion = ref.watch(sesionProvider);
     if (sesion == null || p.tareaId == null || !(sesion.asignaTareas || sesion.gestionaTareas)) {
       return p.tecnico != null && p.asignadaA != sesion?.usuarioId
-          ? Text('Asignada a ${p.tecnico}', style: Theme.of(context).textTheme.bodySmall)
+          ? Text(tr('Asignada a {0}', [p.tecnico]), style: Theme.of(context).textTheme.bodySmall)
           : const SizedBox.shrink();
     }
     return Row(
@@ -35,17 +36,17 @@ class AccionesTarea extends ConsumerWidget {
                 style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 12)),
                 onPressed: () => asignarTarea(context, vehiculo, p),
                 icon: Icon(p.tecnico == null ? Icons.person_add_alt : Icons.person_outline, size: 20),
-                label: Text(p.tecnico == null ? 'Asignar técnico' : '${p.tecnico}, cambiar'),
+                label: Text(p.tecnico == null ? tr('Asignar técnico') : tr('{0}, cambiar', [p.tecnico])),
               ),
             ),
           )
         else if (p.tecnico != null)
-          Expanded(child: Text('Asignada a ${p.tecnico}', style: Theme.of(context).textTheme.bodySmall))
+          Expanded(child: Text(tr('Asignada a {0}', [p.tecnico]), style: Theme.of(context).textTheme.bodySmall))
         else
           const Spacer(),
         if (sesion.gestionaTareas)
           IconButton(
-            tooltip: 'Más opciones de ${p.titulo}',
+            tooltip: tr('Más opciones de {0}', [trDato(p.titulo)]),
             constraints: const BoxConstraints.tightFor(width: Medidas.tactil, height: Medidas.tactil),
             onPressed: () => _hoja(context, _Opciones(vehiculo, p)),
             icon: const Icon(Icons.more_horiz),
@@ -82,7 +83,10 @@ class _Titulo extends StatelessWidget {
       children: [
         Text(titulo, style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
-        Text([p.titulo, placa(vehiculo.placa), ?p.posicion].join(', '), style: Theme.of(context).textTheme.bodySmall),
+        Text(
+          [trDato(p.titulo), placa(vehiculo.placa), if (p.posicion case final x?) trDato(x)].join(', '),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       ],
     ),
   );
@@ -117,13 +121,17 @@ class _Opciones extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Titulo('Opciones', vehiculo, p),
+          _Titulo(tr('Opciones'), vehiculo, p),
           if (sesion?.registraTrabajos ?? false)
-            opcion(Icons.check_circle_outline, 'Registrar el trabajo', () => router.push('/tarea/${p.tareaId}')),
+            opcion(Icons.check_circle_outline, tr('Registrar el trabajo'), () => router.push('/tarea/${p.tareaId}')),
           if (sesion?.asignaTareas ?? false)
-            opcion(Icons.person_outline, p.tecnico == null ? 'Asignar técnico' : 'Cambiar técnico', () => asignarTarea(raiz, vehiculo, p)),
-          opcion(Icons.event_outlined, 'Cambiar el vencimiento', () => router.push('/tarea/${p.tareaId}/editar')),
-          opcion(Icons.cancel_outlined, 'Cancelar la tarea', () => _hoja(raiz, _Cancelar(vehiculo, p)), linea: false),
+            opcion(
+              Icons.person_outline,
+              p.tecnico == null ? tr('Asignar técnico') : tr('Cambiar técnico'),
+              () => asignarTarea(raiz, vehiculo, p),
+            ),
+          opcion(Icons.event_outlined, tr('Cambiar el vencimiento'), () => router.push('/tarea/${p.tareaId}/editar')),
+          opcion(Icons.cancel_outlined, tr('Cancelar la tarea'), () => _hoja(raiz, _Cancelar(vehiculo, p)), linea: false),
         ],
       ),
     );
@@ -160,13 +168,13 @@ class _CancelarState extends ConsumerState<_Cancelar> {
       [
         CambioLocal('tareas_programadas', 'update', widget.p.tareaId!, {'estado': 'cancelada', 'motivo_cancelacion': motivo}),
       ],
-      titulo: 'Cancelar tarea',
-      detalle: '${widget.p.titulo}, ${placa(widget.vehiculo.placa)}',
+      titulo: tr('Cancelar tarea'),
+      detalle: '${trDato(widget.p.titulo)}, ${placa(widget.vehiculo.placa)}',
     );
     espacio.motor.sincronizar().ignore();
     if (!mounted) return;
     Navigator.of(context).pop();
-    mensajes.showSnackBar(const SnackBar(content: Text('Tarea cancelada')));
+    mensajes.showSnackBar(SnackBar(content: Text(tr('Tarea cancelada'))));
   }
 
   @override
@@ -175,7 +183,7 @@ class _CancelarState extends ConsumerState<_Cancelar> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Titulo('¿Por qué se cancela?', widget.vehiculo, widget.p),
+        _Titulo(tr('¿Por qué se cancela?'), widget.vehiculo, widget.p),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Medidas.margen),
           child: Column(
@@ -183,13 +191,18 @@ class _CancelarState extends ConsumerState<_Cancelar> {
             children: [
               const SizedBox(height: 8),
               Opciones(
-                opciones: const {'Repetida': 'Está repetida', 'Ya se hizo': 'Ya se hizo', 'No aplica': 'No aplica', 'Otro': 'Otro motivo'},
+                opciones: {
+                  'Repetida': tr('Está repetida'),
+                  'Ya se hizo': tr('Ya se hizo'),
+                  'No aplica': tr('No aplica'),
+                  'Otro': tr('Otro motivo'),
+                },
                 elegida: _motivo,
                 alElegir: (m) => setState(() => _motivo = m),
               ),
               if (_motivo == 'Otro')
                 Campo(
-                  'Motivo',
+                  tr('Motivo'),
                   TextField(
                     key: const Key('motivo'),
                     controller: _otro,
@@ -201,14 +214,14 @@ class _CancelarState extends ConsumerState<_Cancelar> {
               const SizedBox(height: 16),
               Text(
                 _motivo == 'Ya se hizo'
-                    ? 'Si ya se hizo, es mejor registrar el trabajo: así queda en el historial y se programa la siguiente.'
-                    : 'Sale de las listas y no se vuelve a programar sola. Queda guardado quién la canceló.',
+                    ? tr('Si ya se hizo, es mejor registrar el trabajo: así queda en el historial y se programa la siguiente.')
+                    : tr('Sale de las listas y no se vuelve a programar sola. Queda guardado quién la canceló.'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: _guardando || _motivo == null || (_motivo == 'Otro' && _otro.text.trim().isEmpty) ? null : _cancelar,
-                child: const Text('Cancelar la tarea'),
+                child: Text(tr('Cancelar la tarea')),
               ),
             ],
           ),
@@ -239,11 +252,11 @@ class _ElegirTecnico extends ConsumerWidget {
             soloLocal: {'estado': t == null ? 'pendiente' : 'asignada'},
           ),
         ],
-        titulo: t == null ? 'Quitar asignación' : 'Asignar a ${t.nombre}',
-        detalle: '${p.titulo}, ${placa(vehiculo.placa)}',
+        titulo: t == null ? tr('Quitar asignación') : tr('Asignar a {0}', [t.nombre]),
+        detalle: '${trDato(p.titulo)}, ${placa(vehiculo.placa)}',
       );
       espacio.motor.sincronizar().ignore();
-      mensajes.showSnackBar(SnackBar(content: Text(t == null ? 'La tarea quedó sin asignar' : 'Asignada a ${t.nombre}')));
+      mensajes.showSnackBar(SnackBar(content: Text(t == null ? tr('La tarea quedó sin asignar') : tr('Asignada a {0}', [t.nombre]))));
     }
     if (hoja.mounted) hoja.pop();
   }
@@ -261,11 +274,11 @@ class _ElegirTecnico extends ConsumerWidget {
       shrinkWrap: true,
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16),
       children: [
-        _Titulo('¿Quién la hace?', vehiculo, p),
+        _Titulo(tr('¿Quién la hace?'), vehiculo, p),
         if (tecnicos != null && tecnicos.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(Medidas.margen),
-            child: Text('Todavía no hay técnicos en la empresa. El administrador los registra.'),
+            child: Text(tr('Todavía no hay técnicos en la empresa. El administrador los registra.')),
           ),
         for (final t in tecnicos ?? const <TecnicosResult>[])
           Semantics(
@@ -280,9 +293,9 @@ class _ElegirTecnico extends ConsumerWidget {
                       children: [
                         Text(t.nombre, style: textos.titleSmall),
                         Text(switch (carga[t.id] ?? 0) {
-                          0 => 'Sin tareas',
-                          1 => '1 tarea',
-                          final n => '$n tareas',
+                          0 => tr('Sin tareas'),
+                          1 => tr('1 tarea'),
+                          final n => tr('{0} tareas', [n]),
                         }, style: textos.bodySmall),
                       ],
                     ),
@@ -295,7 +308,7 @@ class _ElegirTecnico extends ConsumerWidget {
         if (p.asignadaA != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 0),
-            child: OutlinedButton(onPressed: () => _asignar(context, ref, null), child: const Text('Quitar asignación')),
+            child: OutlinedButton(onPressed: () => _asignar(context, ref, null), child: Text(tr('Quitar asignación'))),
           ),
       ],
     );

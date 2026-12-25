@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { CONFIG, Config } from '../config';
@@ -57,6 +57,12 @@ export class AlmacenService {
     const temporal = `${destino}.${process.pid}.${Date.now()}.tmp`;
     await writeFile(temporal, datos);
     await rename(temporal, destino); // nunca queda un archivo a medias
+  }
+
+  // Las fotos y los reportes de una cuenta que se borró completa.
+  async borrarCarpeta(empresaId: string): Promise<void> {
+    if (!/^[0-9a-f-]{36}$/.test(empresaId)) throw new Error('no es el id de una empresa');
+    await rm(join(this.config.carpetaArchivos, empresaId), { recursive: true, force: true });
   }
 
   async leer(ruta: string): Promise<Buffer | null> {

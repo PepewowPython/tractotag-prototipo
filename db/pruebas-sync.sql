@@ -244,6 +244,18 @@ END $$;
 SELECT set_config('app.empresa_id', '00000000-0000-7000-8000-0000000000a1', false),
        set_config('app.usuario_id', '00000000-0000-7000-8000-0000000000a2', false);
 INSERT INTO tt.empresas (id, nombre, plan) VALUES ('00000000-0000-7000-8000-0000000000a1', 'Dueño', 'individual');
+DO $$
+BEGIN
+  UPDATE tt.empresas SET documento_tipo = 'CC', documento = '1000000001' WHERE plan = 'individual';
+  BEGIN
+    UPDATE tt.empresas SET nit = '900123456-8' WHERE plan = 'individual';
+    RAISE EXCEPTION 'CUENTA: un plan individual quedó con NIT';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE tt.empresas SET documento = NULL WHERE plan = 'individual';
+    RAISE EXCEPTION 'CUENTA: quedó el tipo de documento sin número';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
 INSERT INTO tt.usuarios (id, empresa_id, nombre, correo, rol)
 VALUES ('00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-8000-0000000000a1', 'Dueño', 'dueno@x.co', 'jefe_taller');
 DO $$
@@ -265,11 +277,106 @@ BEGIN
     RAISE EXCEPTION 'PLAN: reactivó un segundo tractocamión';
   EXCEPTION WHEN SQLSTATE 'TT422' THEN NULL;
   END;
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa) VALUES (emp, 'remolque', 'IND005'), (emp, 'remolque', 'IND006'), (emp, 'remolque', 'IND007');
+  BEGIN
+    INSERT INTO tt.vehiculos (empresa_id, tipo, placa) VALUES (emp, 'remolque', 'IND008');
+    RAISE EXCEPTION 'PLAN: aceptó un sexto remolque';
+  EXCEPTION WHEN SQLSTATE 'TT422' THEN NULL;
+  END;
+  UPDATE tt.vehiculos SET activo = false WHERE placa = 'IND005';
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa) VALUES (emp, 'remolque', 'IND008');
 END $$;
 SELECT set_config('app.empresa_id', '00000000-0000-7000-8000-000000000002', false);
 DO $$ BEGIN
   IF tt.sync_regla('plantillas_tarea', 'update', 'jefe_taller') IS NULL THEN RAISE EXCEPTION 'PLAN: un jefe de empresa editó el catálogo'; END IF;
 END $$;
+
+-- RF-43: cuántos vehículos hubo cada día. Se fijan las fechas a mano para no depender del día en que corre la prueba.
+BEGIN;
+DO $$
+DECLARE emp uuid := '00000000-0000-7000-8000-0000000000c1'; dias text;
+BEGIN
+  PERFORM set_config('app.empresa_id', emp::text, true);
+  INSERT INTO tt.empresas (id, nombre) VALUES (emp, 'Conteo');
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa) VALUES (emp, 'tractocamion', 'CNT001'), (emp, 'tractocamion', 'CNT002'), (emp, 'bus', 'CNT003'), (emp, 'remolque', 'CNT004');
+  IF (SELECT (con_motor, remolques) FROM tt.vehiculos_por_dia((now() AT TIME ZONE 'America/Bogota')::date, 'infinity'::date - 1)) IS DISTINCT FROM (3, 1) THEN
+    RAISE EXCEPTION 'CONTEO: hoy no cuenta 3 con motor y 1 remolque';
+  END IF;
+  -- CNT002 entra el 10 de enero a las 11 p. m. de Bogotá, que en UTC ya es 11. CNT003 entra y sale el 12.
+  RESET ROLE;
+  UPDATE tt.periodos_vehiculo p SET desde = x.desde, hasta = x.hasta FROM tt.vehiculos v, (VALUES
+    ('CNT001', timestamptz '2026-01-01 08:00-05', NULL::timestamptz), ('CNT002', '2026-01-10 23:00-05', '2026-01-20 09:00-05'),
+    ('CNT003', '2026-01-12 08:00-05', '2026-01-12 17:00-05'), ('CNT004', '2026-01-05 08:00-05', NULL)) x(placa, desde, hasta)
+  WHERE v.id = p.vehiculo_id AND v.placa = x.placa AND v.empresa_id = emp;
+  SET LOCAL ROLE tt_app;
+  SELECT string_agg(to_char(dia, 'DD') || ':' || con_motor || '+' || remolques, ' ' ORDER BY dia) INTO dias
+  FROM tt.vehiculos_por_dia('2026-01-01', '2026-01-31') WHERE extract(day FROM dia) IN (1, 5, 9, 10, 12, 19, 20, 31);
+  IF dias <> '01:1+0 05:1+1 09:1+1 10:2+1 12:2+1 19:2+1 20:1+1 31:1+1' THEN RAISE EXCEPTION 'CONTEO: por día %', dias; END IF;
+  IF (SELECT count(*) FROM tt.vehiculos_por_dia('2026-01-01', '2026-01-31')) <> 31 THEN RAISE EXCEPTION 'CONTEO: faltan días'; END IF;
+  -- Guardar otra vez el mismo estado no abre ni cierra nada; darlo de baja y volver a activarlo abre otro período.
+  UPDATE tt.vehiculos SET activo = true WHERE empresa_id = emp AND placa = 'CNT001';
+  UPDATE tt.vehiculos SET activo = false WHERE empresa_id = emp AND placa = 'CNT001';
+  UPDATE tt.vehiculos SET activo = true WHERE empresa_id = emp AND placa = 'CNT001';
+  IF (SELECT count(*) || '/' || count(hasta) FROM tt.periodos_vehiculo p JOIN tt.vehiculos v ON v.id = p.vehiculo_id WHERE v.placa = 'CNT001' AND v.empresa_id = emp) <> '2/1' THEN
+    RAISE EXCEPTION 'CONTEO: períodos mal abiertos';
+  END IF;
+END $$;
+ROLLBACK;
+
+-- CAM-03: el pago del día 1. Los valores son los del ejemplo que aprobó el dueño.
+BEGIN;
+RESET ROLE;
+DO $$
+DECLARE emp uuid := '00000000-0000-7000-8000-0000000000c2'; ind uuid := '00000000-0000-7000-8000-0000000000c3'; caso record; r text;
+BEGIN
+  PERFORM set_config('app.empresa_id', emp::text, true);
+  INSERT INTO tt.empresas (id, nombre) VALUES (emp, 'Cobro');
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa)
+  SELECT emp, CASE WHEN n <= 13 THEN 'tractocamion' ELSE 'remolque' END::tt.tipo_unidad, 'CBR' || lpad(n::text, 3, '0') FROM generate_series(1, 15) n;
+  -- 10 desde antes; el 11 entra el 10 de enero. El 12 reemplaza en febrero al 1, y el 13 entra el 20 de febrero y sale el 25.
+  UPDATE tt.periodos_vehiculo p SET desde = coalesce(x.desde, '2025-11-05 08:00-05'), hasta = x.hasta
+  FROM tt.vehiculos v LEFT JOIN (VALUES
+    ('CBR001', NULL::timestamptz, timestamptz '2026-02-10 08:00-05'), ('CBR011', '2026-01-10 15:00-05', NULL),
+    ('CBR012', '2026-02-12 08:00-05', NULL), ('CBR013', '2026-02-20 08:00-05', '2026-02-25 08:00-05'),
+    ('CBR014', '2026-03-31 23:30-05', NULL), ('CBR015', '2026-04-10 08:00-05', NULL)) x(placa, desde, hasta) ON x.placa = v.placa
+  WHERE v.id = p.vehiculo_id AND v.empresa_id = emp;
+  FOR caso IN SELECT * FROM (VALUES
+    (date '2025-11-01', NULL),                             -- antes del primer vehículo
+    ('2025-12-01', '10x600000 260x520000'),                -- cuenta nueva: 26 de 30 días de 10 vehículos, y diciembre
+    ('2026-01-01', '10x600000'),
+    ('2026-02-01', '11x660000 22x42581'),                  -- el ejemplo: $ 702.581
+    ('2026-03-01', '11x660000 9x19286'),                   -- reemplazar no suma; el 13 se cobra del 20 al 28
+    ('2026-04-01', '11x660000 1x15000 1x484'),             -- un remolque a las 11:30 p. m. del 31 de marzo
+    ('2026-05-01', '11x660000 2x30000 21x10500')) c(mes, espera) LOOP
+    SELECT string_agg(cantidad || 'x' || valor, ' ') INTO r FROM tt.cobro_del_mes(caso.mes);
+    IF r IS DISTINCT FROM caso.espera THEN RAISE EXCEPTION 'COBRO %: esperaba %, dio %', caso.mes, caso.espera, r; END IF;
+  END LOOP;
+  -- Un precio nuevo vale desde su mes; los días anteriores se cobran con el precio de su mes.
+  INSERT INTO tt.precios VALUES ('2026-02-01', 70000, 20000, 65000);
+  SELECT string_agg(valor::text, ' ') INTO r FROM tt.cobro_del_mes('2026-02-01');
+  IF r <> '770000 42581' THEN RAISE EXCEPTION 'COBRO: con precio nuevo %', r; END IF;
+  SELECT string_agg(valor::text, ' ') INTO r FROM tt.cobro_del_mes('2026-01-01');
+  IF r <> '600000' THEN RAISE EXCEPTION 'COBRO: el precio nuevo cambió un mes pasado: %', r; END IF;
+  BEGIN
+    PERFORM tt.cobro_del_mes((now() + interval '40 days')::date);
+    RAISE EXCEPTION 'COBRO: calculó un mes que no ha empezado';
+  EXCEPTION WHEN SQLSTATE 'TT422' THEN NULL; END;
+
+  -- Plan individual: un solo valor, con o sin remolques. Se creó el 17 de enero.
+  PERFORM set_config('app.empresa_id', ind::text, true);
+  INSERT INTO tt.empresas (id, nombre, plan, creado_en) VALUES (ind, 'Cobro individual', 'individual', '2026-01-17 20:00-05');
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa) VALUES (ind, 'tractocamion', 'CBI001'), (ind, 'remolque', 'CBI002');
+  SELECT string_agg(coalesce((SELECT string_agg(cantidad || 'x' || valor, ' ') FROM tt.cobro_del_mes(m::date)), '-'), ' | ' ORDER BY m) INTO r
+  FROM generate_series(timestamp '2026-01-01', '2026-03-01', interval '1 month') m;
+  IF r <> '- | 1x65000 15x29032 | 1x65000' THEN RAISE EXCEPTION 'COBRO: individual %', r; END IF;
+  SET LOCAL ROLE tt_app;
+  IF (SELECT count(*) FROM tt.cobro_del_mes('2026-02-01')) <> 2 THEN RAISE EXCEPTION 'COBRO: la aplicación no puede consultarlo'; END IF;
+  BEGIN
+    UPDATE tt.precios SET motor = 0;
+    RAISE EXCEPTION 'COBRO: la aplicación cambió los precios';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+ROLLBACK;
 
 -- 9. Suspensión: pasar a neumática cambia ballestas por bolsas de aire, cierra lo que tenían abierto y no pierde historial.
 SELECT set_config('app.empresa_id', '00000000-0000-7000-8000-000000000001', false),
@@ -406,5 +513,74 @@ BEGIN
   END;
   INSERT INTO tt.lecturas_km (empresa_id, vehiculo_id, km, horas, leido_en) VALUES (emp, bus, 5000, 120, now());
 END $$;
+
+-- RF-42, RN-16: borrar a una persona y borrar una cuenta completa. Corre como la aplicación y se deshace al final.
+BEGIN;
+SET LOCAL ROLE tt_app;
+DO $$
+DECLARE emp uuid := '00000000-0000-7000-8000-000000000001'; tec uuid := '00000000-0000-7000-8000-000000000102'; n int; quien record;
+BEGIN
+  SELECT id, empresa_id, nombre, correo::text INTO quien FROM tt.usuario_para_login('tecnico@demo.tractotag.test');
+  emp := quien.empresa_id; tec := quien.id;
+  PERFORM set_config('app.empresa_id', emp::text, true), set_config('app.usuario_id', tec::text, true), set_config('app.rol', 'tecnico', true);
+  SELECT count(*) INTO n FROM tt.intervenciones WHERE realizado_por = tec;
+  IF n = 0 THEN RAISE EXCEPTION 'BORRAR: la prueba necesita trabajos del técnico'; END IF;
+  BEGIN
+    PERFORM tt.borrar_cuenta('cuenta');
+    RAISE EXCEPTION 'BORRAR: un técnico borró la empresa';
+  EXCEPTION WHEN SQLSTATE 'TT409' THEN NULL;
+  END;
+  PERFORM tt.borrar_cuenta('persona');
+  IF (SELECT count(*) FROM tt.intervenciones WHERE realizado_por = tec) <> n THEN RAISE EXCEPTION 'BORRAR: se perdieron trabajos'; END IF;
+  IF EXISTS (SELECT 1 FROM tt.usuarios u WHERE u.id = tec AND (u.nombre <> 'Usuario eliminado' OR u.correo IS NOT NULL OR u.telefono IS NOT NULL OR u.hash_clave IS NOT NULL OR u.activo)) THEN
+    RAISE EXCEPTION 'BORRAR: el usuario conserva datos';
+  END IF;
+  IF EXISTS (SELECT 1 FROM tt.bitacora b WHERE strpos(coalesce(b.antes::text, '') || coalesce(b.despues::text, ''), quien.correo) > 0
+             OR strpos(coalesce(b.antes::text, '') || coalesce(b.despues::text, ''), quien.nombre) > 0) THEN
+    RAISE EXCEPTION 'BORRAR: sus datos siguen en la bitácora';
+  END IF;
+  IF EXISTS (SELECT 1 FROM tt.tareas_programadas WHERE asignada_a = tec AND estado IN ('pendiente', 'asignada')) THEN RAISE EXCEPTION 'BORRAR: quedó con tareas'; END IF;
+  BEGIN
+    PERFORM tt.borrar_cuenta('persona');
+    RAISE EXCEPTION 'BORRAR: se borró dos veces';
+  EXCEPTION WHEN SQLSTATE 'TT401' THEN NULL;
+  END;
+  -- Ni con la marca puesta la aplicación puede borrar por su cuenta.
+  BEGIN
+    PERFORM set_config('app.borrando_cuenta', emp::text, true);
+    DELETE FROM tt.intervenciones WHERE empresa_id = emp;
+    RAISE EXCEPTION 'BORRAR: la aplicación borró registros sin la función';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+
+-- La cuenta completa. Se cuenta como dueño, que ve todas las empresas, en todas las tablas con empresa_id.
+RESET ROLE;
+DO $$
+DECLARE emp uuid; adm uuid; t text; n bigint; otras bigint := 0; despues bigint := 0; suyas bigint := 0;
+BEGIN
+  SELECT u.empresa_id, u.id INTO emp, adm FROM tt.usuarios u WHERE u.correo = 'admin@demo.tractotag.test';
+  UPDATE tt.usuarios SET activo = false WHERE empresa_id = emp AND rol = 'administrador' AND id <> adm;
+  FOR t IN SELECT table_name FROM information_schema.columns WHERE table_schema = 'tt' AND column_name = 'empresa_id'
+             AND table_name IN (SELECT tablename FROM pg_tables WHERE schemaname = 'tt') LOOP
+    EXECUTE format('SELECT count(*) FILTER (WHERE empresa_id = $1), count(*) FILTER (WHERE empresa_id <> $1) FROM tt.%I', t) INTO n, despues USING emp;
+    suyas := suyas + n; otras := otras + despues;
+  END LOOP;
+  IF suyas = 0 OR otras = 0 THEN RAISE EXCEPTION 'BORRAR: la prueba necesita dos empresas con datos'; END IF;
+  PERFORM set_config('app.empresa_id', emp::text, true), set_config('app.usuario_id', adm::text, true), set_config('app.rol', 'administrador', true);
+  SET LOCAL ROLE tt_app;
+  PERFORM tt.borrar_cuenta('cuenta');
+  RESET ROLE;
+  suyas := 0;
+  FOR t IN SELECT table_name FROM information_schema.columns WHERE table_schema = 'tt' AND column_name = 'empresa_id'
+             AND table_name IN (SELECT tablename FROM pg_tables WHERE schemaname = 'tt') LOOP
+    EXECUTE format('SELECT count(*) FILTER (WHERE empresa_id = $1), count(*) FILTER (WHERE empresa_id <> $1) FROM tt.%I', t) INTO n, despues USING emp;
+    IF n > 0 THEN RAISE EXCEPTION 'BORRAR: quedaron % filas en %', n, t; END IF;
+    suyas := suyas + despues;
+  END LOOP;
+  IF suyas <> otras THEN RAISE EXCEPTION 'BORRAR: cambiaron los datos de otra empresa (% y %)', otras, suyas; END IF;
+  IF EXISTS (SELECT 1 FROM tt.empresas WHERE id = emp) THEN RAISE EXCEPTION 'BORRAR: la empresa sigue'; END IF;
+END $$;
+ROLLBACK;
 
 SELECT 'SYNC OK' AS resultado;

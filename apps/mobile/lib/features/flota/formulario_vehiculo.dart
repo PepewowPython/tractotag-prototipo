@@ -12,6 +12,7 @@ import '../../core/domain/vehiculo.dart';
 import '../../core/domain/vencimientos.dart';
 import '../cuenta/pantalla_por_enviar.dart' show confirmar;
 import '../registros/formulario.dart';
+import '../../core/idioma.dart';
 
 /// Registrar un vehículo (en línea) o editar uno que ya existe (también sin señal).
 class FormularioVehiculo extends ConsumerStatefulWidget {
@@ -72,17 +73,17 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
     final km = int.tryParse(_km.text);
     final nuevo = widget.id == null;
     final error = !RegExp(r'^[A-Z0-9]{5,7}$').hasMatch(p)
-        ? 'La placa tiene entre 5 y 7 letras o números.'
+        ? tr('La placa tiene entre 5 y 7 letras o números.')
         : _anio.text.isNotEmpty && (anio == null || anio < 1950 || anio > DateTime.now().year + 1)
-        ? 'Revise el año del modelo.'
+        ? tr('Revise el año del modelo.')
         : nuevo && _tipo != 'remolque' && (km == null || km <= 0)
-        ? 'Escriba el kilometraje que marca el tablero. Desde ahí se programan las tareas.'
+        ? tr('Escriba el kilometraje que marca el tablero. Desde ahí se programan las tareas.')
         : _ejes == null
-        ? 'Elija cuántos ejes tiene.'
+        ? tr('Elija cuántos ejes tiene.')
         : _suspension == null
-        ? 'Elija la suspensión${_tipo == 'bus' ? '' : ' trasera'}. De ella dependen las piezas del diagrama.'
+        ? tr('Elija la suspensión{0}. De ella dependen las piezas del diagrama.', [_tipo == 'bus' ? '' : tr(' trasera')])
         : _frenos == null && preguntaFrenos(_tipo)
-        ? 'Elija cómo son los frenos.'
+        ? tr('Elija cómo son los frenos.')
         : null;
     if (error != null) return _fallar(error);
     setState(() {
@@ -94,7 +95,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
     final repetido = (await espacio.base.porPlaca(p).get()).where((v) => v.id != _id).firstOrNull;
     if (repetido != null) {
       _deBaja = repetido.activo || !nuevo ? null : repetido.id;
-      return _fallar('${placa(p)} ya está ${repetido.activo ? 'en la flota' : 'registrado, pero dado de baja'}.');
+      return _fallar(tr('{0} ya está {1}.', [placa(p), repetido.activo ? tr('en la flota') : tr('registrado, pero dado de baja')]));
     }
     final datos = {
       'placa': p,
@@ -133,14 +134,16 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
     if (const ['suspension', 'combustible', 'frenos', 'configuracion'].any(cambios.containsKey)) {
       final si = await confirmar(
         context,
-        '¿Cambiar las piezas del diagrama?',
-        'Las posiciones que este vehículo ya no tiene se ocultan: sus tareas se cancelan y sus repuestos quedan retirados. El historial se conserva.',
-        'Cambiar',
+        tr('¿Cambiar las piezas del diagrama?'),
+        tr(
+          'Las posiciones que este vehículo ya no tiene se ocultan: sus tareas se cancelan y sus repuestos quedan retirados. El historial se conserva.',
+        ),
+        tr('Cambiar'),
       );
       if (!si) return _fallar(null);
     }
-    if (cambios.isNotEmpty) await _enviar(espacio, _id, cambios, 'Datos del vehículo', p);
-    _salir('Datos guardados');
+    if (cambios.isNotEmpty) await _enviar(espacio, _id, cambios, tr('Datos del vehículo'), p);
+    _salir(tr('Datos guardados'));
   }
 
   Future<void> _enviar(Espacio espacio, String id, Map<String, Object?> cambios, String titulo, String p) async {
@@ -163,7 +166,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
     if (ya == null && error != null) return _fallar(error);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ya == null ? 'Vehículo registrado. Aparece en la flota al sincronizar.' : 'Vehículo registrado')),
+      SnackBar(content: Text(ya == null ? tr('Vehículo registrado. Aparece en la flota al sincronizar.') : tr('Vehículo registrado'))),
     );
     ya == null ? context.pop() : context.pushReplacement('/vehiculo/$_id');
   }
@@ -194,16 +197,16 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
 
   Future<void> _reactivar() async {
     final espacio = await ref.read(espacioProvider.future);
-    await _enviar(espacio, _deBaja!, {'activo': true}, 'Volver a activar', _placa.text);
-    _salir('${placa(_placa.text)} volvió a la flota');
+    await _enviar(espacio, _deBaja!, {'activo': true}, tr('Volver a activar'), _placa.text);
+    _salir(tr('{0} volvió a la flota', [placa(_placa.text)]));
   }
 
   Future<void> _darDeBaja(FlotaResult v) async {
     final si = await confirmar(
       context,
-      '¿Dar de baja ${placa(v.placa)}?',
-      'Sale de la flota y de los vencimientos. Su historial se conserva y se puede volver a activar registrando la misma placa.',
-      'Dar de baja',
+      tr('¿Dar de baja {0}?', [placa(v.placa)]),
+      tr('Sale de la flota y de los vencimientos. Su historial se conserva y se puede volver a activar registrando la misma placa.'),
+      tr('Dar de baja'),
     );
     if (!si) return;
     final espacio = await ref.read(espacioProvider.future);
@@ -215,12 +218,12 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
           if (e.tractoId == v.id || e.remolqueId == v.id) CambioLocal('acoples', 'cerrar', e.id, {'hasta': ahora}),
         CambioLocal('vehiculos', 'update', v.id, const {'activo': false}),
       ],
-      titulo: 'Dar de baja',
+      titulo: tr('Dar de baja'),
       detalle: placa(v.placa),
     );
     espacio.motor.sincronizar().ignore();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${placa(v.placa)} quedó dado de baja')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('{0} quedó dado de baja', [placa(v.placa)]))));
     context.go('/flota');
   }
 
@@ -230,7 +233,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
     if (!nuevo && _antes == null) {
       final v = ref.watch(flotaProvider).value?.where((x) => x.datos.id == widget.id).firstOrNull?.datos;
       if (v == null) {
-        return SinDatos(ref.watch(flotaProvider).value == null ? null : 'Este vehículo ya no está en la flota.');
+        return SinDatos(ref.watch(flotaProvider).value == null ? null : tr('Este vehículo ya no está en la flota.'));
       }
       _antes = v;
       _tipo = v.tipo;
@@ -273,15 +276,15 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
     );
 
     return Formulario(
-      titulo: nuevo ? 'Registrar vehículo' : 'Editar ${placa(_antes!.placa)}',
-      detalle: nuevo ? 'Necesita señal: el servidor crea sus posiciones y sus primeras tareas.' : 'Se guarda aunque no haya señal.',
-      accion: _guardando ? 'Guardando…' : (nuevo ? 'Registrar vehículo' : 'Guardar datos'),
+      titulo: nuevo ? tr('Registrar vehículo') : tr('Editar {0}', [placa(_antes!.placa)]),
+      detalle: nuevo ? tr('Necesita señal: el servidor crea sus posiciones y sus primeras tareas.') : tr('Se guarda aunque no haya señal.'),
+      accion: _guardando ? tr('Guardando…') : (nuevo ? tr('Registrar vehículo') : tr('Guardar datos')),
       alGuardar: _guardando ? null : _guardar,
       error: _error,
       campos: [
         if (nuevo)
           Campo(
-            'Qué es',
+            tr('Qué es'),
             Opciones(
               opciones: {for (final MapEntry(:key, :value) in tiposVehiculo.entries) key: value.$1},
               elegida: _tipo,
@@ -296,7 +299,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
             ),
           ),
         Campo(
-          'Placa',
+          tr('Placa'),
           TextField(
             key: const Key('placa'),
             controller: _placa,
@@ -319,11 +322,11 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
         if (_deBaja != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: OutlinedButton(onPressed: _reactivar, child: const Text('Volver a activarlo')),
+            child: OutlinedButton(onPressed: _reactivar, child: Text(tr('Volver a activarlo'))),
           ),
         if (nuevo)
           Campo(
-            _tipo != 'remolque' ? 'Kilometraje' : 'Kilometraje (opcional)',
+            _tipo != 'remolque' ? tr('Kilometraje') : tr('Kilometraje (opcional)'),
             TextField(
               key: const Key('km-inicial'),
               controller: _km,
@@ -335,18 +338,18 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
           ),
         if (!nuevo && _tipo != 'remolque' && !(ref.watch(sesionProvider)?.individual ?? false))
           Campo(
-            'Conductor',
+            tr('Conductor'),
             conductores.isEmpty
-                ? Text('No hay conductores registrados. El administrador los crea.', style: textos.bodySmall)
+                ? Text(tr('No hay conductores registrados. El administrador los crea.'), style: textos.bodySmall)
                 : Opciones<String?>(
-                    opciones: {null: 'Nadie', for (final c in conductores) c.id: c.nombre},
+                    opciones: {null: tr('Nadie'), for (final c in conductores) c.id: c.nombre},
                     elegida: _conductor,
                     alElegir: (c) => setState(() => _conductor = c),
                   ),
           ),
-        texto('Marca (opcional)', 'marca', _marca),
+        texto(tr('Marca (opcional)'), 'marca', _marca),
         if (_tipo != 'remolque') _sugerir({for (final m in modelos) m.marca}, _marca, (m) => _marca.text = m),
-        texto('Modelo (opcional)', 'modelo', _modelo),
+        texto(tr('Modelo (opcional)'), 'modelo', _modelo),
         if (_tipo != 'remolque')
           _sugerir({for (final m in deMarca) m.modelo}, _modelo, (nombre) {
             final m = deMarca.firstWhere((x) => x.modelo == nombre);
@@ -359,7 +362,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
           }),
         if (ejesDe(_tipo).length > 1)
           Campo(
-            'Ejes',
+            tr('Ejes'),
             Opciones(
               opciones: ejesDe(_tipo),
               elegida: _ejes,
@@ -370,7 +373,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
             ),
           ),
         Campo(
-          _tipo == 'bus' ? 'Suspensión' : 'Suspensión trasera',
+          _tipo == 'bus' ? tr('Suspensión') : tr('Suspensión trasera'),
           Opciones(
             opciones: suspensiones,
             elegida: _suspension,
@@ -381,10 +384,10 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
           ),
         ),
         const SizedBox(height: 8),
-        Text('Mírela en el vehículo: un mismo modelo puede venir con cualquiera de las dos.', style: textos.bodySmall),
+        Text(tr('Mírela en el vehículo: un mismo modelo puede venir con cualquiera de las dos.'), style: textos.bodySmall),
         if (preguntaFrenos(_tipo))
           Campo(
-            'Frenos',
+            tr('Frenos'),
             Opciones(
               opciones: frenos,
               elegida: _frenos,
@@ -396,24 +399,24 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
           ),
         if (_tipo != 'remolque')
           Campo(
-            'Combustible',
+            tr('Combustible'),
             Opciones(opciones: combustiblesDe(_tipo), elegida: _combustible, alElegir: (c) => setState(() => _combustible = c)),
           ),
         if (_tipo != 'remolque') ...[
-          texto('Motor (opcional)', 'motor', _motor),
+          texto(tr('Motor (opcional)'), 'motor', _motor),
           _sugerir((ref.watch(fichaTecnicaProvider).value?.motoresDe(_marca.text) ?? const []).toSet(), _motor, (m) => _motor.text = m),
         ],
-        texto('Año (opcional)', 'anio', _anio, max: 4, teclado: TextInputType.number),
-        texto('VIN (opcional)', 'vin', _vin, max: 40),
+        texto(tr('Año (opcional)'), 'anio', _anio, max: 4, teclado: TextInputType.number),
+        texto(tr('VIN (opcional)'), 'vin', _vin, max: 40),
         if (nuevo && ejesDe(_tipo).length == 1)
           Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Text('Se crea con el diagrama de ejes 3S2, el único disponible para este tipo.', style: textos.bodySmall),
+            child: Text(tr('Se crea con el diagrama de ejes 3S2, el único disponible para este tipo.'), style: textos.bodySmall),
           )
         else if (!nuevo)
           Padding(
             padding: const EdgeInsets.only(top: 28),
-            child: OutlinedButton(onPressed: _guardando ? null : () => _darDeBaja(_antes!), child: const Text('Dar de baja')),
+            child: OutlinedButton(onPressed: _guardando ? null : () => _darDeBaja(_antes!), child: Text(tr('Dar de baja'))),
           ),
       ],
     );

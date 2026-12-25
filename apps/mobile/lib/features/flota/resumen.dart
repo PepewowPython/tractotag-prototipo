@@ -1,5 +1,6 @@
 import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
+import '../../core/idioma.dart';
 
 /// Una tarea abierta o una inspección que dejó algo por atender.
 class Pendiente {
@@ -67,7 +68,7 @@ List<VehiculoConEstado> resumirFlota(
             if (i.vehiculoId == v.id)
               Pendiente(
                 i.posicion,
-                i.resultado == 'rechazado' ? 'La última inspección no pasó' : 'La última inspección dejó una observación',
+                i.resultado == 'rechazado' ? tr('La última inspección no pasó') : tr('La última inspección dejó una observación'),
                 i.resultado == 'rechazado' ? Estado.rojo : Estado.amarillo,
                 posicionId: i.posicionId,
                 eje: i.eje,

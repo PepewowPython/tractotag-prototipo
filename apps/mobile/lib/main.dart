@@ -7,6 +7,7 @@ import 'app/proveedores.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
 import 'core/avisos/segundo_plano.dart';
+import 'core/idioma.dart';
 import 'core/network/cliente_api.dart';
 import 'core/platform/boveda.dart';
 import 'core/platform/camara.dart';
@@ -28,6 +29,7 @@ Future<void> iniciar({Camara? camara}) async {
     yield LicenseEntryWithLineBreaks(['SQLCipher'], await rootBundle.loadString('assets/SQLCipher-LICENSE.txt'));
   });
   final boveda = BovedaSegura();
+  await cargarIdioma(boveda, abierta: true);
   final almacen = await AlmacenSesion.abrir(boveda);
   if (!modoDemo) await prepararSegundoPlano();
   runApp(
@@ -46,13 +48,24 @@ class AppTractotag extends ConsumerWidget {
   const AppTractotag({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-    title: 'Tractotag',
-    debugShowCheckedModeBanner: false,
-    theme: temaTractotag(),
-    locale: const Locale('es', 'CO'),
-    supportedLocales: const [Locale('es', 'CO')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    routerConfig: ref.watch(routerProvider),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Los textos no dependen del contexto: al cambiar de idioma se vuelve a dibujar todo, sin perder lo que se estaba escribiendo.
+    ref.listen(idiomaProvider, (_, _) {
+      void redibujar(Element e) {
+        e.markNeedsBuild();
+        e.visitChildren(redibujar);
+      }
+
+      (context as Element).visitChildren(redibujar);
+    });
+    return MaterialApp.router(
+      title: 'Tractotag',
+      debugShowCheckedModeBanner: false,
+      theme: temaTractotag(),
+      locale: ref.watch(idiomaProvider).region,
+      supportedLocales: [for (final i in Idioma.values) i.region],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      routerConfig: ref.watch(routerProvider),
+    );
+  }
 }

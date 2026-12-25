@@ -33,7 +33,7 @@ De los 31 requerimientos funcionales del MVP (los 18 iniciales, RF-21 y 12 agreg
 | RF-26 Gestión de tareas | Cumple | Crear, asignar, reprogramar y cancelar desde el camión, desde una pieza y desde la lista, sin señal (`app-pruebas`, `app-api`, `verificar-db`). El administrador hace todo menos asignar |
 | RF-27 Suspensión y motor | Cumple | Se elige al registrar o editar y el diagrama cambia (`app-pruebas`, `app-api`, `api-crud`, `verificar-db`). Los intervalos de las revisiones nuevas son de referencia: falta validarlos con un taller |
 | RF-28 Modelos y repuestos | Cumple | 60 modelos y 105 repuestos, con fuente donde la hay ([lista](repuestos-y-modelos.md)). Las referencias vienen de catálogos y tiendas en línea; ninguna se comprobó en un camión |
-| RF-30 Actualizaciones | Parcial | La app avisa y abre la descarga (`app-pruebas`, `api-crud`). Falta la llave de firma fija: sin ella Android obliga a desinstalar antes de actualizar |
+| RF-30 Actualizaciones | Parcial | La app avisa y abre la descarga (`app-pruebas`, `api-crud`). La demo ya se firma con una llave fija; falta comprobar que una versión se instala encima de otra y crear la llave de la app definitiva |
 | RF-31 Novedades | Cumple | Con foto y sin señal; el técnico o el jefe la marca atendida (`app-pruebas`, `api-servidor`) |
 | RF-32 Inspecciones | Cumple | Cualquier posición; rechazada queda en rojo hasta que otra la apruebe (`app-pruebas`) |
 | RF-33 Precios | Cumple | Pestaña Repuestos con total, precio por fila y filtro de los que no tienen; repuestos por vehículo y duración por marca (`app-pruebas`). Avisa cuando un repuesto pasa del 80 % de lo que suele durar, y el reporte PDF y Excel lo incluye. Adelanta parte de RF-20 |
@@ -46,6 +46,14 @@ De los 31 requerimientos funcionales del MVP (los 18 iniciales, RF-21 y 12 agreg
 RF-29 (datos de desgaste) está en exploración: la base guarda la duración y el administrador da o retira el permiso, pero no se vende nada ni hay a quién.
 
 También hay un plan individual (RF-34) para quien maneja su propio camión, con registro por Google (`api-google`, `app-pruebas`, ADR 017). Está apagado hasta configurar `GOOGLE_CLIENT_ID` y falta probarlo con una cuenta real.
+
+La app está en español, inglés, portugués, alemán y francés (RF-41, `app-pruebas`, ADR 025). Las traducciones las hizo Claude: falta que las lea alguien que hable cada idioma y conozca de camiones, empezando por las luces y las tareas. Los mensajes del servidor, los reportes y la política siguen en español.
+
+Las cuentas se crean desde la app: la de empresa con NIT y la personal con documento (RF-40, `api-registro`, `api-google`, `app-pruebas`, ADR 024). El registro con contraseña está apagado salvo con `REGISTRO_ABIERTO=1`: falta comprobar el correo y cerrar los puntos legales antes de encenderlo en público.
+
+Cada quien puede borrar su cuenta desde Perfil o desde la página `/borrar-cuenta` del servidor (RF-42, `verificar-db`, `api-registro`, `api-google`, `app-pruebas`, `app-api`, ADR 026). A quien trabaja en una empresa se le quitan los datos y quedan sus trabajos; un plan personal o el único administrador borran todo. Falta que lo revise un abogado.
+
+La base guarda cuándo estuvo activo cada vehículo y cuántos hubo cada día, para saber qué cobrar (RF-43, `verificar-db`). También calcula lo que paga cada cuenta el día 1 (`db/cobro.sql`). La app no muestra ni recibe pagos: faltan decisiones del dueño.
 
 RF-21 entró al MVP después de la propuesta. De RF-06 faltan las otras combinaciones de remolque (2S2, 3S3). RF-17, el checklist de RF-18, el resto de RF-20, RF-24 y RF-25 son de la fase Crecimiento y no se han empezado.
 

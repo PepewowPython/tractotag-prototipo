@@ -13,6 +13,7 @@ import '../../core/domain/vencimientos.dart';
 import '../piezas/sugerencias.dart';
 import 'campo_fotos.dart';
 import 'formulario.dart';
+import '../../core/idioma.dart';
 
 /// Todo lo que necesita el formulario, leído de la base local una sola vez.
 class _Datos {
@@ -52,7 +53,10 @@ String codigoInterno([Random? azar]) {
 }
 
 /// "Llanta exterior, eje 2, lado izquierdo" → "llanta exterior"
-String _nombre(Posicione p) => p.nombre.split(RegExp(r', eje| \(')).first.toLowerCase();
+/// Se guarda en español.
+const _rotacion = 'Rotación';
+
+String _nombre(Posicione p) => enFrase(trDato(p.nombre.split(RegExp(r', eje| \(')).first));
 
 class PantallaCambio extends ConsumerStatefulWidget {
   const PantallaCambio(this.posicionId, {super.key});
@@ -104,19 +108,19 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
     final espacio = await ref.read(espacioProvider.future);
     final base = espacio.base;
     final error = sale != null && _motivo == null
-        ? 'Elija por qué se retira la pieza que sale.'
+        ? tr('Elija por qué se retira la pieza que sale.')
         : existente != null && existente.id == sale?.piezaId
-        ? 'Esa es la pieza que sale. Escriba el código de la que entra.'
+        ? tr('Esa es la pieza que sale. Escriba el código de la que entra.')
         : existente == null && _escrito.isNotEmpty && await base.codigoUsado(_escrito).getSingle() > 0
-        ? 'El código $_escrito ya es de otra clase de pieza. Revíselo.'
+        ? tr('El código {0} ya es de otra clase de pieza. Revíselo.', [_escrito])
         : existente == null && _tipo(d) == null
-        ? 'Elija qué clase de pieza entra.'
+        ? tr('Elija qué clase de pieza entra.')
         : km == null || km <= 0
-        ? 'Escriba el kilometraje que marca el tablero.'
+        ? tr('Escriba el kilometraje que marca el tablero.')
         : sale != null && km < sale.kmDesde
-        ? 'La pieza que sale se instaló a los ${miles(sale.kmDesde)} km. El kilometraje no puede ser menor.'
+        ? tr('La pieza que sale se instaló a los {0} km. El kilometraje no puede ser menor.', [miles(sale.kmDesde)])
         : _yaEstaba && km > v.km
-        ? 'Va en ${miles(v.km)} km. Si ya estaba puesto, se instaló antes de ese kilometraje.'
+        ? tr('Va en {0} km. Si ya estaba puesto, se instaló antes de ese kilometraje.', [miles(v.km)])
         : null;
     if (!mounted) return;
     setState(() {
@@ -158,7 +162,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
           CambioLocal('instalaciones', 'cerrar', otra, {
             'hasta': ahora,
             'km_hasta': max(existente!.kmDesde!, existente.vehiculoId == v.id ? km : existente.kmActual!),
-            'motivo_retiro': 'Rotación',
+            'motivo_retiro': _rotacion,
           }),
         CambioLocal(
           'instalaciones',
@@ -180,8 +184,8 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
             if (sale != null && remanente != null) 'mediciones': {'remanente_mm': remanente},
           }),
       ],
-      titulo: _yaEstaba ? 'Repuesto instalado' : 'Cambio de ${_nombre(d.posicion)}',
-      detalle: [placa(v.placa), d.posicion.nombre].join(', '),
+      titulo: _yaEstaba ? tr('Repuesto instalado') : tr('Cambio de {0}', [_nombre(d.posicion)]),
+      detalle: [placa(v.placa), trDato(d.posicion.nombre)].join(', '),
       fotos: _yaEstaba ? const [] : _fotos,
       fotosDe: ('intervencion_id', id),
     );
@@ -189,7 +193,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(_yaEstaba ? 'Repuesto guardado en el celular' : 'Cambio guardado en el celular')));
+    ).showSnackBar(SnackBar(content: Text(_yaEstaba ? tr('Repuesto guardado en el celular') : tr('Cambio guardado en el celular'))));
     context.pop();
   }
 
@@ -205,9 +209,9 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
         appBar: AppBar(),
         body: lectura.isLoading || flota == null
             ? const Center(child: CircularProgressIndicator())
-            : const Padding(
+            : Padding(
                 padding: EdgeInsets.all(Medidas.margen),
-                child: Aviso('En esta posición todavía no se pueden registrar cambios desde la app.'),
+                child: Aviso(tr('En esta posición todavía no se pueden registrar cambios desde la app.')),
               ),
       );
     }
@@ -226,26 +230,31 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
     void limpiar() => setState(() => _error = null);
 
     return Formulario(
-      titulo: '${sale == null ? 'Registrar' : 'Cambiar'} ${_nombre(d.posicion)}',
-      detalle: [placa(v.placa), d.posicion.nombre].join(', '),
-      accion: _yaEstaba ? 'Guardar repuesto' : 'Guardar cambio',
+      titulo: sale == null ? tr('Registrar {0}', [_nombre(d.posicion)]) : tr('Cambiar {0}', [_nombre(d.posicion)]),
+      detalle: [placa(v.placa), trDato(d.posicion.nombre)].join(', '),
+      accion: _yaEstaba ? tr('Guardar repuesto') : tr('Guardar cambio'),
       alGuardar: _guardando ? null : () => _guardar(d, v),
       error: _error,
       campos: [
         Campo(
-          'Sale',
+          tr('Sale'),
           Text(
             sale == null
-                ? 'No hay un repuesto registrado aquí. Solo se anota el que entra.'
-                : [sale.codigo ?? 'Sin código', ?sale.marca, ?sale.referencia, 'desde los ${miles(sale.kmDesde)} km'].join(', '),
+                ? tr('No hay un repuesto registrado aquí. Solo se anota el que entra.')
+                : [
+                    sale.codigo ?? tr('Sin código'),
+                    ?sale.marca,
+                    ?sale.referencia,
+                    tr('desde los {0} km', [miles(sale.kmDesde)]),
+                  ].join(', '),
             style: textos.bodyMedium,
           ),
         ),
         if (sale == null)
           Campo(
-            '¿Cuándo se instaló?',
+            tr('¿Cuándo se instaló?'),
             Opciones(
-              opciones: const {false: 'Se instala ahora', true: 'Ya estaba puesto'},
+              opciones: {false: tr('Se instala ahora'), true: tr('Ya estaba puesto')},
               elegida: _yaEstaba,
               alElegir: (y) => setState(() {
                 _yaEstaba = y;
@@ -255,7 +264,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
           ),
         if (_yaEstaba)
           Campo(
-            'Fecha en que se instaló (opcional)',
+            tr('Fecha en que se instaló (opcional)'),
             OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(Medidas.tactil)),
               onPressed: () async {
@@ -263,14 +272,14 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
                 final f = await showDatePicker(context: context, initialDate: _desde ?? hoy, firstDate: DateTime(2000), lastDate: hoy);
                 if (f != null) setState(() => _desde = f);
               },
-              child: Text(_desde == null ? 'Elegir fecha' : '${_desde!.day}/${_desde!.month}/${_desde!.year}'),
+              child: Text(_desde == null ? tr('Elegir fecha') : fechaCorta(_desde!)),
             ),
           ),
         if (sale != null)
           Campo(
-            '¿Por qué se retira?',
+            tr('¿Por qué se retira?'),
             Opciones(
-              opciones: const {'Desgaste': 'Desgaste', 'Daño': 'Daño', 'Rotación': 'Rotación', 'Otro': 'Otro'},
+              opciones: {'Desgaste': tr('Desgaste'), 'Daño': tr('Daño'), 'Rotación': tr('Rotación'), 'Otro': tr('Otro')},
               elegida: _motivo,
               alElegir: (m) => setState(() {
                 _motivo = m;
@@ -278,9 +287,9 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
               }),
             ),
           ),
-        if ((sale == null ? null : const {'LLA': 'Labrado', 'BAN': 'Espesor'}[d.posicion.tipo]) case final medida?)
+        if ((sale == null ? null : {'LLA': tr('Labrado'), 'BAN': tr('Espesor')}[d.posicion.tipo]) case final medida?)
           Campo(
-            '$medida que le quedaba (opcional)',
+            tr('{0} que le quedaba (opcional)', [medida]),
             TextField(
               key: const Key('remanente'),
               controller: _remanente,
@@ -290,7 +299,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
             ),
           ),
         Campo(
-          'Entra',
+          tr('Entra'),
           TextField(
             key: const Key('codigo'),
             controller: _codigo,
@@ -298,7 +307,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
             textCapitalization: TextCapitalization.characters,
             inputFormatters: [LengthLimitingTextInputFormatter(40)],
             onChanged: (_) => limpiar(),
-            decoration: const InputDecoration(hintText: 'Código de la pieza'),
+            decoration: InputDecoration(hintText: tr('Código de la pieza')),
           ),
         ),
         const SizedBox(height: 6),
@@ -306,17 +315,17 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
           existente != null
               ? [
                   if (existente.placa != null)
-                    'Está en ${placa(existente.placa!)}, ${existente.posicion!.toLowerCase()}. Al guardar se retira de allí'
+                    tr('Está en {0}, {1}. Al guardar se retira de allí', [placa(existente.placa!), enFrase(trDato(existente.posicion!))])
                   else if (existente.estado == 'en_bodega')
-                    'En bodega'
+                    tr('En bodega')
                   else
-                    'Retirada antes',
+                    tr('Retirada antes'),
                   ?existente.marca,
                   ?existente.referencia,
                 ].join(', ')
               : _escrito.isEmpty
-              ? 'Si no tiene código, déjelo vacío y la app le pone uno.'
-              : 'Es una pieza nueva.',
+              ? tr('Si no tiene código, déjelo vacío y la app le pone uno.')
+              : tr('Es una pieza nueva.'),
           style: textos.bodySmall,
         ),
         for (final p in libres.take(3))
@@ -332,7 +341,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
                   const Icon(Icons.inventory_2_outlined, size: 20),
                   const SizedBox(width: 10),
                   Expanded(child: Text([p.codigo!, ?p.marca, ?p.referencia].join(', '), style: textos.titleSmall)),
-                  Text(p.estado == 'en_bodega' ? 'En bodega' : 'Retirada', style: textos.bodySmall),
+                  Text(p.estado == 'en_bodega' ? tr('En bodega') : tr('Retirada'), style: textos.bodySmall),
                 ],
               ),
             ),
@@ -340,9 +349,9 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
         if (existente == null) ...[
           if (d.tipos.length > 1)
             Campo(
-              'Clase',
+              tr('Clase'),
               Opciones(
-                opciones: {for (final t in d.tipos) t.id: t.nombre},
+                opciones: {for (final t in d.tipos) t.id: trDato(t.nombre)},
                 elegida: _tipo(d)?.id,
                 alElegir: (t) => setState(() {
                   _tipoId = t;
@@ -360,7 +369,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
             }),
           ),
           Campo(
-            'Marca (opcional)',
+            tr('Marca (opcional)'),
             TextField(
               key: const Key('marca'),
               controller: _marca,
@@ -370,12 +379,12 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
             ),
           ),
           Campo(
-            'Referencia (opcional)',
+            tr('Referencia (opcional)'),
             TextField(key: const Key('referencia'), controller: _referencia, inputFormatters: [LengthLimitingTextInputFormatter(60)]),
           ),
           if (ref.watch(sesionProvider)?.editaFlota ?? false)
             Campo(
-              'Precio (opcional)',
+              tr('Precio (opcional)'),
               TextField(
                 key: const Key('precio'),
                 controller: _costo,
@@ -386,7 +395,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
             ),
         ],
         Campo(
-          _yaEstaba ? 'Kilometraje al que se instaló' : 'Kilometraje',
+          _yaEstaba ? tr('Kilometraje al que se instaló') : tr('Kilometraje'),
           TextField(
             key: const Key('km-cambio'),
             controller: _km,
@@ -396,13 +405,13 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
             decoration: const InputDecoration(suffixText: 'km'),
           ),
         ),
-        if (!_yaEstaba) Campo('Fotos (opcional)', CampoFotos(fotos: _fotos, alCambiar: (f) => setState(() => _fotos = f))),
+        if (!_yaEstaba) Campo(tr('Fotos (opcional)'), CampoFotos(fotos: _fotos, alCambiar: (f) => setState(() => _fotos = f))),
         if (km != null && !_yaEstaba)
           for (final x in d.derivadas)
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: Aviso(
-                'Al enviarse se programa: ${x.nombre.toLowerCase()}, a los ${miles(km + x.kmTrasDisparo!)} km.',
+                tr('Al enviarse se programa: {0}, a los {1} km.', [enFrase(trDato(x.nombre)), miles(km + x.kmTrasDisparo!)]),
                 icono: Icons.event_outlined,
               ),
             ),

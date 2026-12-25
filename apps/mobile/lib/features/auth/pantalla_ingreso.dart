@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,8 @@ import '../../core/domain/vencimientos.dart';
 import '../../core/network/cliente_api.dart';
 import '../../core/platform/cuenta_google.dart';
 import '../cuenta/pantalla_por_enviar.dart';
+import '../../core/idioma.dart';
+import '../cuenta/elegir_idioma.dart';
 
 class PantallaIngreso extends ConsumerStatefulWidget {
   const PantallaIngreso({super.key});
@@ -36,9 +40,9 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
 
   Future<void> _ingresar() => _entrar(
     _usuario.text.trim().isEmpty
-        ? 'Escriba su correo o teléfono.'
+        ? tr('Escriba su correo o teléfono.')
         : _clave.text.isEmpty
-        ? 'Escriba su contraseña.'
+        ? tr('Escriba su contraseña.')
         : null,
     () => ref.read(apiProvider).ingresar(_usuario.text, _clave.text),
   );
@@ -52,17 +56,19 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
       if (e.estado != 404 || !mounted) rethrow;
       final crear = await confirmar(
         context,
-        '¿Maneja su propio camión?',
-        '${quien.correo} no está registrado. Puede crear una cuenta para usted solo, con un vehículo y sus remolques. '
-            'Si trabaja en una empresa, pida al administrador que lo agregue.',
-        'Crear mi cuenta',
+        tr('¿Maneja su propio camión?'),
+        tr(
+          '{0} no está registrado. Puede crear una cuenta para usted solo con su documento, con un vehículo y hasta 5 remolques. Si trabaja en una empresa, pida al administrador que lo agregue.',
+          [quien.correo],
+        ),
+        tr('Crear mi cuenta'),
       );
-      if (crear) await ref.read(apiProvider).ingresarConGoogle(quien, registrar: true);
+      if (crear && mounted) unawaited(context.push('/registro', extra: quien));
     }
   });
 
   Future<void> _entrar(String? incompleto, Future<void> Function() abrir) async {
-    final falta = incompleto ?? (_acepta ? null : 'Para entrar debe aceptar la política de tratamiento de datos.');
+    final falta = incompleto ?? (_acepta ? null : tr('Para entrar debe aceptar la política de tratamiento de datos.'));
     setState(() {
       _error = falta;
       _enviando = falta == null;
@@ -72,11 +78,11 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
     try {
       await abrir();
     } on FalloGoogle {
-      error = 'No se pudo usar su cuenta de Google. Entre con su contraseña.';
+      error = tr('No se pudo usar su cuenta de Google. Entre con su contraseña.');
     } on SinConexion {
-      error = 'No hay conexión con el servidor. Busque señal e intente de nuevo.';
+      error = tr('No hay conexión con el servidor. Busque señal e intente de nuevo.');
     } on ErrorApi catch (e) {
-      error = e.detalle ?? 'El servidor no respondió bien. Intente en unos minutos.';
+      error = (e.detalle == null ? null : tr(e.detalle!)) ?? tr('El servidor no respondió bien. Intente en unos minutos.');
     }
     if (mounted) {
       setState(() {
@@ -105,12 +111,12 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Iniciar sesión', style: textos.headlineMedium),
+                          Text(tr('Iniciar sesión'), style: textos.headlineMedium),
                           const SizedBox(height: 16),
-                          Text('Correo o teléfono', style: textos.titleSmall),
+                          Text(tr('Correo o teléfono'), style: textos.titleSmall),
                           const SizedBox(height: 6),
                           Semantics(
-                            label: 'Correo o teléfono',
+                            label: tr('Correo o teléfono'),
                             child: TextField(
                               key: const Key('usuario'),
                               controller: _usuario,
@@ -121,10 +127,10 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          Text('Contraseña', style: textos.titleSmall),
+                          Text(tr('Contraseña'), style: textos.titleSmall),
                           const SizedBox(height: 6),
                           Semantics(
-                            label: 'Contraseña',
+                            label: tr('Contraseña'),
                             child: TextField(
                               key: const Key('clave'),
                               controller: _clave,
@@ -135,7 +141,7 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                               onSubmitted: (_) => _enviando ? null : _ingresar(),
                               decoration: InputDecoration(
                                 suffixIcon: IconButton(
-                                  tooltip: _ver ? 'Ocultar contraseña' : 'Mostrar contraseña',
+                                  tooltip: _ver ? tr('Ocultar contraseña') : tr('Mostrar contraseña'),
                                   onPressed: () => setState(() => _ver = !_ver),
                                   icon: Icon(_ver ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                                 ),
@@ -143,7 +149,7 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text('Si la olvidó, pida una nueva al administrador de su empresa.', style: textos.bodySmall),
+                          Text(tr('Si la olvidó, pida una nueva al administrador de su empresa.'), style: textos.bodySmall),
                           const SizedBox(height: 8),
                           CheckboxListTile(
                             key: const Key('politica'),
@@ -151,9 +157,9 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                             onChanged: (v) => setState(() => _acepta = v!),
                             contentPadding: EdgeInsets.zero,
                             controlAffinity: ListTileControlAffinity.leading,
-                            title: Text('Acepto la política de tratamiento de datos', style: textos.bodyMedium),
+                            title: Text(tr('Acepto la política de tratamiento de datos'), style: textos.bodyMedium),
                           ),
-                          TextButton(onPressed: () => context.push('/politica'), child: const Text('Leer la política')),
+                          TextButton(onPressed: () => context.push('/politica'), child: Text(tr('Leer la política'))),
                           if (_error != null) ...[
                             const SizedBox(height: 8),
                             Semantics(
@@ -162,19 +168,32 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                             ),
                           ],
                           const SizedBox(height: 16),
-                          FilledButton(onPressed: _enviando ? null : _ingresar, child: Text(_enviando ? 'Entrando…' : 'Iniciar sesión')),
+                          FilledButton(
+                            onPressed: _enviando ? null : _ingresar,
+                            child: Text(_enviando ? tr('Entrando…') : tr('Iniciar sesión')),
+                          ),
                           if (ref.watch(cuentaGoogleProvider).activa) ...[
                             const SizedBox(height: 12),
                             SizedBox(
                               width: double.infinity,
                               child: OutlinedButton(
                                 onPressed: _enviando ? null : _ingresarConGoogle,
-                                child: const Text('Continuar con Google'),
+                                child: Text(tr('Continuar con Google')),
+                              ),
+                            ),
+                          ],
+                          if (ref.watch(sesionProvider) == null && (ref.watch(registroAbiertoProvider).value ?? false)) ...[
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton(
+                                onPressed: _enviando ? null : () => context.push('/registro'),
+                                child: Text(tr('Crear una cuenta')),
                               ),
                             ),
                           ],
                           const SizedBox(height: 12),
-                          Text('Necesita señal solo para la primera vez. Después puede trabajar sin ella.', style: textos.bodySmall),
+                          Text(tr('Necesita señal solo para la primera vez. Después puede trabajar sin ella.'), style: textos.bodySmall),
                         ],
                       ),
                     ),
@@ -216,6 +235,9 @@ class Portada extends StatelessWidget {
               child: BackButton(color: Colors.white),
             ),
           ),
+        const SafeArea(
+          child: Align(alignment: Alignment.topRight, child: BotonIdioma()),
+        ),
         const Positioned(left: Medidas.margen, bottom: 20, child: Logo(negativo: true)),
       ],
     ),

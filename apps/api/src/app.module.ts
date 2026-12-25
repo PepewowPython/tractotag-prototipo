@@ -2,6 +2,7 @@ import { Controller, Get, Module, ServiceUnavailableException } from '@nestjs/co
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth/auth.controller';
+import { PaginaBorrarController } from './auth/pagina-borrar.controller';
 import { AuthService } from './auth/auth.service';
 import { JwtGuard } from './auth/jwt.guard';
 import { Publico } from './auth/sesion';
@@ -43,7 +44,7 @@ class HealthController {
 
 @Module({
   imports: [JwtModule.register({ secret: config.jwtSecret, signOptions: { algorithm: 'HS256' }, verifyOptions: { algorithms: ['HS256'] } })],
-  controllers: [HealthController, AuthController, SyncController, TareasController, VehiculosController, PiezasController, CatalogoController,
+  controllers: [HealthController, AuthController, PaginaBorrarController, SyncController, TareasController, VehiculosController, PiezasController, CatalogoController,
     UsuariosController, ArchivosController, FotosController, HistorialController, ReportesController, DispositivosController, EmpresaController],
   providers: [
     { provide: CONFIG, useValue: config },

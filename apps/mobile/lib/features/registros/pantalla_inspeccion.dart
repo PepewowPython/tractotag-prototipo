@@ -10,6 +10,7 @@ import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
 import 'campos_resultado.dart';
 import 'formulario.dart';
+import '../../core/idioma.dart';
 
 /// Revisar una posición sin que haya una tarea. La última inspección le da el color (RN-06): si no pasa, queda en rojo
 /// hasta que otra inspección la apruebe.
@@ -46,7 +47,7 @@ class _PantallaInspeccionState extends ConsumerState<PantallaInspeccion> {
   Future<void> _guardar(Posicione p, FlotaResult v) async {
     final km = int.tryParse(_km.text);
     final notas = _notas.text.trim();
-    final error = km == null || km <= 0 ? 'Escriba el kilometraje que marca el tablero.' : faltaEnResultado(_resultado, notas, _fotos);
+    final error = km == null || km <= 0 ? tr('Escriba el kilometraje que marca el tablero.') : faltaEnResultado(_resultado, notas, _fotos);
     setState(() {
       _error = error;
       _guardando = error == null;
@@ -70,14 +71,14 @@ class _PantallaInspeccionState extends ConsumerState<PantallaInspeccion> {
           if (notas.isNotEmpty) 'observaciones': notas,
         }),
       ],
-      titulo: 'Inspección',
-      detalle: [placa(v.placa), p.nombre].join(', '),
+      titulo: tr('Inspección'),
+      detalle: [placa(v.placa), trDato(p.nombre)].join(', '),
       fotos: _fotos,
       fotosDe: ('intervencion_id', id),
     );
     espacio.motor.sincronizar().ignore();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Inspección guardada en el celular')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Inspección guardada en el celular'))));
     context.pop();
   }
 
@@ -92,7 +93,7 @@ class _PantallaInspeccionState extends ConsumerState<PantallaInspeccion> {
           appBar: AppBar(),
           body: lectura.connectionState != ConnectionState.done
               ? const Center(child: CircularProgressIndicator())
-              : const Padding(padding: EdgeInsets.all(Medidas.margen), child: Aviso('Esta posición ya no está en la flota.')),
+              : Padding(padding: EdgeInsets.all(Medidas.margen), child: Aviso(tr('Esta posición ya no está en la flota.'))),
         );
       }
       if (!_kmPuesto) {
@@ -101,9 +102,9 @@ class _PantallaInspeccionState extends ConsumerState<PantallaInspeccion> {
       }
       void limpiar() => setState(() => _error = null);
       return Formulario(
-        titulo: 'Inspeccionar',
-        detalle: [placa(v.placa), p.nombre].join(', '),
-        accion: 'Guardar inspección',
+        titulo: tr('Inspeccionar'),
+        detalle: [placa(v.placa), trDato(p.nombre)].join(', '),
+        accion: tr('Guardar inspección'),
         alGuardar: _guardando ? null : () => _guardar(p, v),
         error: _error,
         campos: [
@@ -123,7 +124,7 @@ class _PantallaInspeccionState extends ConsumerState<PantallaInspeccion> {
             alEscribir: limpiar,
           ),
           Campo(
-            'Kilometraje',
+            tr('Kilometraje'),
             TextField(
               key: const Key('km-inspeccion'),
               controller: _km,

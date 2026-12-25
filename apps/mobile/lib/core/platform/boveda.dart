@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Guarda secretos: tokens y llaves de las bases. En Android usa el Keystore.
+/// Guarda secretos: tokens y llaves de las bases. En Android usa el Keystore; en iOS, el Llavero.
 abstract interface class Boveda {
   Future<String?> leer(String clave);
   Future<void> escribir(String clave, String valor);
@@ -10,7 +10,8 @@ abstract interface class Boveda {
 }
 
 class BovedaSegura implements Boveda {
-  static const _a = FlutterSecureStorage();
+  // iOS: el trabajo en segundo plano los lee con el celular bloqueado, y no pasan a otro celular.
+  static const _a = FlutterSecureStorage(iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device));
 
   @override
   Future<String?> leer(String clave) => _a.read(key: clave);

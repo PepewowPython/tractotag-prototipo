@@ -2,10 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/platform/cuenta_google.dart';
 import '../demo/pantalla_demo.dart';
 import '../features/admin/catalogo.dart';
 import '../features/admin/usuarios.dart';
 import '../features/auth/pantalla_ingreso.dart';
+import '../features/auth/pantalla_registro.dart';
+import '../features/cuenta/pantalla_borrar.dart';
 import '../features/cuenta/pantalla_clave.dart';
 import '../features/cuenta/pantalla_datos_desgaste.dart';
 import '../features/cuenta/pantalla_perfil.dart';
@@ -28,6 +31,7 @@ import '../features/tareas/pantalla_tareas.dart';
 import '../features/vehiculo/pantalla_vehiculo.dart';
 import 'proveedores.dart';
 import 'theme.dart';
+import '../core/idioma.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final almacen = ref.watch(almacenSesionProvider);
@@ -36,13 +40,17 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: almacen,
     redirect: (context, estado) {
       final s = almacen.actual;
-      final enIngreso = estado.matchedLocation == '/login';
+      final enIngreso = estado.matchedLocation == '/login' || estado.matchedLocation == '/registro';
       if (estado.matchedLocation == '/politica') return null;
       if (s == null) return enIngreso ? null : '/login';
       return enIngreso && !s.vencida ? '/flota' : null;
     },
     routes: [
       GoRoute(path: '/login', builder: (_, _) => ref.read(demoProvider) ? const PantallaDemo() : const PantallaIngreso()),
+      GoRoute(
+        path: '/registro',
+        builder: (_, s) => PantallaRegistro(google: s.extra as IdentidadGoogle?),
+      ),
       GoRoute(path: '/politica', builder: (_, _) => const PantallaPolitica()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, marco) => _Marco(marco),
@@ -91,6 +99,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/novedad/:vehiculo', builder: (_, s) => PantallaNovedad(s.pathParameters['vehiculo']!)),
       GoRoute(path: '/fotos/:registro', builder: (_, s) => PantallaFotos(s.pathParameters['registro']!)),
       GoRoute(path: '/reporte/:vehiculo', builder: (_, s) => PantallaReporte(s.pathParameters['vehiculo']!)),
+      GoRoute(path: '/borrar-cuenta', builder: (_, _) => const PantallaBorrarCuenta()),
       GoRoute(path: '/clave', builder: (_, _) => const PantallaClave()),
       GoRoute(path: '/usuarios', builder: (_, _) => const PantallaUsuarios()),
       GoRoute(path: '/usuarios/nuevo', builder: (_, _) => const FormularioUsuario()),
@@ -139,20 +148,12 @@ class _Marco extends ConsumerWidget {
           selectedIndex: ramas.contains(marco.currentIndex) ? ramas.indexOf(marco.currentIndex) : 0,
           onDestinationSelected: (i) => marco.goBranch(ramas[i], initialLocation: ramas[i] == marco.currentIndex),
           destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.local_shipping_outlined),
-              selectedIcon: Icon(Icons.local_shipping),
-              label: 'Flota',
-            ),
+            NavigationDestination(icon: Icon(Icons.local_shipping_outlined), selectedIcon: Icon(Icons.local_shipping), label: tr('Flota')),
             if (ramas.contains(1))
-              const NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: 'Tareas'),
+              NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: tr('Tareas')),
             if (ramas.contains(2))
-              const NavigationDestination(
-                icon: Icon(Icons.inventory_2_outlined),
-                selectedIcon: Icon(Icons.inventory_2),
-                label: 'Repuestos',
-              ),
-            const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Perfil'),
+              NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: tr('Repuestos')),
+            NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: tr('Perfil')),
           ],
         ),
       ),

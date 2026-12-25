@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'vencimientos.dart';
+import '../idioma.dart';
 
 /// Qué tan pronto hay que atender una luz, de menos a más.
 enum Urgencia {
@@ -8,8 +9,9 @@ enum Urgencia {
   pronto('Atiéndala pronto', Estado.amarillo),
   pare('No siga', Estado.rojo);
 
-  const Urgencia(this.texto, this.estado);
-  final String texto;
+  const Urgencia(this._texto, this.estado);
+  final String _texto;
+  String get texto => tr(_texto);
   final Estado? estado;
 }
 
@@ -19,6 +21,26 @@ class LuzTablero {
   final String nombre;
   final Urgencia urgencia;
   final String hacer;
+}
+
+const lugarTablero = 'Luz del tablero';
+
+/// Dónde es una novedad. Van en español al comienzo de la descripción, que es como se guarda.
+const lugaresNovedad = ['Llantas', 'Suspensión', 'Frenos', 'Motor', lugarTablero, 'Luces', 'Otro'];
+
+/// Una novedad guardada, en el idioma de la persona: el lugar y, si viene [tablero], las luces y los códigos. Lo que alguien
+/// escribió queda igual.
+String mostrarNovedad(String descripcion, [Tablero? tablero]) {
+  final i = descripcion.indexOf(': ');
+  if (idiomaActual == Idioma.es || i < 0 || !lugaresNovedad.contains(descripcion.substring(0, i))) return descripcion;
+  final lugar = descripcion.substring(0, i);
+  var resto = descripcion.substring(i + 2);
+  if (lugar == lugarTablero && tablero != null) {
+    final nombres = [for (final l in tablero.luces) l.nombre, ...tablero.codigos.values, ...tablero.fallas.values]
+      ..sort((a, b) => b.length - a.length);
+    resto = resto.replaceAllMapped(RegExp(nombres.map(RegExp.escape).join('|')), (m) => tr(m[0]!));
+  }
+  return '${tr(lugar)}: $resto';
 }
 
 /// Las luces del tablero y los códigos de falla del motor (RF-39). Cada dato trae su fuente en el catálogo, como los torques (ADR 023).
@@ -45,9 +67,14 @@ class Tablero {
   final Map<int, String> fallas;
 
   /// "Temperatura del refrigerante: por encima de lo normal, nivel más grave". null si el SPN no está en la lista.
-  String? significado(int spn, int? fmi) {
+  /// Para guardarlo va en español; con [mostrar], en el idioma de la persona.
+  String? significado(int spn, int? fmi, {bool mostrar = false}) {
     final parte = codigos[spn];
-    return parte == null ? null : [parte, ?fallas[fmi]].join(': ');
+    return parte == null
+        ? null
+        : [
+            for (final t in [parte, ?fallas[fmi]]) mostrar ? tr(t) : t,
+          ].join(': ');
   }
 
   /// Lo que se guarda en la novedad, para que el taller lo lea sin abrir la lista.

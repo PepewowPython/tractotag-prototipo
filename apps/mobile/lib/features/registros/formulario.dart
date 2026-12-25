@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/theme.dart';
 import '../../core/domain/vencimientos.dart';
+import '../../core/idioma.dart';
 
 /// Pantalla para registrar algo: título, campos y un botón fijo abajo, con el error encima de él.
 class Formulario extends StatelessWidget {
@@ -29,7 +30,7 @@ class Formulario extends StatelessWidget {
     final textos = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(tooltip: 'Cancelar', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
+        leading: IconButton(tooltip: tr('Cancelar'), onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
       ),
       bottomNavigationBar: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
