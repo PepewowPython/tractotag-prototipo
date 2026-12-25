@@ -63,6 +63,7 @@ tocar 'Simular que no hay señal'
 ver 'Por enviar'
 tocar 'Flota'; tocar 'TFA 210'; tocar 'Actualizar kilometraje'; tocar 'Solo lo recorrido'
 sleep 2; "${ADB[@]}" shell input text 200; sleep 1
+ver 'Queda en 845.400 km'
 if "${ADB[@]}" shell dumpsys input_method | grep -q 'mInputShown=true'; then "${ADB[@]}" shell input keyevent 4; sleep 1; fi
 tocar 'content-desc="Guardar"'
 ver '845.400 km'

@@ -1428,7 +1428,11 @@ void main() {
     final campo = find.byKey(const Key('km'));
     String total() => t.widget<Text>(find.byKey(const Key('total'))).data!;
     await t.enterText(campo, '152400');
+    await t.tap(find.byKey(const Key('horas')));
+    await t.pump();
     await t.tap(find.text('Solo lo recorrido'));
+    await t.pump();
+    expect(t.widget<TextField>(find.byKey(const Key('km'))).focusNode!.hasFocus, isTrue); // listo para escribir
     await t.pump();
     expect(t.widget<TextField>(campo).controller!.text, isEmpty, reason: 'un total no se suma por error');
     await t.tap(find.widgetWithText(FilledButton, 'Guardar'));

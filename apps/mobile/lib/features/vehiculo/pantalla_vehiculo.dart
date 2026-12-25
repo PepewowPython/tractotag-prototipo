@@ -772,6 +772,7 @@ class _FormularioKm extends ConsumerStatefulWidget {
 class _FormularioKmState extends ConsumerState<_FormularioKm> {
   final _texto = TextEditingController();
   final _horas = TextEditingController();
+  final _foco = FocusNode();
 
   /// Escribe lo que sumaron las rutas y no lo que marca el tablero (CAM-04).
   bool _recorrido = false;
@@ -784,6 +785,7 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
   void dispose() {
     _texto.dispose();
     _horas.dispose();
+    _foco.dispose();
     super.dispose();
   }
 
@@ -799,6 +801,7 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
     _texto.clear();
     _recorrido = recorrido;
     _alEscribir('');
+    _foco.requestFocus(); // lo que sigue es escribir el número
   }
 
   Future<void> _guardar() async {
@@ -872,6 +875,7 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
             key: const Key('km'),
             style: cifraGrande,
             controller: _texto,
+            focusNode: _foco,
             autofocus: true,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
