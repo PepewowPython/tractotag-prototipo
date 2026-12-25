@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show max;
 
 import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:dio/dio.dart';
@@ -8,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 import '../app/proveedores.dart';
+import '../core/domain/cuenta.dart';
 import '../core/db/base_local.dart';
 import '../core/domain/plantilla.dart';
 import '../core/domain/vehiculo.dart';
@@ -102,19 +104,23 @@ Map<String, Object?> datosDemo(Uint8List comprimido, DateTime hoy) {
 
 /// Hace de servidor dentro del celular.
 class ApiDemo implements ApiSync {
-  ApiDemo(this._base, this._datos);
+  ApiDemo(this._base, this._datos, {this.haySenal = _siempre});
   final BaseLocal _base;
+
+  /// false mientras se simula que no hay señal.
+  final bool Function() haySenal;
+  static bool _siempre() => true;
   final Future<Map<String, Object?>> Function() _datos;
 
   @override
-  Future<Map<String, dynamic>> pull(int cursor) async => {
-    'cambios': cursor == 0 ? await _datos() : <String, Object?>{},
-    'siguiente_cursor': cursor == 0 ? 1 : cursor,
-    'hay_mas': false,
-  };
+  Future<Map<String, dynamic>> pull(int cursor) async {
+    if (cursor > 0 && !haySenal()) throw const SinConexion();
+    return {'cambios': cursor == 0 ? await _datos() : <String, Object?>{}, 'siguiente_cursor': cursor == 0 ? 1 : cursor, 'hay_mas': false};
+  }
 
   @override
   Future<Map<String, dynamic>> push(Map<String, Object?> lote) async {
+    if (!haySenal()) throw const SinConexion();
     final efectos = <String, List<Registro>>{};
     for (final c in (lote['cambios']! as List).cast<Map<String, Object?>>()) {
       final id = c['id']! as String;
@@ -335,13 +341,55 @@ Future<List<Registro>> posicionesDemo(String vehiculo, String tipo, String? conf
   ];
 }
 
+/// Un cobro de ejemplo con los precios de CAM-03: el mes completo y, del anterior, los días de un vehículo que se agregó.
+Cuenta cuentaDemo(DateTime hoy, {required int motor, required int remolques}) {
+  const porMotor = 60000, porRemolque = 15000;
+  Cobro cobro(DateTime mes, int motor, {int dias = 0}) {
+    final delAnterior = DateTime(mes.year, mes.month, 0).day;
+    final lineas = <LineaCobro>[
+      (concepto: 'Vehículos con motor, mes', cantidad: motor, precio: porMotor, valor: motor * porMotor),
+      if (remolques > 0) (concepto: 'Remolques, mes', cantidad: remolques, precio: porRemolque, valor: remolques * porRemolque),
+      if (dias > 0)
+        (
+          concepto: 'Vehículos con motor, días del mes anterior',
+          cantidad: dias,
+          precio: porMotor,
+          valor: (porMotor * dias / delAnterior).round(),
+        ),
+    ];
+    return (mes: mes, valor: lineas.fold(0, (s, l) => s + l.valor), lineas: lineas);
+  }
+
+  final este = DateTime(hoy.year, hoy.month);
+  final cobros = [cobro(este, motor, dias: 12), cobro(DateTime(hoy.year, hoy.month - 1), max(motor - 1, 0))];
+  return Cuenta(
+    estado: EstadoPago.alDia,
+    debe: 0,
+    cobros: cobros,
+    pagos: [
+      for (final (i, c) in cobros.indexed)
+        (recibido: c.mes, valor: c.valor, medio: i == 0 ? 'pse' : 'transferencia', referencia: 'DEMO-${102 - i}'),
+    ],
+  );
+}
+
 /// Lo que en la app normal exige señal.
 class EnLineaDemo implements EnLinea {
-  EnLineaDemo(this._espacio);
+  EnLineaDemo(this._espacio, {this.haySenal = ApiDemo._siempre, this.administra = false});
   final Future<Espacio> Function() _espacio;
+  final bool Function() haySenal;
 
-  Future<void> _escribir(Map<String, List<Registro>> filas) async =>
-      (await _espacio()).base.aplicarPagina(filas, 1, ultima: true, dispositivoId: 'demo');
+  /// Quien entró es la administradora: ve los pagos y, al borrar su cuenta, borraría la de la empresa.
+  final bool administra;
+
+  void _exigirSenal() {
+    if (!haySenal()) throw const SinConexion();
+  }
+
+  Future<void> _escribir(Map<String, List<Registro>> filas) async {
+    _exigirSenal();
+    await (await _espacio()).base.aplicarPagina(filas, 1, ultima: true, dispositivoId: 'demo');
+  }
 
   @override
   Future<void> crearVehiculo(Map<String, Object?> d) async {
@@ -400,14 +448,35 @@ class EnLineaDemo implements EnLinea {
   Future<void> cambiarClave(String actual, String nueva) async => throw const ErrorApi(400, 'En la demostración no hay contraseñas.');
 
   @override
-  Future<LoQueSeBorra> loQueSeBorra() async => throw const ErrorApi(400, 'En la demostración no hay cuentas.');
+  Future<LoQueSeBorra> loQueSeBorra() async {
+    _exigirSenal();
+    final base = (await _espacio()).base;
+    return LoQueSeBorra(
+      completa: administra,
+      empresa: (await base.select(base.empresas).getSingle()).nombre,
+      individual: false,
+      personas: (await base.select(base.usuarios).get()).length,
+      vehiculos: (await base.flota().get()).length,
+    );
+  }
 
   @override
-  Future<void> borrarCuenta(LoQueSeBorra visto, {String? clave, IdentidadGoogle? google}) => loQueSeBorra();
+  Future<void> borrarCuenta(LoQueSeBorra visto, {String? clave, IdentidadGoogle? google}) async =>
+      throw const ErrorApi(400, 'En la demostración no se borra ninguna cuenta.');
 
   @override
-  Future<String> reporte(String vehiculo, Map<String, Object?> opciones) async =>
-      throw const ErrorApi(400, 'El reporte lo arma el servidor, y esta demostración funciona sin él.');
+  Future<String> reporte(String vehiculo, Map<String, Object?> opciones) async {
+    _exigirSenal();
+    return '/reporte/$vehiculo/muestra';
+  }
+
+  @override
+  Future<Cuenta?> cuenta() async {
+    if (!administra || !haySenal()) return null;
+    final flota = await (await _espacio()).base.flota().get();
+    final remolques = flota.where((v) => v.tipo == 'remolque').length;
+    return cuentaDemo(DateTime.now(), motor: flota.length - remolques, remolques: remolques);
+  }
 
   @override
   Future<void> compartirDesgaste(bool comparte) async {
@@ -421,10 +490,10 @@ class EnLineaDemo implements EnLinea {
   }
 
   @override
-  Future<bool> registroAbierto() async => false;
+  Future<bool> registroAbierto() async => true;
 
   @override
-  Future<void> registrar(Map<String, Object?> datos) async => throw const ErrorApi(400, 'En la demostración no hay cuentas.');
+  Future<void> registrar(Map<String, Object?> datos) async => _exigirSenal(); // no guarda nada: la pantalla lo dice
 
   @override
   Future<void> registrarConGoogle(IdentidadGoogle quien, Map<String, Object?> cuenta) => registrar(cuenta);

@@ -8,6 +8,7 @@ import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
+import '../cuenta/pantalla_plan.dart';
 import '../flota/resumen.dart';
 import '../registros/formulario.dart';
 import '../../core/idioma.dart';
@@ -56,16 +57,19 @@ class AccionesTarea extends ConsumerWidget {
   }
 }
 
-Future<void> _hoja(BuildContext context, Widget hijo) => showModalBottomSheet<void>(
-  context: context,
-  // Por encima de los avisos de abajo, que taparían los botones.
-  useRootNavigator: true,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: true,
-  backgroundColor: Colores.superficie,
-  builder: (_) => hijo,
-);
+Future<void> _hoja(BuildContext context, Widget hijo) async {
+  if (!puedeRegistrar(context)) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    // Por encima de los avisos de abajo, que taparían los botones.
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: Colores.superficie,
+    builder: (_) => hijo,
+  );
+}
 
 Future<void> asignarTarea(BuildContext context, FlotaResult vehiculo, Pendiente p) => _hoja(context, _ElegirTecnico(vehiculo, p));
 

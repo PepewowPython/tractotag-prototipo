@@ -5,6 +5,13 @@ import '../../app/theme.dart';
 import '../../core/domain/vencimientos.dart';
 import '../../core/idioma.dart';
 
+/// Cuánto se demoró un registro, para saber si toma menos de 2 minutos (RNF-03): los segundos desde que se abrió el formulario.
+/// null si entretanto corrigieron la hora del celular hacia atrás.
+int? segundosDesde(DateTime abierto) {
+  final s = DateTime.now().difference(abierto).inSeconds;
+  return s < 0 ? null : s;
+}
+
 /// Pantalla para registrar algo: título, campos y un botón fijo abajo, con el error encima de él.
 class Formulario extends StatelessWidget {
   const Formulario({

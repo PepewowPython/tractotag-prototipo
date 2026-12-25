@@ -28,7 +28,8 @@ for (let cursor = 0, mas = true; mas;) {
 // Nombres para mostrar. Siguen siendo inventados: la app dice en todo momento que es una demostración.
 const NOMBRES = { 'Jefa de Taller Demo': 'Patricia Vega', 'Técnico Demo': 'Julián Castro', 'Conductor Demo': 'Mario Ríos', 'Administrador Demo': 'Laura Gil' };
 const CAMIONES = { TFB318: ['Kenworth', 'T680', 'PACCAR MX-13'], TFD536: ['Mack', 'Pinnacle', 'Mack MP8'], TFC427: ['Freightliner', 'Cascadia', 'Cummins ISX15'], TFE645: ['Foton', 'Auman EST GNV', 'Cummins X15N'],
-  CMA110: ['Chevrolet', 'NPR', 'Isuzu 4HK1'], CMB220: ['Chevrolet', 'FVR'], BSA310: ['Scania', 'K'], BSB420: ['Mercedes-Benz', 'Sprinter'] };
+  CMA110: ['Chevrolet', 'NPR', 'Isuzu 4HK1'], CMB220: ['Chevrolet', 'FVR'], BSA310: ['Scania', 'K'], BSB420: ['Mercedes-Benz', 'Sprinter'],
+  CMC330: ['Hino', 'FC'], BSC530: ['Volvo', 'B'] };
 const KM = { R90001: 352000, R90002: 214000 };
 const SOBRA = new Set(['empresa_id', 'seq', 'creado_en', 'actualizado_en', 'acepto_politica', 'version_politica', 'acceso_seq']);
 for (const [tabla, filas] of Object.entries(datos)) {

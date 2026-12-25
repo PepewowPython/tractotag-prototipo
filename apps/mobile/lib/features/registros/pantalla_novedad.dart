@@ -23,6 +23,7 @@ class PantallaNovedad extends ConsumerStatefulWidget {
 }
 
 class _PantallaNovedadState extends ConsumerState<PantallaNovedad> {
+  final _abierto = DateTime.now();
   final _descripcion = TextEditingController();
   final _km = TextEditingController();
   final _spn = TextEditingController();
@@ -76,6 +77,7 @@ class _PantallaNovedadState extends ConsumerState<PantallaNovedad> {
           'km': ?km,
           'reportado_en': ahora,
           'reportado_por': usuario,
+          'segundos_registro': ?segundosDesde(_abierto),
         }),
       ],
       titulo: tr('Novedad'),

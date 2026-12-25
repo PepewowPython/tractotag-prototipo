@@ -222,7 +222,9 @@ class BotonSync extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(demoProvider)) return Text(tr('Demostración, datos ficticios'), style: Theme.of(context).textTheme.bodySmall);
+    if (ref.watch(demoProvider) && ref.watch(senalDemoProvider)) {
+      return Text(tr('Demostración, datos ficticios'), style: Theme.of(context).textTheme.bodySmall);
+    }
     final motor = ref.watch(espacioProvider).value?.motor;
     if (motor == null) return const SizedBox.shrink();
     final (:porEnviar, :porCorregir, :fotos) = ref.watch(pendienteDeEnvioProvider);
@@ -233,6 +235,7 @@ class BotonSync extends ConsumerWidget {
           AvanceSync(enCurso: true) => (Icons.sync, tr('Sincronizando')),
           AvanceSync(problema: Problema.sinConexion) => (Icons.cloud_off_outlined, tr('Sin señal')),
           AvanceSync(problema: Problema.sesionVencida) => (Icons.lock_outline, tr('Sesión vencida')),
+          AvanceSync(problema: Problema.cuentaLimitada) => (Icons.lock_outline, tr('Pago pendiente')),
           AvanceSync(problema: Problema.servidor) => (Icons.error_outline, tr('Error al sincronizar')),
           _ => (Icons.cloud_done_outlined, tr('Sincronizado')),
         };

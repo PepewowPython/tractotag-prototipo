@@ -62,7 +62,7 @@ export class CatalogoController {
     const codigo = texto(body.codigo, 'codigo', 20).toUpperCase();
     const nombre = texto(body.nombre, 'nombre', 80);
     const sistema = texto(body.sistema, 'sistema', 40);
-    return this.db.escribir(sesion, async (c) => {
+    return this.db.registrar(sesion, async (c) => {
       const r = await traducirErrorDb(() => c.query(
         `INSERT INTO tt.tipos_pieza (id, empresa_id, codigo, nombre, sistema, tipo_posicion, vida_util_km, vida_util_dias)
          VALUES (coalesce($8::uuid, tt.uuid_v7()), $1, $2, $3, $4, $5, $6, $7) RETURNING ${TIPO_COLUMNAS}`,
@@ -90,7 +90,7 @@ export class CatalogoController {
     if ('vida_util_dias' in body) v.vida_util_dias = opcional(body.vida_util_dias, (x) => entero(x, 'vida_util_dias', 1, 100_000));
     if ('activo' in body) v.activo = activo(body.activo);
     const claves = Object.keys(v);
-    return this.db.escribir(sesion, async (c) => {
+    return this.db.registrar(sesion, async (c) => {
       const r = await traducirErrorDb(() => c.query(
         `UPDATE tt.tipos_pieza SET ${asignaciones(claves)}, actualizado_en = now() WHERE id = $1 RETURNING ${TIPO_COLUMNAS}`,
         [tipoId, ...claves.map((k) => v[k])],
@@ -119,7 +119,7 @@ export class CatalogoController {
     const codigo = texto(body.codigo, 'codigo', 30).toUpperCase();
     const nombre = texto(body.nombre, 'nombre', 120);
     const sistema = texto(body.sistema, 'sistema', 40);
-    return this.db.escribir(sesion, async (c) => {
+    return this.db.registrar(sesion, async (c) => {
       const r = await traducirErrorDb(() => c.query(
         `INSERT INTO tt.plantillas_tarea (id, empresa_id, codigo, nombre, sistema, tipo_posicion, intervalo_km, intervalo_dias,
                                           intervalo_horas, aviso_pct, disparador, km_tras_disparo, datos_requeridos, aplica_a)
@@ -160,7 +160,7 @@ export class CatalogoController {
     if ('datos_requeridos' in body) v.datos_requeridos = JSON.stringify(datosRequeridos(body.datos_requeridos));
     if ('activo' in body) v.activo = activo(body.activo);
     const claves = Object.keys(v);
-    return this.db.escribir(sesion, async (c) => {
+    return this.db.registrar(sesion, async (c) => {
       const r = await traducirErrorDb(() => c.query(
         `UPDATE tt.plantillas_tarea SET ${asignaciones(claves)}, actualizado_en = now() WHERE id = $1 RETURNING ${PLANTILLA_COLUMNAS}`,
         [plantillaId, ...claves.map((k) => v[k])],

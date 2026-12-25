@@ -69,7 +69,7 @@ export class TareasController {
     if (!esObjeto(body)) throw new BadRequestException('Se esperaba un objeto con usuario_id');
     const tecnicoId = uuid(body.usuario_id, 'usuario_id');
 
-    return this.db.escribir(sesion, async (c) => {
+    return this.db.registrar(sesion, async (c) => {
       const t = await c.query('SELECT rol FROM tt.usuarios WHERE id = $1', [tecnicoId]);
       if (t.rowCount === 0) throw new NotFoundException('El técnico no existe en su empresa');
       if (t.rows[0].rol !== 'tecnico') throw new BadRequestException('Solo se asignan tareas a usuarios con rol técnico');

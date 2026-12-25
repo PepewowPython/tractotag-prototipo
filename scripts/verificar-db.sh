@@ -2,12 +2,13 @@
 # Verificación completa de la base de datos. La usan CI y el desarrollo local.
 #
 #  1. Migra con dbmate, deshace todo y vuelve a migrar (prueba las migraciones "down").
-#  2. Compara el resultado con db/schema.sql: deben ser idénticos.
+#  2. Compara el resultado con db/schema.sql y con docs/diagrama-entidad-relacion.md: deben ser idénticos.
 #  3. Corre db/pruebas.sql (reglas de negocio y RLS).
 #  4. Corre db/pruebas-permisos.sql en otra base (permisos reales del rol tt_app).
 #  5. Carga las semillas dos veces (deben ser idempotentes) y corre db/pruebas-semillas.sql.
 #  6. Corre db/pruebas-sync.sql sobre las semillas (login, push, pull y aislamiento).
-#  7. Carga dos veces la flota de demostración.
+#  7. Corre db/pruebas-piloto.sql (las consultas de db/consultas cuentan bien).
+#  8. Carga dos veces la flota de demostración.
 #
 # Requiere psql, pg_dump y dbmate. La conexión sale de las variables estándar de PostgreSQL:
 #   PGHOST (127.0.0.1), PGPORT (5432), PGUSER (postgres), PGPASSWORD.
@@ -51,6 +52,9 @@ if ! diff -u <(esquema ${PREFIJO}_ref) <(esquema ${PREFIJO}_mig); then
   echo "ERROR: db/migrations y db/schema.sql no coinciden (arriba la diferencia)" >&2; exit 1
 fi
 echo "Idénticos."
+if ! diff -u docs/diagrama-entidad-relacion.md <("${PSQL[@]}" -d ${PREFIJO}_mig -f db/diagrama-er.sql); then
+  echo "ERROR: el diagrama entidad-relación no coincide con la base. Regenerar con: make diagrama-er" >&2; exit 1
+fi
 
 paso "3. Reglas de negocio (db/pruebas.sql)"
 "${PSQL[@]}" -d ${PREFIJO}_mig -v plantilla="$PLANTILLA_3S2" -f db/pruebas.sql
@@ -72,9 +76,12 @@ done
 paso "6. Inicio de sesión y sincronización (db/pruebas-sync.sql)"
 "${PSQL[@]}" -d ${PREFIJO}_sem -f db/pruebas-sync.sql
 
-paso "7. Flota de demostración (make demo), cargada dos veces"
+paso "7. Consultas del piloto (db/pruebas-piloto.sql)"
+"${PSQL[@]}" -d ${PREFIJO}_sem -f db/pruebas-piloto.sql
+
+paso "8. Flota de demostración (make demo), cargada dos veces"
 for _ in 1 2; do "${PSQL[@]}" -d ${PREFIJO}_sem -f db/semillas/20_flota_demo.sql; done
-[ "$("${PSQL[@]}" -d ${PREFIJO}_sem -tAc "SELECT count(*) FROM tt.vehiculos WHERE id::text LIKE '00000000-0000-7000-8001-%'")" = 15 ] \
-  || { echo "ERROR: la flota de demostración debería tener 15 vehículos" >&2; exit 1; }
+[ "$("${PSQL[@]}" -d ${PREFIJO}_sem -tAc "SELECT count(*) FROM tt.vehiculos WHERE id::text LIKE '00000000-0000-7000-8001-%'")" = 17 ] \
+  || { echo "ERROR: la flota de demostración debería tener 17 vehículos" >&2; exit 1; }
 
 paso "TODO EN ORDEN"

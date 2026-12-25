@@ -51,11 +51,25 @@ Las correcciones se publican a la pista de pruebas como máximo una vez por sema
 | Métrica | Cómo se mide |
 | --- | --- |
 | % de intervenciones registradas | Registros en la app frente a las salidas de repuestos de bodega y las facturas de compra de los vehículos del piloto, revisadas en la visita semanal |
-| Tiempo de registro | La app guarda cuándo se abre y se guarda cada formulario; se calcula el promedio |
-| Errores de sincronización | Registros duplicados o con `por_revisar` en la base, y errores en Sentry |
+| Tiempo de registro | La app mide los segundos entre abrir y guardar cada formulario (cambio de pieza, tarea, inspección y novedad), también sin señal, y los envía con el registro. `make piloto` da por empresa el promedio, la mediana y cuántos pasan de 2 minutos |
+| Errores de sincronización | `make piloto` cuenta por empresa y semana los cambios rechazados y lo que quedó `por_revisar`. Lo que la base no guarda se revisa aparte (abajo) |
 | Novedades de conductores | Conteo de la tabla de novedades por vehículo |
 | Tareas detectadas a tiempo | Tareas que pasaron a rojo y se cerraron en menos de 3 días |
 | Satisfacción | Entrevista de cierre: ¿seguirían usando la app si se la quitamos mañana? |
+
+**Tiempo de registro.** El criterio de 2 minutos se lee en la fila `intervenciones`. Un formulario que se queda abierto mientras se hace otra cosa sube el promedio; por eso sale también la mediana. No se mide anotar un repuesto que ya estaba puesto, porque no es un trabajo. La consulta es `db/consultas/tiempo-de-registro.sql`.
+
+**Errores de sincronización.** No hay un servicio externo que reciba errores, como Sentry: exige una cuenta y enviar datos a un tercero, y esa decisión está pendiente. Hoy existe esto:
+
+| Qué falla | Dónde queda |
+| --- | --- |
+| Un cambio no cumple una regla | En `lotes_sync`, con el motivo de cada uno en `resultado`. La persona lo ve en "Por corregir" |
+| Dos piezas en una posición, o un kilometraje menor al vigente | El registro se guarda con `por_revisar` |
+| La API falla (error 500) | Solo en los registros del contenedor (`docker compose logs api`), que se pierden al recrearlo. La app reintenta sola |
+| El servidor no acepta el lote entero (400, 403, 409, 413 o 503) | En ninguna parte del servidor. Con 400 y 413, la app separa el lote y deja el registro que falla en "Por corregir"; con los demás, reintenta |
+| Una foto no se acepta, o la app se cierra por un error | En ninguna parte del servidor. La foto queda en el celular con su motivo |
+
+Por eso, en la visita semanal también se revisa en cada celular cuántos registros dice "por corregir" en Perfil. Los reenvíos no crean duplicados, porque cada registro tiene un id único. La base no detecta si una persona registra dos veces el mismo trabajo: eso se ve al comparar con repuestos y facturas. La consulta es `db/consultas/errores-de-sincronizacion.sql`.
 
 La medición contra repuestos y facturas reemplaza la doble anotación en papel, que cansa al taller y distorsiona el resultado.
 

@@ -77,6 +77,10 @@ export class AuthService {
   }
 
   async login(usuario: string, clave: string, dispositivoId: string | null, ip: string) {
+    return this.abrir(await this.identificar(usuario, clave, ip), dispositivoId);
+  }
+
+  private async identificar(usuario: string, clave: string, ip: string): Promise<FilaLogin> {
     const llaves: [string, number][] = [[`${usuario.toLowerCase()}|${ip}`, 10], [ip, 100]];
     this.exigirIntentos(llaves);
     const candidatos = await this.db.sinSesion<FilaLogin>(
@@ -93,7 +97,7 @@ export class AuthService {
     if (candidatos.length === 0) await argon2.verify(HASH_SEÑUELO, clave).catch(() => false);
     if (!encontrado) throw new UnauthorizedException('Usuario o clave incorrectos');
     this.devolverIntento(llaves);
-    return this.abrir(encontrado, dispositivoId);
+    return encontrado;
   }
 
   async loginGoogle(token: string, dispositivoId: string | null, ip: string) {
@@ -218,7 +222,22 @@ export class AuthService {
       throw new UnauthorizedException('Refresh token inválido o vencido');
     }
     if (c.typ !== 'refresh' || !c.jti) throw new UnauthorizedException('Se esperaba un refresh token');
+    const r = await this.rotar(c, this.config.graciaRefreshSegundos);
+    return this.emitir(r.sesion, r.refresh, r.usuario);
+  }
 
+  // Sesión para el Claude del usuario (RF-45). Queda junto a las demás: cambiar la clave o desactivar a la persona también la cierra.
+  async abrirConector(usuario: string, clave: string, ip: string): Promise<{ sesion: Sesion; id: string }> {
+    const u = await this.identificar(usuario, clave, ip);
+    if (u.rol !== 'jefe_taller' && u.rol !== 'administrador') {
+      throw new ForbiddenException('Solo el jefe de taller o el administrador pueden conectar Claude');
+    }
+    const sesion: Sesion = { usuarioId: u.id, empresaId: u.empresa_id, rol: u.rol, dispositivoId: null };
+    return { sesion, id: await this.db.enSesion(sesion, (c) => this.guardarRefresh(c, sesion, randomUUID())) };
+  }
+
+  // Cambia un token de renovación por el siguiente. Uno ya cambiado se acepta durante la gracia; después, cierra toda la familia.
+  async rotar(c: ContenidoToken, gracia: number) {
     // El usuario puede haber sido desactivado o cambiado de rol desde el último login.
     const sesionPrevia: Sesion = { usuarioId: c.sub, empresaId: c.emp, rol: c.rol, dispositivoId: c.dis };
     const r = await this.db.enSesion(sesionPrevia, async (cl) => {
@@ -226,7 +245,7 @@ export class AuthService {
         `SELECT familia, revocado_en IS NULL AND vence_en > now() AS vigente, usado_en IS NOT NULL AS usado,
                 usado_en > now() - make_interval(secs => $2) AS en_gracia
          FROM tt.refresh_tokens WHERE id = $1 FOR UPDATE`,
-        [c.jti, this.config.graciaRefreshSegundos],
+        [c.jti, gracia],
       )).rows[0];
       if (!t?.vigente) return null;
       if (t.usado && !t.en_gracia) {
@@ -245,7 +264,7 @@ export class AuthService {
     });
     // Fuera de la transacción: lanzar adentro desharía la revocación.
     if (!r) throw new UnauthorizedException('La sesión terminó. Inicie sesión otra vez.');
-    return this.emitir({ ...sesionPrevia, rol: r.u.rol }, r.refresh, r.u);
+    return { sesion: { ...sesionPrevia, rol: r.u.rol as Rol }, refresh: r.refresh, usuario: r.u };
   }
 
   async cerrar(sesion: Sesion) {

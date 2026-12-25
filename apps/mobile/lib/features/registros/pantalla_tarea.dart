@@ -67,6 +67,7 @@ class PantallaTarea extends ConsumerStatefulWidget {
 }
 
 class _PantallaTareaState extends ConsumerState<PantallaTarea> {
+  final _abierto = DateTime.now();
   TareasAbiertasResult? _tarea;
   List<DatoRequerido> _datos = const [];
   final _campos = <String, TextEditingController>{};
@@ -128,6 +129,7 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
           'km': km,
           'realizado_en': ahora,
           'realizado_por': usuario,
+          'segundos_registro': ?segundosDesde(_abierto),
           'resultado': _resultado,
           'mediciones': mediciones,
           if (notas.isNotEmpty) 'observaciones': notas,

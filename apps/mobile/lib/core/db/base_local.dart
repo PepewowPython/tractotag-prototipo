@@ -65,7 +65,7 @@ class BaseLocal extends _$BaseLocal {
   static const _propias = {'outbox', 'estado_sync', 'fotos_pendientes', 'avisados'};
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -89,6 +89,11 @@ class BaseLocal extends _$BaseLocal {
         await m.addColumn(vehiculos, vehiculos.frenos);
         await m.addColumn(vehiculos, vehiculos.motor);
         await m.addColumn(plantillasTarea, plantillasTarea.aplicaA);
+      }
+      // 6: cuánto se demoró cada registro (RNF-03).
+      if (desde < 6) {
+        await m.addColumn(intervenciones, intervenciones.segundosRegistro);
+        await m.addColumn(novedades, novedades.segundosRegistro);
       }
     },
   );

@@ -52,4 +52,22 @@ ver '412.500 km'; foto 4-guardado
 sleep 1
 abrir
 ver '412.500 km'; foto 5-otra-vez
+# Lo que solo tiene la demostración (CAM-11): el aviso de ejemplo, trabajar sin señal, el reporte en pantalla y los pagos.
+tocar 'Perfil'
+tocar 'Ver un aviso de ejemplo'
+"${ADB[@]}" shell input keyevent 3 # sale de la app: así llega el aviso
+for _ in $(seq 20); do "${ADB[@]}" shell dumpsys notification --noredact | grep -q "pkg=$APP" && break; sleep 1; done
+"${ADB[@]}" shell dumpsys notification --noredact | grep -q "pkg=$APP" || fallar "no llegó el aviso de ejemplo"
+abrir
+tocar 'Simular que no hay señal'
+ver 'Por enviar'
+tocar 'Flota'; tocar 'TFA 210'; tocar 'Actualizar kilometraje'; tocar 'Solo lo recorrido'
+sleep 2; "${ADB[@]}" shell input text 200; sleep 1
+if "${ADB[@]}" shell dumpsys input_method | grep -q 'mInputShown=true'; then "${ADB[@]}" shell input keyevent 4; sleep 1; fi
+tocar 'content-desc="Guardar"'
+ver '845.400 km'
+tocar 'Volver'; tocar 'Perfil'; ver '1 por enviar'; foto 6-sin-senal
+tocar 'Simular que no hay señal'
+for _ in $(seq 20); do pantalla && ! grep -q '1 por enviar' "$SALIDA/pantalla.xml" && break; sleep 1; done
+! grep -q '1 por enviar' "$SALIDA/pantalla.xml" || fallar "lo guardado sin señal no se envió al volver"
 echo "Todo pasó."

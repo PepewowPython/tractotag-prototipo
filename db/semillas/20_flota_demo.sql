@@ -35,16 +35,21 @@ SELECT * FROM (VALUES
   (212, 'remolque', 'R91002', 'Remolques Z', 'Furgón',     2019, 401000, NULL, 202),
   (213, 'remolque', 'R91003', 'Remolques Q', 'Estacas',    2021, 198000, NULL, 203),
   (214, 'remolque', 'R91004', 'Remolques Q', 'Cisterna',   2017, 555000, NULL, 206),
-  (215, 'remolque', 'R91005', 'Remolques Q', 'Portacontenedor', 2023, 90500, NULL, NULL),
+  (215, 'remolque', 'R91005', 'Remolques Q', 'Portacontenedor', 2023, 90500, NULL, 204),
   (221, 'camion', 'CMA110', 'Marca D', 'Modelo L', 2021, 128400, NULL, NULL),
   (222, 'camion', 'CMB220', 'Marca E', 'Modelo M', 2017, 356900, NULL, NULL),
+  (223, 'camion', 'CMC330', 'Marca D', 'Modelo F', 2020, 198700, NULL, NULL),
   (231, 'bus', 'BSA310', 'Marca F', 'Modelo R', 2020, 287300, NULL, NULL),
-  (232, 'bus', 'BSB420', 'Marca G', 'Modelo S', 2023,  74100, NULL, NULL)
+  (232, 'bus', 'BSB420', 'Marca G', 'Modelo S', 2023,  74100, NULL, NULL),
+  (233, 'bus', 'BSC530', 'Marca F', 'Modelo T', 2019, 498200, NULL, NULL)
 ) AS x(n, tipo, placa, marca, modelo, anio, km, conductor, tracto);
 
--- Ejes, suspensión, frenos y combustible de los que no son 3S2 de ballesta (RF-27, RF-37).
+-- Ejes, suspensión, frenos y combustible de los que no son 3S2 de ballesta (RF-27, RF-37). Va desde el registro: cambiarlo
+-- después programaría las tareas nuevas antes de tener kilometraje, y saldrían vencidas por todo lo rodado.
 CREATE TEMP TABLE equipo ON COMMIT DROP AS
-SELECT * FROM (VALUES (221, 'C2S', 'ballesta', 'hidraulico', 'diesel'), (222, 'C3', 'ballesta', 'aire', 'diesel'),
+SELECT * FROM (VALUES (202, '3S2', 'neumatica', 'aire', 'diesel'), (203, '3S2', 'neumatica', 'aire', 'diesel'),
+  (205, '3S2', 'neumatica', 'aire', 'gas'), (213, '3S2', 'neumatica', 'aire', 'diesel'), (215, 'S3', 'ballesta', 'aire', 'diesel'), (223, 'C2', 'ballesta', 'aire', 'diesel'), (233, 'B3', 'neumatica', 'aire', 'diesel'),
+  (221, 'C2S', 'ballesta', 'hidraulico', 'diesel'), (222, 'C3', 'ballesta', 'aire', 'diesel'),
   (231, 'B2', 'neumatica', 'aire', 'gas'), (232, 'B2S', 'ballesta', 'hidraulico', 'gasolina')) AS x(n, ejes, suspension, frenos, combustible);
 
 INSERT INTO vehiculos (id, empresa_id, tipo, placa, marca, modelo, anio, configuracion, suspension, frenos, combustible, conductor_id, creado_por)
@@ -52,13 +57,14 @@ SELECT pg_temp.demo(f.n), e.id, f.tipo::tipo_unidad, f.placa, f.marca, f.modelo,
        coalesce(q.frenos, 'aire'), coalesce(q.combustible, 'diesel'), pg_temp.demo(f.conductor), e.jefe
 FROM flota f LEFT JOIN equipo q ON q.n = f.n CROSS JOIN e ON CONFLICT (id) DO NOTHING;
 
--- Unos llevan bolsas de aire atrás y uno es a gas: así se ven los diagramas distintos (RF-27).
-UPDATE vehiculos v SET suspension = 'neumatica', combustible = CASE WHEN f.n = 205 THEN 'gas' ELSE 'diesel' END
-FROM flota f WHERE v.id = pg_temp.demo(f.n) AND f.n IN (202, 203, 205, 213) AND v.suspension <> 'neumatica';
+-- El cambio de aceite también vence por horas de motor, para mostrarlo (RF-13). El número es de ejemplo: cada empresa pone el suyo.
+UPDATE plantillas_tarea t SET intervalo_horas = 500 FROM e WHERE t.empresa_id = e.id AND t.codigo = 'T-ACE-MOT' AND t.intervalo_horas IS NULL;
 
 -- Un año de kilometrajes, uno por mes. El último es el de hoy.
-INSERT INTO lecturas_km (id, empresa_id, vehiculo_id, km, leido_en, creado_por)
-SELECT pg_temp.demo(f.n * 100 + m), e.id, pg_temp.demo(f.n), f.km - m * 7300, now() - make_interval(months => m), e.jefe
+-- Cinco llevan también las horas del motor (RF-35).
+INSERT INTO lecturas_km (id, empresa_id, vehiculo_id, km, horas, leido_en, creado_por)
+SELECT pg_temp.demo(f.n * 100 + m), e.id, pg_temp.demo(f.n), f.km - m * 7300,
+       CASE WHEN f.n IN (201, 202, 203, 206, 233) THEN (f.km - m * 7300) / 48 END, now() - make_interval(months => m), e.jefe
 FROM flota f, e, generate_series(11, 0, -1) m WHERE f.km - m * 7300 > 0 ON CONFLICT (id) DO NOTHING;
 
 DO $$ DECLARE v uuid; BEGIN
@@ -153,7 +159,8 @@ INSERT INTO novedades (id, empresa_id, vehiculo_id, descripcion, km, reportado_e
 SELECT pg_temp.demo(90000 + x.k), e.id, pg_temp.demo(x.v), x.descripcion, f.km, now() - make_interval(hours => x.horas), pg_temp.demo(x.quien)
 FROM (VALUES (1, 201, 'Suspensión: suena la trasera derecha al pasar policías acostados', 20, 103),
              (2, 202, 'Luces: stop izquierdo intermitente', 50, 104),
-             (3, 203, 'Frenos: pierde aire cuando está parqueado', 5, 105)) AS x(k, v, descripcion, horas, quien)
+             (3, 203, 'Frenos: pierde aire cuando está parqueado', 5, 105),
+             (4, 202, 'Luz del tablero: Revisar motor (ámbar). SPN 110 FMI 16, Temperatura del refrigerante: por encima de lo normal, nivel moderado', 3, 104)) AS x(k, v, descripcion, horas, quien)
 JOIN e ON true JOIN flota f ON f.n = x.v ON CONFLICT (id) DO NOTHING;
 
 COMMIT;

@@ -1,16 +1,16 @@
 # Tractotag — Registro de decisiones de arquitectura (ADR)
 
-28 de noviembre de 2026 · actualizado el 24 de diciembre de 2026 (ADR 023)
+28 de noviembre de 2026 · comparado con el código el 25 de diciembre de 2026 (hasta la ADR 028)
 
-Cada decisión técnica importante queda aquí con su contexto, lo que se descartó y lo que implica. Una decisión no se borra: si cambia, se marca como reemplazada y se agrega una nueva.
+Cada decisión técnica importante queda aquí con su contexto, lo que se descartó y lo que implica. Una decisión no se borra: si cambia, se marca como reemplazada y se agrega una nueva. Si lo construido se apartó de ella, lo dice el párrafo **Cómo quedó**.
 
 ## Índice
 
-La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo. Las decisiones 004 y 008 fueron reemplazadas por la 009 y la 010 después de revisar la arquitectura.
+**En uso, por confirmar** quiere decir que ya está en el código y falta que el dueño del proyecto la apruebe. Las decisiones 004 y 008 fueron reemplazadas por la 009 y la 010; de la 009, la 012 aplazó Kysely y pg-boss.
 
 | ADR | Decisión | Estado |
 | --- | --- | --- |
-| 001 | La app móvil se hace en Flutter | Propuesta |
+| 001 | La app móvil se hace en Flutter | En uso, por confirmar |
 | 002 | La app trabaja primero sobre SQLite local (offline-first) | Aceptada |
 | 003 | Sincronización con hechos que solo se agregan, cola de salida y UUIDv7 | Aceptada |
 | 004 | Backend como monolito modular en NestJS | Reemplazada por 009 |
@@ -18,24 +18,26 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 | 006 | Diagrama 2D desde plantillas JSON por configuración de ejes | Aceptada |
 | 007 | Fotos en un bucket privado con URLs firmadas | Aceptada |
 | 008 | Servicios gestionados en la nube con contenedores | Reemplazada por 010 |
-| 009 | NestJS con Kysely, pg-boss y migraciones en SQL con dbmate | Aceptada |
+| 009 | NestJS con Kysely, pg-boss y migraciones en SQL con dbmate | Aceptada en parte: sin Kysely ni pg-boss (ADR 012) |
 | 010 | Google Cloud, sin Redis, cuando haya un cliente | Aceptada (región pendiente) |
 | 011 | Semana S0 y desarrollo a costo cero hasta la primera carta de intención | Aceptada |
-| 012 | Las reglas y los permisos de la sincronización viven en PostgreSQL | Propuesta |
-| 013 | Las horas de motor viajan en la lectura de kilometraje | Propuesta |
-| 014 | Los avisos salen del celular, no de Firebase, mientras no haya nube | Propuesta |
-| 015 | En una edición simultánea gana, por campo, el cambio que se hizo más tarde | Propuesta |
-| 016 | Google confirma quién es la persona, pero no decide su empresa | Propuesta |
-| 017 | El plan individual es una empresa de una sola persona | Propuesta |
+| 012 | Las reglas y los permisos de la sincronización viven en PostgreSQL | En uso, por confirmar |
+| 013 | Las horas de motor viajan en la lectura de kilometraje | En uso, por confirmar |
+| 014 | Los avisos salen del celular, no de Firebase, mientras no haya nube | En uso, por confirmar |
+| 015 | En una edición simultánea gana, por campo, el cambio que se hizo más tarde | En uso, por confirmar |
+| 016 | Google confirma quién es la persona, pero no decide su empresa | En uso, por confirmar |
+| 017 | El plan individual es una empresa de una sola persona | En uso, por confirmar |
 | 018 | La demo es otra versión de la misma app, no un plan | Aceptada |
 | 019 | El equipo del vehículo decide sus posiciones | Aceptada |
 | 020 | El desgaste se guarda siempre y se comparte solo con permiso | En exploración |
 | 021 | La app avisa que hay una versión nueva; Android la instala | Aceptada |
 | 022 | Camiones y buses con el mismo modelo | Aceptada |
 | 023 | Torques y compatibilidad con fuente, o no se muestran | Aceptada |
-| 024 | Cada cuenta se identifica con su NIT o su documento, y el registro nace apagado | Propuesta |
-| 025 | Las traducciones van dentro de la app, con el español como llave | Aplicada, por confirmar |
-| 026 | Borrar una persona la vuelve anónima; borrar una cuenta la elimina completa | Aplicada, por confirmar |
+| 024 | Cada cuenta se identifica con su NIT o su documento, y el registro nace apagado | En uso, por confirmar |
+| 025 | Las traducciones van dentro de la app, con el español como llave | En uso, por confirmar |
+| 026 | Borrar una persona la vuelve anónima; borrar una cuenta la elimina completa | En uso, por confirmar |
+| 027 | Claude entra como conector del usuario, no como servicio de Tractotag | En uso, por confirmar |
+| 028 | El cobro se calcula en la base y el pago lo anota el dueño | Reglas aprobadas; la forma de hacerlo, por confirmar |
 
 ## ADR 001 — La app móvil se hace en Flutter
 
@@ -47,6 +49,8 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 **Consecuencias.** Un solo código para Android e iOS y un dibujo consistente entre equipos. El equipo debe aprender Dart si no lo conoce. Se revisa tras el prototipo de una semana.
 
+**Cómo quedó (25 de diciembre de 2026).** La app está hecha en Flutter con Riverpod y Drift, y el prototipo dejó de ser una semana de prueba. El proyecto de iPhone existe, pero no se ha probado en uno.
+
 ## ADR 002 — La app trabaja primero sobre SQLite local
 
 **Contexto.** En patios y carreteras la señal es mala. Si la app espera al servidor, el técnico deja de registrar.
@@ -56,6 +60,8 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 **Alternativas descartadas.** App en línea con caché: falla justo donde más se necesita.
 
 **Consecuencias.** Más trabajo de sincronización y de migraciones locales. A cambio, registrar nunca depende de la señal.
+
+**Cómo quedó (25 de diciembre de 2026).** Los trabajos, el kilometraje, las novedades, las piezas, las tareas y el catálogo se guardan sin señal. Registrar un vehículo, crear usuarios, pedir reportes y administrar la cuenta sí la necesitan.
 
 ## ADR 003 — Sincronización con hechos que solo se agregan
 
@@ -83,7 +89,7 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 **Contexto.** Los datos son relacionales (vehículo, posición, pieza, tarea) y hay reglas que no deben romperse, como "una pieza por posición". Varias empresas compartirán la plataforma.
 
-**Decisión.** PostgreSQL 16. Todas las tablas llevan `empresa_id` y políticas de Row Level Security. Las reglas críticas viven en la base: índices únicos parciales, triggers que impiden borrar hechos y que mantienen el kilometraje vigente. El esquema está en `db/schema.sql` y sus pruebas en `db/pruebas.sql` (7 pruebas que pasan).
+**Decisión.** PostgreSQL 16. Todas las tablas llevan `empresa_id` y políticas de Row Level Security. Las reglas críticas viven en la base: índices únicos parciales, triggers que impiden borrar hechos y que mantienen el kilometraje vigente. El esquema está en `db/schema.sql` y sus pruebas en `db/pruebas*.sql`, que corre `scripts/verificar-db.sh`.
 
 **Alternativas descartadas.** Una base por empresa: aislamiento fuerte, pero costosa de operar. MongoDB o Firestore: sincronización más fácil, pero las reglas quedan solo en el código.
 
@@ -93,11 +99,13 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 **Contexto.** Cada configuración de ejes tiene posiciones distintas, y se agregarán más (2S2, 3S3, suspensión neumática).
 
-**Decisión.** Cada configuración es un archivo JSON con sus posiciones, códigos y coordenadas (`plantillas/3s2.json`, 80 posiciones). Un solo componente dibuja cualquier plantilla. Los códigos siguen la forma `{unidad}{eje}-{lado}-{tipo}[-{sub}]`, por ejemplo `T2-I-LLA-EXT`. Las posiciones hijas, como grapas y bujes de una ballesta, se abren al tocar la posición padre.
+**Decisión.** Cada configuración es un archivo JSON con sus posiciones, códigos y coordenadas (`plantillas/`). Un solo componente dibuja cualquier plantilla. Los códigos siguen la forma `{unidad}{eje}-{lado}-{tipo}[-{sub}]`, por ejemplo `T2-I-LLA-EXT`. Las posiciones hijas, como grapas y bujes de una ballesta, se abren al tocar la posición padre.
 
 **Alternativas descartadas.** Dibujar cada configuración en código o con imágenes: cada nueva exige programar.
 
 **Consecuencias.** Agregar una configuración es agregar un archivo. Los códigos de posición son estables y sirven para reportes y QR.
+
+**Cómo quedó (25 de diciembre de 2026).** Hay ocho plantillas. `3s2.json` tiene 133 posiciones entre tractocamión y remolque, y cada vehículo usa las de su equipo (ADR 019). Una configuración nueva es casi solo un archivo: también hay que nombrarla en la app y permitirla en el conector.
 
 ## ADR 007 — Fotos en un bucket privado con URLs firmadas
 
@@ -108,6 +116,8 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 **Alternativas descartadas.** Subir por la API: duplica el tráfico y carga el servidor.
 
 **Consecuencias.** La subida de fotos va aparte de la sincronización de datos; un registro puede existir antes que su foto (`subida = false`).
+
+**Cómo quedó (25 de diciembre de 2026).** Las direcciones firmadas, los 10 minutos y los 500 KB están en uso, pero no hay bucket: los archivos se guardan en una carpeta del servidor y los recibe la misma API. Al pasar a Cloud Storage cambia `almacen.service.ts`.
 
 ## ADR 008 — Servicios gestionados con contenedores
 
@@ -136,6 +146,8 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 **Consecuencias.** Un componente menos. Las consultas se escriben más cerca del SQL. La prueba de aislamiento con 50 peticiones concurrentes de dos empresas se hace en el día 2 de S0; si falla, se corrige antes de S1.
 
+**Cómo quedó (25 de diciembre de 2026).** Se usan NestJS, `pg`, dbmate y el usuario `tt_api`. Kysely y pg-boss no están instalados (ADR 012); los reportes se generan en una cola en memoria que se pierde si el servidor se reinicia, y el que quede a medias se marca como fallido. La prueba de aislamiento pasa (`api-aislamiento`).
+
 ## ADR 010 — Google Cloud, sin Redis, cuando haya un cliente
 
 **Contexto.** La ADR 008 dejó el proveedor sin elegir. La app ya usa Firebase para notificaciones y para distribuir el APK.
@@ -145,6 +157,8 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 **Alternativas descartadas.** AWS o Azure: igual de válidos, pero separan la cuenta de Firebase. Un servidor virtual administrado a mano: más barato, pero no hay quién lo opere.
 
 **Consecuencias.** Hay que cotizar la nube mínima (se revisa la arquitectura si pasa de 2.000.000 COP al mes). Docker permite cambiar de proveedor si la cotización no cierra.
+
+**Cómo quedó (25 de diciembre de 2026).** No hay nada contratado. La app no usa Firebase: los avisos salen del celular (ADR 014) y el APK de la demo se descarga de GitHub (ADR 018).
 
 ## ADR 011 — Semana S0 y desarrollo a costo cero hasta la primera carta de intención
 
@@ -162,6 +176,8 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 **Consecuencias.** S0 no mide la latencia de la red ni el costo de la nube; esas cifras siguen como supuestos hasta la cotización. Los cortes de red se prueban con el modo avión del celular contra la API local. Cuando llegue la primera carta, se crea el ambiente de staging según la ADR 010.
 
+**Cómo quedó (25 de diciembre de 2026).** Sigue sin haber carta de intención ni nube pagada, y los datos siguen siendo ficticios. El desarrollo sí continuó más allá de S0, a costo cero, sin esperar las 3 cartas. La prueba en un Android de gama baja está pendiente: solo se ha probado en emulador.
+
 ## ADR 012 — Las reglas y los permisos de la sincronización viven en PostgreSQL
 
 **Estado.** Propuesta el 20 de diciembre de 2026. Describe cómo quedó construido; falta confirmarla.
@@ -173,7 +189,7 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 - `tt.sync_push` aplica los permisos por rol y la autoría. La API repite los permisos en sus rutas en línea.
 - Los efectos de un hecho (cerrar la tarea, programar la siguiente, crear el requinteo, cambiar el estado de la pieza) son triggers que corren en la misma transacción.
 - La API usa `pg` con SQL parametrizado. Kysely (ADR 009) se aplaza hasta que haya consultas que justifiquen los tipos generados.
-- pg-boss queda para lo que sale de la base: notificaciones, reportes y avisos diarios.
+- pg-boss se reserva para lo que sale de la base, como notificaciones y reportes. Todavía no está instalado.
 
 **Alternativas descartadas.** Reglas en TypeScript: habría que recorrer los lotes fuera de la base y cuidar la concurrencia a mano. Recalcular con una cola: deja un momento en que el trabajo está hecho y la tarea sigue pendiente.
 
@@ -187,7 +203,7 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 **Decisión.**
 
-- `lecturas_km` lleva un campo opcional `horas`: quien lee el tablero anota los dos números a la vez. Solo aplica a tractocamiones.
+- `lecturas_km` lleva un campo opcional `horas`: quien lee el tablero anota los dos números a la vez. Aplica a todo vehículo con motor; al principio, solo a tractocamiones (ADR 022).
 - El vehículo guarda las últimas en `horas_actual`. Vacío significa que nunca se han leído, y entonces nada vence por horas.
 - La primera lectura de horas programa las tareas por horas de ese vehículo desde ese valor.
 - Si las horas o el kilometraje bajan, la lectura completa queda por revisar, como en RN-03.
@@ -250,7 +266,7 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 ## ADR 017 — El plan individual es una empresa de una sola persona
 
-**Estado.** Propuesta el 22 de diciembre de 2026. Describe cómo quedó construido; falta confirmarla y fijar el precio.
+**Estado.** Propuesta el 22 de diciembre de 2026. Describe cómo quedó construido; falta confirmarla. El precio lo puso el dueño el 24 de diciembre: $ 60.000 al mes.
 
 **Contexto.** Se pidió que quien maneja su propio camión pueda usar Tractotag sin pertenecer a una empresa. Hasta ahora las empresas solo se creaban a mano en la base.
 
@@ -263,7 +279,7 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 **Alternativas descartadas.** Un rol nuevo `propietario`: obliga a revisar cada permiso de la base, la API y la app para terminar con casi los mismos del jefe. Registro con teléfono y contraseña: sin administrador ni SMS pagados, quien olvide la clave pierde el acceso, y cualquiera podría registrar un número ajeno.
 
-**Consecuencias.** Hereda el aislamiento entre empresas ya probado. Pasar a plan de empresa es cambiar `plan` y nombrar un administrador; hoy se hace a mano en la base. Cuesta $ 60.000 al mes, pero el cobro no está programado y el período de prueba está por decidir. Desde la ADR 022 el vehículo también puede ser un camión o un bus. En este plan Tractotag trata directamente los datos de la persona, sin una empresa cliente en medio: el abogado debe revisarlo. Borrar la cuenta desde la app pasa a ser obligatorio en Google Play y todavía falta.
+**Consecuencias.** Hereda el aislamiento entre empresas ya probado. Pasar a plan de empresa es cambiar `plan` y nombrar un administrador; hoy se hace a mano en la base. Cuesta $ 60.000 al mes, con 30 días de prueba; el cobro está hecho y apagado (ADR 028). Desde la ADR 022 el vehículo también puede ser un camión o un bus. En este plan Tractotag trata directamente los datos de la persona, sin una empresa cliente en medio: el abogado debe revisarlo. Google Play exige poder borrar la cuenta desde la app: ya se puede (ADR 026).
 
 ## ADR 018 — La demo es otra versión de la misma app, no un plan
 
@@ -278,6 +294,7 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 - Se instala con otro nombre e identificador, al lado de la app completa, y dice en pantalla que los datos son ficticios.
 - El código está en los dos repositorios. El APK y la página de descarga se publican solo desde el público.
 - No es un plan de suscripción. Los planes son `empresas.plan`, dentro de la app completa (ADR 017).
+- Lo que hace el servidor se muestra sin fingir que ocurrió: el reporte se arma en pantalla, el cobro es de ejemplo, y crear o borrar una cuenta dice que no cambió nada (CAM-11).
 
 **Alternativas descartadas.** Publicar el servidor para mostrarla: tiene costo y no hay carta de intención. Mantener la demo como una app aparte: cada cambio se haría dos veces.
 
@@ -315,7 +332,7 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 **Alternativas descartadas.** Descargar e instalar desde la app: exige el permiso de instalar paquetes, que Google Play restringe.
 
-**Consecuencias.** Android solo instala encima si las dos versiones tienen la misma firma. La llave va en los secretos de GitHub y la crea el dueño con `scripts/crear-llave-demo.sh`; mientras falte, el aviso explica que hay que desinstalar primero.
+**Consecuencias.** Android solo instala encima si las dos versiones tienen la misma firma. La demo ya se firma con una llave fija, guardada en los secretos de GitHub y creada con `scripts/crear-llave-demo.sh`. Quien tenga una demo anterior a esa llave debe desinstalarla primero. Falta crear la llave de la app definitiva.
 
 ## ADR 022 — Camiones y buses con el mismo modelo
 
@@ -327,7 +344,7 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 
 **Alternativas descartadas.** Un catálogo por tipo de vehículo: casi todas las tareas se repetirían. Una app para buses: duplica todo.
 
-**Consecuencias.** El diagrama del bus dibuja el motor atrás; en los que lo llevan adelante cambia el dibujo, no las piezas. No hay vehículos eléctricos, articulados ni otras combinaciones de remolque. El plan individual permite un vehículo con motor, sea cual sea.
+**Consecuencias.** El diagrama del bus dibuja el motor atrás; en los que lo llevan adelante cambia el dibujo, no las piezas. No hay vehículos eléctricos ni articulados. Los remolques pueden ser de 2 o 3 ejes; faltan los de 1 y los tractocamiones de 2 (CAM-07). El plan individual permite un vehículo con motor, sea cual sea.
 
 ## ADR 023 — Torques y compatibilidad con fuente, o no se muestran
 
@@ -391,3 +408,32 @@ La decisión 001 queda como propuesta hasta confirmar la experiencia del equipo.
 **Alternativas descartadas.** Borrar también los trabajos de la persona: deja huecos en el mantenimiento de una empresa que no lo pidió. Impedir que el único administrador se vaya: las tiendas no lo aceptan. Esperar unos días antes de borrar: protege de un arrepentimiento, pero necesita un proceso que corra solo y conserva los datos de quien ya pidió borrarlos.
 
 **Consecuencias.** No se puede deshacer sin una copia de seguridad, y al restaurar una copia hay que repetir los borrados posteriores. Quien tenga la contraseña del único administrador puede borrar la empresa. Una tabla nueva con `empresa_id` debe agregarse a la función; una prueba falla si se olvida.
+
+## ADR 027 — Claude entra como conector del usuario, no como servicio de Tractotag
+
+**Estado.** El conector lo pidió el dueño del proyecto el 25 de diciembre de 2026. Cómo hacerlo lo propuso Claude, está en el código y falta que el dueño lo confirme y probarlo con un Claude real.
+
+**Contexto.** Registrar una flota a mano es lento y las empresas ya la tienen en Excel. Muchos dueños ya usan Claude.
+
+**Decisión.** Tractotag ofrece un servidor MCP en la misma API, con su propio permiso (OAuth 2.1 con PKCE). El usuario conecta su Claude y este usa el registro de vehículos de siempre. El registro de clientes no se guarda: el identificador va firmado y solo admite volver a `claude.ai` o al propio computador.
+
+**Alternativas descartadas.** Leer el Excel en el servidor con una llave de Claude: Tractotag paga cada lectura, guarda un secreto y envía los datos a un tercero en nombre del cliente. Pedirle al usuario una clave de API para pegarla en Claude: queda escrita en la conversación. Un servicio de identidad externo: otro proveedor y otro costo para tres herramientas.
+
+**Consecuencias.** Hace falta el servidor en internet con `https`. Quien tenga el Claude conectado de otra persona puede registrar vehículos en su nombre, y cada vehículo activo se cobra. Conectar un programa distinto de Claude exige agregar su dirección de regreso.
+
+## ADR 028 — El cobro se calcula en la base y el pago lo anota el dueño
+
+**Estado.** Los precios y las reglas los aprobó el dueño del proyecto el 24 y el 25 de diciembre de 2026 (CAM-03). Cómo hacerlo lo propuso Claude, está en el código y falta que el dueño lo confirme.
+
+**Contexto.** Se cobra por vehículo activo, también los que entran a mitad de mes, y un celular puede enviar registros días después. No hay empresa constituida ni pasarela de pagos.
+
+**Decisión.**
+
+- La base guarda cuándo estuvo activo cada vehículo, calcula el cobro del día 1 y lo deja fijo. La aplicación solo puede leerlo.
+- El dueño confirma cada pago con `make pago`. No se guarda ningún dato bancario.
+- Una cuenta atrasada recibe 402 al registrar. Puede ver, descargar y borrar su cuenta, y lo guardado sin señal espera en el celular.
+- Todo está apagado hasta poner `COBROS=1`.
+
+**Alternativas descartadas.** Calcularlo en la API: un error o un acceso indebido podría cambiar lo cobrado. Cobrar al agregar cada vehículo: muchos pagos pequeños. Bloquear la cuenta completa: deja a la empresa sin su historial de mantenimiento.
+
+**Consecuencias.** Anotar pagos a mano sirve para pocos clientes. El siguiente paso es una pasarela con PSE, que tampoco dejaría datos bancarios en Tractotag. Faltan la facturación y confirmar el IVA con el contador.

@@ -23,6 +23,7 @@ class PantallaInspeccion extends ConsumerStatefulWidget {
 }
 
 class _PantallaInspeccionState extends ConsumerState<PantallaInspeccion> {
+  final _abierto = DateTime.now();
   late final Future<Posicione?> _posicion = _leer();
   final _km = TextEditingController();
   final _notas = TextEditingController();
@@ -67,6 +68,7 @@ class _PantallaInspeccionState extends ConsumerState<PantallaInspeccion> {
           'km': km,
           'realizado_en': ahora,
           'realizado_por': usuario,
+          'segundos_registro': ?segundosDesde(_abierto),
           'resultado': _resultado,
           if (notas.isNotEmpty) 'observaciones': notas,
         }),

@@ -58,6 +58,8 @@ void main() {
       'ALTER TABLE plantillas_tarea DROP COLUMN aplica_a',
       'ALTER TABLE tareas_programadas DROP COLUMN motivo_cancelacion',
       'ALTER TABLE empresas DROP COLUMN comparte_desgaste',
+      'ALTER TABLE intervenciones DROP COLUMN segundos_registro',
+      'ALTER TABLE novedades DROP COLUMN segundos_registro',
       'ALTER TABLE vehiculos DROP COLUMN horas_actual',
       'ALTER TABLE lecturas_km DROP COLUMN horas',
       'ALTER TABLE tareas_programadas DROP COLUMN vence_horas',
@@ -72,6 +74,7 @@ void main() {
     expect((await base.select(base.lecturasKm).getSingle()).horas, isNull);
     expect(await base.select(base.avisados).get(), isEmpty);
     expect(await base.flota().get(), isEmpty);
+    await base.customSelect('SELECT i.segundos_registro, n.segundos_registro FROM intervenciones i, novedades n').get();
     await base.close();
   });
 

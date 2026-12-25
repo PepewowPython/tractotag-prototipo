@@ -14,7 +14,7 @@ De los 31 requerimientos funcionales del MVP (los 18 iniciales, RF-21 y 12 agreg
 | RF-01 Vehículos | Cumple | El jefe y el administrador registran, editan, dan de baja y reactivan desde la app (`app-pruebas`, `app-api`). Registrar necesita señal, porque el servidor crea las posiciones y las primeras tareas; lo demás, no |
 | RF-02 Acoples | Cumple | Enganchar, cambiar y soltar sin señal; un remolque nunca queda en dos tractos (`app-pruebas`, `app-api`). El diagrama muestra el remolque |
 | RF-03 Kilometraje | Cumple | En línea rechaza un valor menor; sin señal lo deja por revisar y los vencimientos se recalculan (`api-reglas`, `app-api`) |
-| RF-04 Diagrama | Cumple | Dibuja el 3S2 y seis configuraciones de camión y bus; se toca por eje y abre la pieza instalada y sus trabajos (`app-pruebas`). Falta medir el tiempo (RNF-06) |
+| RF-04 Diagrama | Cumple | Dibuja el 3S2, el remolque de 3 ejes y seis configuraciones de camión y bus; se toca por eje y abre la pieza instalada y sus trabajos (`app-pruebas`). Falta medir el tiempo en un celular (RNF-06) |
 | RF-05 Colores | Cumple | Los mismos colores que `estado_posiciones` (`app-pruebas`, `app-api`) |
 | RF-07 Catálogo | Cumple | El administrador edita y agrega tareas con su intervalo y clases de pieza, sin señal (`app-pruebas`). Una tarea nueva se programa en toda la flota (`api-roles`). Los intervalos son por km, días u horas de motor |
 | RF-08 Piezas | Cumple | Se registran en bodega con marca, proveedor, lote, costo y fecha, o al instalarlas; se buscan por código, marca o clase y tienen ficha (`app-pruebas`, `app-api`) |
@@ -43,19 +43,23 @@ De los 31 requerimientos funcionales del MVP (los 18 iniciales, RF-21 y 12 agreg
 | RF-38 Ficha técnica | Parcial | Torque del modelo al requintar, intervalos de 5 motores, repuestos compatibles y duración esperada (`app-pruebas`). Faltan torques importantes: las grapas de Kenworth, Volvo e International y todo lo de Hino, JAC, Foton, Scania y Mercedes-Benz ([lista](repuestos-y-modelos.md)) |
 | RF-39 Luces y códigos | Cumple | 11 luces y 34 códigos con fuente ([lista](repuestos-y-modelos.md)), sin señal (`app-pruebas`). La persona los escribe: la app no se conecta al motor. Vienen de Cummins y Freightliner; otras marcas pueden cambiar |
 
-RF-29 (datos de desgaste) está en exploración: la base guarda la duración y el administrador da o retira el permiso, pero no se vende nada ni hay a quién.
+RF-29 (datos de desgaste) está en exploración: la base guarda la duración y el administrador da o retira el permiso, pero no se vende nada ni hay a quién (análisis).
 
 También hay un plan individual (RF-34) para quien maneja su propio camión, con registro por Google (`api-google`, `app-pruebas`, ADR 017). Está apagado hasta configurar `GOOGLE_CLIENT_ID` y falta probarlo con una cuenta real.
 
-La app está en español, inglés, portugués, alemán y francés (RF-41, `app-pruebas`, ADR 025). Las traducciones las hizo Claude: falta que las lea alguien que hable cada idioma y conozca de camiones, empezando por las luces y las tareas. Los mensajes del servidor, los reportes y la política siguen en español.
+La app está en español, inglés, portugués, alemán y francés (RF-41, `app-pruebas`, ADR 025). Las traducciones las hizo Claude: falta que las lea alguien que hable cada idioma y conozca de camiones, empezando por las luces y las tareas. Los mensajes del servidor, los reportes y la política siguen en español (CAM-01).
 
 Las cuentas se crean desde la app: la de empresa con NIT y la personal con documento (RF-40, `api-registro`, `api-google`, `app-pruebas`, ADR 024). El registro con contraseña está apagado salvo con `REGISTRO_ABIERTO=1`: falta comprobar el correo y cerrar los puntos legales antes de encenderlo en público.
 
-Cada quien puede borrar su cuenta desde Perfil o desde la página `/borrar-cuenta` del servidor (RF-42, `verificar-db`, `api-registro`, `api-google`, `app-pruebas`, `app-api`, ADR 026). A quien trabaja en una empresa se le quitan los datos y quedan sus trabajos; un plan personal o el único administrador borran todo. Falta que lo revise un abogado.
+Cada quien puede borrar su cuenta desde Perfil o desde la página `/borrar-cuenta` del servidor (RF-42, `verificar-db`, `api-registro`, `api-google`, `app-pruebas`, `app-api`, ADR 026). A quien trabaja en una empresa se le quitan los datos y quedan sus trabajos; un plan personal o el único administrador borran todo. Falta que lo revise un abogado (CAM-02).
 
-La base guarda cuándo estuvo activo cada vehículo y cuántos hubo cada día, para saber qué cobrar (RF-43, `verificar-db`). También calcula lo que paga cada cuenta el día 1 (`db/cobro.sql`). La app no muestra ni recibe pagos: faltan decisiones del dueño.
+La base guarda cuándo estuvo activo cada vehículo y cuántos hubo cada día, para saber qué cobrar (RF-43, `verificar-db`). También calcula lo que paga cada cuenta el día 1 (`db/cobro.sql`).
 
-RF-21 entró al MVP después de la propuesta. De RF-06 faltan las otras combinaciones de remolque (2S2, 3S3). RF-17, el checklist de RF-18, el resto de RF-20, RF-24 y RF-25 son de la fase Crecimiento y no se han empezado.
+El usuario puede conectar su propio Claude y pedirle que registre la flota desde un Excel (RF-45, `api-conector`, ADR 027). Falta el servidor en internet y probarlo con un Claude real.
+
+La prueba gratis, el pago mensual o anual y el límite a quien no paga ya están (RF-44, `verificar-db`, `api-cobros`, `app-pruebas`), apagados hasta poner `COBROS=1`. El dueño anota cada pago con `make pago`; el pago automático por PSE necesita una cuenta en una pasarela. Falta probarlo en un celular y que el contador confirme el IVA (CAM-03).
+
+RF-21 entró al MVP después de la propuesta. De RF-06 ya están los remolques de 3 ejes (3S3); falta el tractocamión de 2 ejes (2S2). RF-17, el checklist de RF-18, el resto de RF-20, RF-24 y RF-25 son de la fase Crecimiento y no se han empezado.
 
 ## Reglas de negocio
 
@@ -82,10 +86,10 @@ RF-21 entró al MVP después de la propuesta. De RF-06 faltan las otras combinac
 | --- | --- | --- |
 | RNF-01 Sin conexión | Parcial | La app guarda, reenvía el mismo lote y no pierde la cola (`app-pruebas`, `app-api`). En emulador con Android 9 y 15, lo guardado sin señal llegó una sola vez después de cerrar la app y reconectar (`app-emulador`); falta en celulares |
 | RNF-02 Conflictos | Cumple | Por cada campo gana el cambio que se hizo más tarde, según la hora del celular; el otro queda en la bitácora (`db/pruebas-sync.sql`). La app no muestra que un cambio perdió, solo el valor vigente |
-| RNF-03 Menos de 2 minutos | Sin medir | Requiere técnicos usándola |
+| RNF-03 Menos de 2 minutos | Sin medir | La app ya guarda cuánto toma cada registro, también sin señal, y `make piloto` da el promedio y cuántos pasan de 2 minutos por empresa (`app-pruebas`, `app-api`, `api-reglas`, `verificar-db`). Faltan técnicos usándola |
 | RNF-04 Sol y guantes | Parcial | 48 px y contraste AA en flota y vehículo (`app-pruebas`); falta verla al sol |
 | RNF-05 Android 9 o superior | Parcial | Compila para Android 9. La prueba en emulador pasa en Android 9 y 15 (`app-emulador`); faltan 3 celulares |
-| RNF-06 Diagrama en 2 s | Sin medir | Requiere un celular de gama baja |
+| RNF-06 Diagrama en 2 s | Parcial | En el emulador, con 200 registros, 0,8 s la primera vez y 0,6 s las siguientes (`make medir-diagrama`). Con el procesador limitado, la primera ronda los 2 s: falta medirlo en un celular de gama baja (CAM-10) |
 | RNF-07 Fotos de menos de 500 KB | Parcial | La app reduce hasta quedar por debajo (`app-emulador`); falta ver la calidad con fotos reales |
 | RNF-08 Seguridad | Parcial | Contraseñas con Argon2id; HTTPS llega con el despliegue. Límite de intentos y sesiones que se pueden cerrar (`api-servidor`). Pentest sin hallazgos de alto riesgo; un 500 de bajo riesgo corregido ([pentest](pentest.md)) |
 | RNF-09 Trazabilidad | Cumple | Bitácora con usuario, fecha y valor anterior |

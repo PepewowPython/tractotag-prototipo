@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
+import '../../core/avisos/avisos.dart';
+import '../../core/avisos/segundo_plano.dart' show mostrarEjemplo;
+import '../../core/domain/vencimientos.dart' show placa;
 import 'actualizacion.dart';
 import 'pantalla_por_enviar.dart';
 import '../../core/idioma.dart';
@@ -56,6 +61,14 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
     await salirDeDemo(ref, reiniciar: reiniciar);
   }
 
+  void _avisoDeEjemplo() {
+    final v = ref.read(flotaProvider).value?.where((v) => v.pendientes.isNotEmpty).firstOrNull;
+    if (v == null) return;
+    final p = v.pendientes.first;
+    unawaited(mostrarEjemplo(Noticia(trDato(p.titulo), '${placa(v.datos.placa)}. ${p.detalle}')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('El aviso llega en 5 segundos. Puede salir de la app.'))));
+  }
+
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
@@ -90,9 +103,23 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
             const Divider(thickness: 8, height: 8, color: Colores.fondo),
             if (ref.watch(actualizacionProvider).value != null)
               const Padding(padding: EdgeInsets.fromLTRB(Medidas.margen, Medidas.margen, Medidas.margen, 0), child: AvisoActualizacion()),
-            if (demo)
-              Fila(child: _Dato(tr('Demostración'), tr('La flota es ficticia y lo que registre queda solo en este celular')))
-            else
+            if (demo) ...[
+              Fila(child: _Dato(tr('Demostración'), tr('La flota es ficticia y lo que registre queda solo en este celular'))),
+              SwitchListTile(
+                key: const Key('sin-senal'),
+                contentPadding: const EdgeInsets.symmetric(horizontal: Medidas.margen),
+                value: !ref.watch(senalDemoProvider),
+                onChanged: (sin) => ref.read(senalDemoProvider.notifier).cambiar(!sin),
+                title: Text(tr('Simular que no hay señal'), style: textos.titleSmall),
+                subtitle: Text(tr('Registre algo y mire cómo espera en el celular'), style: textos.bodySmall),
+              ),
+              const Divider(indent: Medidas.margen),
+              Fila(
+                alTocar: _avisoDeEjemplo,
+                child: _Enlace(tr('Ver un aviso de ejemplo'), tr('Llega en 5 segundos, aunque salga de la app')),
+              ),
+            ],
+            if (!demo || !ref.watch(senalDemoProvider) || porEnviar > 0)
               Fila(
                 alTocar: () => context.push('/por-enviar'),
                 child: Row(
@@ -122,6 +149,8 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
                 ),
               ),
             if (s.contacto.isNotEmpty) Fila(child: _Dato(s.contacto.contains('@') ? tr('Correo') : tr('Teléfono'), s.contacto)),
+            if (ref.watch(cuentaProvider).value?.veValores ?? false)
+              Fila(alTocar: () => context.push('/plan'), child: _Enlace(tr('Plan y pagos'), tr('Cobros y pagos recibidos'))),
             if (s.esAdministrador)
               Fila(alTocar: () => context.push('/usuarios'), child: _Enlace(tr('Usuarios'), tr('Crear, editar y desactivar'))),
             if (s.editaCatalogo)
@@ -137,15 +166,13 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
               child: _Enlace(tr('Idioma'), ref.watch(idiomaProvider).nombre),
             ),
             // Quien se registró con Google no tiene una contraseña de Tractotag.
-            if (!(s.individual && s.conGoogle) && !demo)
+            if (!(s.individual && s.conGoogle))
               Fila(alTocar: () => context.push('/clave'), child: _Enlace(tr('Contraseña'), tr('Cambiarla'))),
-            if (!demo)
-              Fila(alTocar: () => context.push('/politica'), child: _Enlace(tr('Política de datos'), tr('Qué se guarda y sus derechos'))),
-            if (!demo)
-              Fila(
-                alTocar: () => context.push('/borrar-cuenta'),
-                child: _Enlace(tr('Borrar mi cuenta'), tr('Ver qué se borra y confirmarlo')),
-              ),
+            Fila(alTocar: () => context.push('/politica'), child: _Enlace(tr('Política de datos'), tr('Qué se guarda y sus derechos'))),
+            Fila(
+              alTocar: () => context.push('/borrar-cuenta'),
+              child: _Enlace(tr('Borrar mi cuenta'), tr('Ver qué se borra y confirmarlo')),
+            ),
             Fila(
               alTocar: () => showLicensePage(context: context, applicationName: 'Tractotag', applicationVersion: versionApp),
               child: Row(

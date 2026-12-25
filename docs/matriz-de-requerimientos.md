@@ -1,12 +1,12 @@
 # Tractotag — Matriz de requerimientos
 
-28 de noviembre de 2026. Última revisión: 24 de diciembre de 2026 (se agregaron RF-26 a RF-43 y RN-10 a RN-16).
+28 de noviembre de 2026. Última revisión: 25 de diciembre de 2026 (se agregaron RF-26 a RF-45 y RN-10 a RN-16).
 
 Esta matriz traduce la propuesta de la app móvil Tractotag en requerimientos verificables, con prioridad y fase de entrega.
 
 ## Requerimientos funcionales
 
-Son 43 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-43 los pidió el dueño del proyecto el 24 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
+Son 45 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-45 los pidió el dueño del proyecto el 24 y el 25 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
 
 | ID | Módulo | Requerimiento | Prioridad | Fase | Criterio de aceptación |
 | --- | --- | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Son 43 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 1
 | RF-03 | Flota | Actualizar el kilometraje de forma manual, con el total del tablero o solo lo recorrido | Debe | MVP | No acepta un valor menor al anterior; las alertas se recalculan al guardar |
 | RF-04 | Diagrama 2D | Mostrar el diagrama 2D de la configuración 3S2 con cada posición tocable | Debe | MVP | Al tocar una posición se abre la pieza instalada y su historial |
 | RF-05 | Diagrama 2D | Colorear cada posición según su estado: verde, amarillo o rojo | Debe | MVP | Una tarea vencida pone la posición en rojo; una próxima, en amarillo |
-| RF-06 | Diagrama 2D | Agregar plantillas para otras configuraciones (2S2, 3S3) | Podría | Crecimiento | Un vehículo 3S3 muestra su diagrama correcto |
+| RF-06 | Diagrama 2D | Agregar plantillas para otras configuraciones (2S2, 3S3) | Podría | Crecimiento | Un remolque de 3 ejes muestra sus tres ejes y sus 12 llantas |
 | RF-07 | Catálogo | Administrar tipos de pieza y tareas con su intervalo por km, horas o días | Debe | MVP | Un cambio de intervalo se aplica a las próximas alertas de toda la flota |
 | RF-08 | Catálogo | Registrar cada pieza física con código, marca, proveedor, lote, costo y fecha de compra | Debe | MVP | La pieza se puede buscar por código y se ve su ficha |
 | RF-09 | Catálogo | Mover una pieza a otra posición o vehículo conservando su historial | Debería | MVP | El historial de la pieza muestra todas sus posiciones anteriores |
@@ -53,6 +53,8 @@ Son 43 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 1
 | RF-41 | Usuarios | Usar la app en español, inglés, portugués, alemán o francés | Debería | Crecimiento | Al cambiar el idioma en el perfil cambian de inmediato las pantallas, los avisos y los nombres que trae Tractotag, también sin señal |
 | RF-42 | Usuarios | Borrar la cuenta propia desde la app y desde una página web | Debe | Crecimiento | Con su contraseña, la persona borra sus datos y ya no puede entrar; el historial de la empresa sigue. Un plan personal o el único administrador borran la cuenta completa |
 | RF-43 | Usuarios | Guardar cuántos vehículos activos tiene cada cuenta cada día, para saber qué cobrar | Debe | Crecimiento | Un vehículo agregado el día 10 cuenta desde el 10; uno dado de baja deja de contar ese día; la aplicación no puede cambiar el registro |
+| RF-44 | Usuarios | Prueba gratis de 30 días, pago mensual o anual, y límite a la cuenta que no paga | Debe | Crecimiento | Desde el día 11 con un pago pendiente se puede ver y descargar todo, pero no registrar; lo guardado en un celular se envía al pagar. La app no pide datos bancarios |
+| RF-45 | Flota | Conectar Tractotag con el Claude del usuario para registrar la flota desde un Excel | Podría | Crecimiento | El usuario da permiso en una página de Tractotag, sin darle su contraseña a Claude; los vehículos quedan registrados con las mismas reglas de la app y una placa no se repite |
 
 Nota: el backlog (`planeacion/`) ajustó el alcance: el reporte PDF para auditoría PESV (RF-21) entró al MVP, el reporte de novedad del conductor también, y la multiempresa visible (RF-23) pasó a Crecimiento (la base de datos ya es multiempresa).
 

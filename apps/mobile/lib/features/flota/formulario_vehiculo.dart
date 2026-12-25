@@ -424,6 +424,6 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
 }
 
 Map<String, String> ejesDe(String tipo) => {
-  for (final MapEntry(key: codigo, value: (tipos, nombre)) in configuraciones.entries)
-    if (tipos.contains(tipo)) codigo: nombre,
+  for (final MapEntry(key: codigo, value: (tipos, _)) in configuraciones.entries)
+    if (tipos.contains(tipo)) codigo: nombreEjes(codigo, tipo),
 };

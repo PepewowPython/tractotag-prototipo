@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -11,11 +13,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tractotag/app/piezas_ui.dart';
 import 'package:tractotag/app/proveedores.dart';
 import 'package:tractotag/core/db/base_local.dart';
+import 'package:tractotag/core/domain/cuenta.dart';
 import 'package:tractotag/core/domain/plantilla.dart';
+import 'package:tractotag/core/domain/vehiculo.dart';
 import 'package:tractotag/core/idioma.dart';
 import 'package:tractotag/core/network/cliente_api.dart';
 import 'package:tractotag/core/sync/motor_sync.dart';
 import 'package:tractotag/features/auth/sesion.dart';
+import 'package:tractotag/features/cuenta/pantalla_plan.dart';
 import 'package:tractotag/features/cuenta/actualizacion.dart';
 import 'package:tractotag/features/vehiculo/pantalla_reporte.dart' show haceMeses;
 import 'package:tractotag/main.dart';
@@ -71,6 +76,10 @@ class _Linea implements EnLinea {
   Future<VersionPublicada?> version() async => publicada;
   @override
   Future<void> compartirDesgaste(bool comparte) => _pedir('desgaste', {'comparte': comparte});
+
+  Cuenta? pago;
+  @override
+  Future<Cuenta?> cuenta() async => pago;
 
   bool registro = false;
   @override
@@ -179,6 +188,20 @@ List<Map<String, Object?>> _posiciones(
 }
 
 late Espacio _espacio;
+
+/// Lo que se demoró en llenarse el formulario del último registro de [tabla] (RNF-03), como va en la cola y como quedó en el celular.
+Future<int> _segundos(WidgetTester t, BaseLocal base, String tabla) async {
+  final c = (await t.runAsync(() => base.cola().get()))!.lastWhere((c) => c.tabla == tabla);
+  final enviado = (jsonDecode(c.datos) as Map)['segundos_registro'];
+  final guardado = await t.runAsync(
+    () => base.customSelect('SELECT segundos_registro AS s FROM $tabla WHERE id = ?', variables: [Variable(c.filaId)]).getSingle(),
+  );
+  expect(guardado!.data['s'], enviado);
+  return enviado as int;
+}
+
+/// Deja pasar tiempo de verdad con el formulario abierto.
+Future<void> _demorarse(WidgetTester t) => t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1100)));
 
 /// testWidgets que quita la app y cierra la base al final, dentro de la prueba: drift cierra sus consultas con un Timer.
 void probar(String nombre, Future<void> Function(WidgetTester) cuerpo) => testWidgets(nombre, (t) async {
@@ -559,6 +582,7 @@ void main() {
     await captura(t, 'requinteo');
     await t.enterText(find.byKey(const Key('dato-torque_nm')), '610,5');
     await t.enterText(find.byKey(const Key('km-tarea')), '152150');
+    await _demorarse(t);
     await t.pump();
     await t.tap(find.text('Guardar requinteo'));
     await _asentar(t);
@@ -570,6 +594,7 @@ void main() {
     final datos = jsonDecode(cola.last.datos) as Map;
     expect(datos['mediciones'], {'torque_nm': 610.5});
     expect((datos['tarea_id'], datos['posicion_id'], datos['resultado'], datos['km']), ('t1', 'v1-T2-I-LLA-EXT', 'aprobado', 152150));
+    expect(await _segundos(t, base, 'intervenciones'), greaterThanOrEqualTo(1));
     // Si el servidor no lo acepta, la tarea vuelve a estar pendiente.
     await t.runAsync(() => base.rechazar({cola.last.n: 'no'}));
     await _asentar(t);
@@ -611,6 +636,7 @@ void main() {
     await t.enterText(find.byKey(const Key('km-cambio')), '152140');
     await _asentar(t);
     expect(find.textContaining('a los 152.240 km', skipOffstage: false), findsOneWidget);
+    await _demorarse(t);
     await t.tap(find.text('Guardar cambio'));
     await _asentar(t);
     final cola = (await t.runAsync(() => base.cola().get()))!;
@@ -621,6 +647,7 @@ void main() {
     expect({for (final c in cola) c.grupo}, hasLength(1));
     final hecho = jsonDecode(cola.last.datos) as Map;
     expect((hecho['pieza_sale_id'], hecho['pieza_entra_id']), ('ll1', cola.first.filaId));
+    expect(await _segundos(t, base, 'intervenciones'), greaterThanOrEqualTo(1));
     expect((jsonDecode(cola.first.datos) as Map)['codigo'], 'LL-200');
     final puesta = await t.runAsync(() => base.piezaInstalada('v1-T2-I-LLA-EXT').getSingle());
     expect(puesta!.codigo, 'LL-200');
@@ -675,7 +702,7 @@ void main() {
   });
 
   probar('inspección rechazada pone la pieza en rojo; otra aprobada la limpia', (t) async {
-    await abrir(t);
+    final base = await abrir(t);
     await t.tap(find.text('TTD 330'));
     await _asentar(t);
     // Este vehículo no tiene posiciones en la prueba: se usa el TTA 001.
@@ -702,8 +729,10 @@ void main() {
         await t.tap(find.byKey(const Key('tomar-foto')));
         await _asentar(t);
       }
+      await _demorarse(t);
       await t.tap(find.text('Guardar inspección'));
       await _asentar(t);
+      expect(await _segundos(t, base, 'intervenciones'), greaterThanOrEqualTo(1));
     }
 
     await inspeccionar('Rechazado');
@@ -836,8 +865,10 @@ void main() {
     await t.enterText(find.byKey(const Key('descripcion')), 'Grapa floja atrás a la derecha');
     await _asentar(t);
     await captura(t, 'novedad');
+    await _demorarse(t);
     await t.tap(find.text('Guardar novedad'));
     await _asentar(t);
+    expect(await _segundos(t, base, 'novedades'), greaterThanOrEqualTo(1));
     await t.drag(find.text('Pendientes'), const Offset(0, -500));
     await _asentar(t);
     await t.scrollUntilVisible(find.text('Suspensión: Grapa floja atrás a la derecha'), 100, scrollable: find.byType(Scrollable).last);
@@ -1458,6 +1489,102 @@ void main() {
     await captura(t, 'por-enviar');
   });
 
+  Map<String, dynamic> cuenta(String estado, {int debe = 0, bool valores = true}) => {
+    'cobra': true,
+    'estado': estado,
+    'pagar_hasta': debe > 0 ? '2027-02-10' : null,
+    if (valores) ...{
+      'prueba_hasta': '2027-01-09',
+      'primer_cobro': '2027-02-01',
+      'debe': debe,
+      'ano_hasta': null,
+      'cobros': [
+        {
+          'mes': '2027-02-01',
+          'valor': 178549,
+          'lineas': [
+            {'concepto': 'Vehículos con motor, mes', 'cantidad': 2, 'precio': 60000, 'valor': 120000},
+            {'concepto': 'Vehículos con motor, días del mes anterior', 'cantidad': 20, 'precio': 60000, 'valor': 38710},
+          ],
+        },
+      ],
+      'pagos': [
+        {'recibido_el': '2027-02-03', 'valor': 100000, 'medio': 'transferencia', 'referencia': 'A-1'},
+      ],
+    },
+  };
+
+  probar('plan y pagos: quien paga ve cuánto debe, por qué y lo que ya pagó', (t) async {
+    final linea = _Linea()..pago = Cuenta.deJson(cuenta('por_pagar', debe: 78549));
+    await abrir(t, sesion: _admin, linea: linea);
+    expect(find.textContaining('Puede hacerlo hasta el 10/2/2027'), findsOneWidget);
+    await captura(t, 'flota-por-pagar');
+    await t.tap(find.text('Ver plan y pagos'));
+    await _asentar(t);
+    expect(find.text('Debe \$ 78.549, más IVA, si aplica. Puede pagar hasta el 10/2/2027.'), findsOneWidget);
+    expect(find.text('2 x \$ 60.000'), findsOneWidget);
+    expect(find.text('Días: 20, a \$ 60.000 el mes'), findsOneWidget);
+    await captura(t, 'plan');
+    await t.scrollUntilVisible(find.text('Transferencia, referencia A-1'), 200, scrollable: find.byType(Scrollable).last);
+    await captura(t, 'plan-pagos');
+  });
+
+  probar('cuenta limitada: avisa a todos y no abre nada para registrar', (t) async {
+    final linea = _Linea()..pago = Cuenta.deJson(cuenta('limitada', debe: 1, valores: false));
+    await abrir(t, sesion: _jefa, linea: linea);
+    expect(find.textContaining('Avísele al administrador.'), findsOneWidget);
+    expect(find.text('Ver plan y pagos'), findsNothing, reason: 'los valores son de quien paga');
+    await captura(t, 'flota-limitada');
+    await t.tap(find.byTooltip('Registrar vehículo'));
+    await _asentar(t);
+    expect(find.byType(PantallaLimitada), findsOneWidget);
+    await captura(t, 'limitada');
+    await t.tap(find.byType(BackButton).last);
+    await _asentar(t);
+    await t.ensureVisible(find.text('TTA 001'));
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    expect(find.byType(PantallaLimitada), findsNothing, reason: 'ver sigue abierto');
+    final contexto = t.element(find.byType(Scaffold).last);
+    for (final ruta in [
+      '/tarea/t1',
+      '/tarea-nueva',
+      '/cambio/v1-T2-I-LLA-EXT',
+      '/inspeccion/v1-T2-I-LLA-EXT',
+      '/novedad/v1',
+      '/vehiculo/v1/editar',
+      '/pieza-nueva',
+      '/pieza/ll1/editar',
+      '/catalogo/tarea/nueva',
+      '/usuarios/nuevo',
+    ]) {
+      unawaited(GoRouter.of(contexto).push(ruta));
+      await _asentar(t);
+      expect(find.byType(PantallaLimitada), findsOneWidget, reason: ruta);
+      await t.tap(find.byType(BackButton).last);
+      await _asentar(t);
+    }
+    expect(puedeRegistrar(contexto), isFalse, reason: 'tampoco las hojas: kilometraje, remolque y tareas');
+    await _asentar(t);
+    expect(find.byType(PantallaLimitada), findsOneWidget);
+    await t.tap(find.byType(BackButton).last);
+    await _asentar(t);
+    for (final ruta in ['/pieza/ll1', '/usuarios/u1', '/reporte/v1', '/por-enviar']) {
+      unawaited(GoRouter.of(contexto).push(ruta));
+      await _asentar(t);
+      expect(find.byType(PantallaLimitada), findsNothing, reason: ruta);
+      GoRouter.of(contexto).pop();
+      await _asentar(t);
+    }
+  });
+
+  probar('sin cobros en el servidor no se habla de pagos', (t) async {
+    await abrir(t, sesion: _admin);
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    expect(find.text('Plan y pagos'), findsNothing);
+  });
+
   probar('con la letra al doble nada se desborda', (t) async {
     await abrir(t, letra: 2);
     await captura(t, 'flota-letra-doble');
@@ -1753,6 +1880,67 @@ void main() {
     await captura(t, 'bus-zona');
   });
 
+  probar('remolque de 3 ejes: se pregunta al registrarlo y se dibujan los tres', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(
+      t,
+      sesion: _jefa,
+      linea: linea,
+      antes: (b) => b.aplicarPagina(
+        {
+          'vehiculos': [
+            {..._v('r3', 'R33333', 0, tipo: 'remolque'), 'configuracion': 'S3'},
+          ],
+          'posiciones': _posiciones('r3', 'R', ejes: 's3'),
+        },
+        6,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await t.scrollUntilVisible(find.text('R 33333'), 120, scrollable: find.byType(Scrollable).first);
+    await _asentar(t);
+    await captura(t, 'flota-remolque-3-ejes');
+    await t.tap(find.text('R 33333'));
+    await _asentar(t);
+    expect(find.text('3 ejes'), findsOneWidget);
+    await captura(t, 'remolque-3-ejes');
+    for (final e in [1, 2, 3]) {
+      expect(t.getSize(find.byKey(Key('zona-$e'))).height, greaterThanOrEqualTo(48), reason: 'eje $e');
+    }
+    await t.tap(find.byKey(const Key('zona-3')));
+    await _asentar(t);
+    expect(find.text('Eje 3'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await _asentar(t);
+    await t.tap(find.byTooltip('Volver'));
+    await _asentar(t);
+
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+    await _asentar(t);
+    await t.tap(find.byTooltip('Registrar vehículo'));
+    await _asentar(t);
+    await t.tap(find.text('Remolque'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('placa')), 'R44444');
+    await t.tap(find.widgetWithText(FilledButton, 'Registrar vehículo'));
+    await _asentar(t);
+    expect(find.textContaining('Elija cuántos ejes tiene'), findsOneWidget);
+    for (final opcion in ['3 ejes', 'Ballestas']) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await _asentar(t);
+      await t.ensureVisible(find.text(opcion));
+      await _asentar(t);
+      await t.tap(find.text(opcion));
+      await _asentar(t);
+    }
+    expect(find.text('2 ejes'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'Registrar vehículo'));
+    await _asentar(t);
+    final d = linea.pedidos.single.$2;
+    expect((d['tipo'], d['configuracion'], d['suspension']), ('remolque', 'S3', 'ballesta'));
+  });
+
   probar('registrar un camión: pregunta ejes, suspensión y frenos', (t) async {
     final linea = _Linea((_) async {});
     await abrir(t, sesion: _jefa, linea: linea);
@@ -2017,7 +2205,9 @@ void main() {
   });
 
   test('la plantilla de la app es la misma del servidor', () {
-    expect(File('assets/plantillas/3s2.json').readAsStringSync(), File('../../plantillas/3s2.json').readAsStringSync());
+    for (final c in configuraciones.keys.map((c) => c.toLowerCase())) {
+      expect(File('assets/plantillas/$c.json').readAsStringSync(), File('../../plantillas/$c.json').readAsStringSync());
+    }
   });
 }
 

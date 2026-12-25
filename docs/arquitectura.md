@@ -35,7 +35,7 @@ flowchart LR
 
 ## Vehículos y diagramas
 
-Una plantilla por configuración de ejes: `3S2` para tractocamión y remolque; `C2`, `C2S` y `C3` para camiones; `B2`, `B2S` y `B3` para buses. Las genera `tools/gen_plantillas.py`, que revisa que ninguna pieza se encime, y la app lleva una copia.
+Una plantilla por configuración de ejes: `3S2` para tractocamión y remolque de 2 ejes; `S3` para remolque de 3; `C2`, `C2S` y `C3` para camiones; `B2`, `B2S` y `B3` para buses. Las genera `tools/gen_plantillas.py`, que revisa que ninguna pieza se encime, y la app lleva una copia.
 
 Una posición con `solo` existe únicamente en los vehículos con esa suspensión, combustible o frenos. Si el vehículo cambia, la base crea las que faltan y apaga las que sobran, sin perder historial (ADR 019 y 022).
 

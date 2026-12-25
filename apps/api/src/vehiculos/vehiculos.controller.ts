@@ -35,6 +35,44 @@ function placaValida(v: unknown): string {
   return p;
 }
 
+// RF-01: al registrar, se crean sus posiciones desde la plantilla de su configuración. También lo usa el conector de Claude (RF-45).
+export async function registrarVehiculo(db: DbService, sesion: Sesion, body: unknown) {
+  exigirRol(sesion, [...EDITAR]);
+  if (!esObjeto(body)) throw new BadRequestException('Se esperaba un objeto con los datos del vehículo');
+  const t = unoDe(body.tipo, 'tipo', TIPOS);
+  const placa = placaValida(body.placa);
+  const anio = body.anio === undefined || body.anio === null ? null : entero(body.anio, 'anio', 1950, 2100);
+  const configuracion = opcionalTexto(body.configuracion, 'configuracion', 20);
+  const kmInicial = body.km_inicial === undefined ? 0 : entero(body.km_inicial, 'km_inicial', 0, 2_000_000_000);
+
+  return db.registrar(sesion, async (c) => {
+    const insertado = await traducirErrorDb(() => c.query(
+      `INSERT INTO tt.vehiculos (id, empresa_id, tipo, placa, marca, modelo, anio, vin, configuracion, creado_por, suspension, combustible, frenos, motor)
+       VALUES (coalesce($10::uuid, tt.uuid_v7()), $1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $12, $13, $14)
+       RETURNING id, tipo, placa, marca, modelo, anio, vin, configuracion, km_actual, horas_actual, activo, conductor_id, suspension, combustible, frenos, motor`,
+      [sesion.empresaId, t, placa, opcionalTexto(body.marca, 'marca', 60), opcionalTexto(body.modelo, 'modelo', 60),
+       anio, opcionalTexto(body.vin, 'vin', 40), configuracion, sesion.usuarioId, idOpcional(body.id),
+       body.suspension === undefined ? 'ballesta' : suspensionValida(body.suspension),
+       body.combustible === undefined ? 'diesel' : combustibleValido(body.combustible),
+       body.frenos === undefined ? 'aire' : frenosValidos(body.frenos),
+       opcionalTexto(body.motor, 'motor', 60)],
+    ));
+    const vehiculo = insertado.rows[0];
+    if (kmInicial > 0) {
+      await c.query(
+        `INSERT INTO tt.lecturas_km (empresa_id, vehiculo_id, km, fuente, leido_en, creado_por)
+         VALUES ($1, $2, $3, 'manual', now(), $4)`,
+        [sesion.empresaId, vehiculo.id, kmInicial, sesion.usuarioId],
+      );
+    }
+    if (configuracion) {
+      await traducirErrorDb(() => c.query('SELECT tt.instanciar_posiciones($1)', [vehiculo.id]));
+    }
+    await c.query('SELECT tt.programar_iniciales($1)', [vehiculo.id]); // RF-13
+    return { ...vehiculo, km_actual: kmInicial };
+  });
+}
+
 @Controller('vehiculos')
 export class VehiculosController {
   constructor(private readonly db: DbService) {}
@@ -86,44 +124,10 @@ export class VehiculosController {
     });
   }
 
-  // RF-01: al registrar, se crean sus posiciones desde la plantilla de su configuración.
   @Post()
   @HttpCode(201)
-  async crear(@SesionActual() sesion: Sesion, @Body() body: unknown) {
-    exigirRol(sesion, [...EDITAR]);
-    if (!esObjeto(body)) throw new BadRequestException('Se esperaba un objeto con los datos del vehículo');
-    const t = unoDe(body.tipo, 'tipo', TIPOS);
-    const placa = placaValida(body.placa);
-    const anio = body.anio === undefined || body.anio === null ? null : entero(body.anio, 'anio', 1950, 2100);
-    const configuracion = opcionalTexto(body.configuracion, 'configuracion', 20);
-    const kmInicial = body.km_inicial === undefined ? 0 : entero(body.km_inicial, 'km_inicial', 0, 2_000_000_000);
-
-    return this.db.escribir(sesion, async (c) => {
-      const insertado = await traducirErrorDb(() => c.query(
-        `INSERT INTO tt.vehiculos (id, empresa_id, tipo, placa, marca, modelo, anio, vin, configuracion, creado_por, suspension, combustible, frenos, motor)
-         VALUES (coalesce($10::uuid, tt.uuid_v7()), $1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $12, $13, $14)
-         RETURNING id, tipo, placa, marca, modelo, anio, vin, configuracion, km_actual, horas_actual, activo, conductor_id, suspension, combustible, frenos, motor`,
-        [sesion.empresaId, t, placa, opcionalTexto(body.marca, 'marca', 60), opcionalTexto(body.modelo, 'modelo', 60),
-         anio, opcionalTexto(body.vin, 'vin', 40), configuracion, sesion.usuarioId, idOpcional(body.id),
-         body.suspension === undefined ? 'ballesta' : suspensionValida(body.suspension),
-         body.combustible === undefined ? 'diesel' : combustibleValido(body.combustible),
-         body.frenos === undefined ? 'aire' : frenosValidos(body.frenos),
-         opcionalTexto(body.motor, 'motor', 60)],
-      ));
-      const vehiculo = insertado.rows[0];
-      if (kmInicial > 0) {
-        await c.query(
-          `INSERT INTO tt.lecturas_km (empresa_id, vehiculo_id, km, fuente, leido_en, creado_por)
-           VALUES ($1, $2, $3, 'manual', now(), $4)`,
-          [sesion.empresaId, vehiculo.id, kmInicial, sesion.usuarioId],
-        );
-      }
-      if (configuracion) {
-        await traducirErrorDb(() => c.query('SELECT tt.instanciar_posiciones($1)', [vehiculo.id]));
-      }
-      await c.query('SELECT tt.programar_iniciales($1)', [vehiculo.id]); // RF-13
-      return { ...vehiculo, km_actual: kmInicial };
-    });
+  crear(@SesionActual() sesion: Sesion, @Body() body: unknown) {
+    return registrarVehiculo(this.db, sesion, body);
   }
 
   @Patch(':id')
@@ -154,7 +158,7 @@ export class VehiculosController {
 
     const claves = Object.keys(valores);
     const asignaciones = claves.map((k, i) => `${k} = $${i + 2}`).join(', ');
-    return this.db.escribir(sesion, async (c) => {
+    return this.db.registrar(sesion, async (c) => {
       const r = await traducirErrorDb(() => c.query(
         `UPDATE tt.vehiculos SET ${asignaciones}, actualizado_en = now() WHERE id = $1
          RETURNING id, tipo, placa, marca, modelo, anio, vin, configuracion, km_actual, horas_actual, activo, conductor_id, suspension, combustible, frenos, motor`,
@@ -175,7 +179,7 @@ export class VehiculosController {
     const km = entero(body.km, 'km', 0, 2_000_000_000);
     const horas = opcional(body.horas, (x) => entero(x, 'horas', 0, 1_000_000)); // horas de motor (RF-13)
 
-    return this.db.escribir(sesion, async (c) => {
+    return this.db.registrar(sesion, async (c) => {
       const v = await c.query('SELECT tipo, km_actual, horas_actual FROM tt.vehiculos WHERE id = $1 FOR UPDATE', [vehiculoId]);
       if (v.rowCount === 0) throw new NotFoundException('El vehículo no existe en su empresa');
       if (sesion.rol === 'conductor') {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/platform/cuenta_google.dart';
 import '../demo/pantalla_demo.dart';
+import '../demo/pantalla_reporte_demo.dart';
 import '../features/admin/catalogo.dart';
 import '../features/admin/usuarios.dart';
 import '../features/auth/pantalla_ingreso.dart';
@@ -11,6 +12,7 @@ import '../features/auth/pantalla_registro.dart';
 import '../features/cuenta/pantalla_borrar.dart';
 import '../features/cuenta/pantalla_clave.dart';
 import '../features/cuenta/pantalla_datos_desgaste.dart';
+import '../features/cuenta/pantalla_plan.dart';
 import '../features/cuenta/pantalla_perfil.dart';
 import '../features/cuenta/pantalla_politica.dart';
 import '../features/cuenta/pantalla_por_enviar.dart';
@@ -43,7 +45,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       final enIngreso = estado.matchedLocation == '/login' || estado.matchedLocation == '/registro';
       if (estado.matchedLocation == '/politica') return null;
       if (s == null) return enIngreso ? null : '/login';
-      return enIngreso && !s.vencida ? '/flota' : null;
+      if (enIngreso && !s.vencida) return '/flota';
+      return _registra.hasMatch(estado.matchedLocation) && (ref.read(cuentaProvider).value?.limitada ?? false) ? '/limitada' : null;
     },
     routes: [
       GoRoute(path: '/login', builder: (_, _) => ref.read(demoProvider) ? const PantallaDemo() : const PantallaIngreso()),
@@ -99,6 +102,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/novedad/:vehiculo', builder: (_, s) => PantallaNovedad(s.pathParameters['vehiculo']!)),
       GoRoute(path: '/fotos/:registro', builder: (_, s) => PantallaFotos(s.pathParameters['registro']!)),
       GoRoute(path: '/reporte/:vehiculo', builder: (_, s) => PantallaReporte(s.pathParameters['vehiculo']!)),
+      GoRoute(
+        path: '/reporte/:vehiculo/muestra',
+        builder: (_, s) => PantallaReporteDemo(s.pathParameters['vehiculo']!, desde: s.uri.queryParameters['desde']),
+      ),
       GoRoute(path: '/borrar-cuenta', builder: (_, _) => const PantallaBorrarCuenta()),
       GoRoute(path: '/clave', builder: (_, _) => const PantallaClave()),
       GoRoute(path: '/usuarios', builder: (_, _) => const PantallaUsuarios()),
@@ -116,12 +123,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/catalogo/pieza/:id',
         builder: (_, s) => FormularioTipo(id: _id(s)),
       ),
+      GoRoute(path: '/plan', builder: (_, _) => const PantallaPlan()),
+      GoRoute(path: '/limitada', builder: (_, _) => const PantallaLimitada()),
       GoRoute(path: '/por-enviar', builder: (_, _) => const PantallaPorEnviar()),
     ],
   );
   ref.onDispose(router.dispose);
   return router;
 });
+
+/// Las pantallas para registrar trabajo, cerradas mientras la cuenta tenga un pago atrasado (RF-44). Editar usuarios queda
+/// abierto: siempre se puede desactivar a alguien.
+final _registra = RegExp(
+  r'^/(vehiculo-nuevo|tarea-nueva|pieza-nueva|usuarios/nuevo|(tarea|cambio|inspeccion|novedad)/.+|(vehiculo|pieza)/[^/]+/editar|catalogo/.+)$',
+);
 
 /// "nueva" en la ruta es un registro que todavía no existe.
 String? _id(GoRouterState s) => s.pathParameters['id'] == 'nueva' ? null : s.pathParameters['id'];

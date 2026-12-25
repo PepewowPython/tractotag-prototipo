@@ -59,6 +59,18 @@ Future<void> _mostrar(List<Noticia> noticias) async {
   }
 }
 
+/// Para mostrar en la demostración cómo llega un aviso. Espera unos segundos, para alcanzar a salir de la app.
+Future<void> mostrarEjemplo(Noticia noticia) async {
+  try {
+    await _iniciarNotificaciones();
+    await _notificaciones.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+    await Future<void>.delayed(const Duration(seconds: 5));
+    await _mostrar([noticia]);
+  } on Exception catch (e) {
+    debugPrint('Aviso de ejemplo: $e');
+  }
+}
+
 /// Se llama al abrir la app. Android repite la revisión cada hora, más o menos, aunque la app esté cerrada.
 /// iOS decide cuándo, según el uso, y no lo hace si la persona cerró la app desde el selector.
 /// Los nombres de los trabajos están repetidos en Info.plist y AppDelegate.swift.

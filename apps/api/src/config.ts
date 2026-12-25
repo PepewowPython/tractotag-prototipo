@@ -18,6 +18,8 @@ export interface Config {
   googleLlaves: string;
   // Deja crear cuentas con contraseña desde la app. Apagado, las crea Tractotag.
   registroAbierto: boolean;
+  // Cobra: muestra en la app cómo va la cuenta y no deja registrar a la que se atrasa en un pago (RF-44).
+  cobros: boolean;
   // Qué versión de la app hay publicada. Son números de construcción (versionCode de Android). Con menos de minima, la app avisa
   // en rojo que esa versión ya no sirve; con menos de ultima, que hay una más nueva. Sin url no se avisa nada.
   app: { minima: number; ultima: number; url: string | null };
@@ -43,6 +45,7 @@ export function leerConfig(): Config {
     urlPublica: requerida('URL_PUBLICA').replace(/\/$/, ''),
     googleClientId: process.env.GOOGLE_CLIENT_ID || null,
     registroAbierto: process.env.REGISTRO_ABIERTO === '1',
+    cobros: process.env.COBROS === '1',
     app: {
       minima: Number(process.env.APP_CONSTRUCCION_MINIMA ?? 0),
       ultima: Number(process.env.APP_CONSTRUCCION_ULTIMA ?? 0),

@@ -76,7 +76,12 @@ Las rutas en línea que escriben usan `DbService.escribir`, que toma el mismo ca
 | `APP_CONSTRUCCION_MINIMA`, `APP_CONSTRUCCION_ULTIMA`, `APP_URL_DESCARGA` | Aviso de versión nueva en la app (ADR 021). Sin dirección no se avisa |
 | `GOOGLE_CLIENT_ID` | Ingreso con Google. Vacío, queda apagado |
 | `REGISTRO_ABIERTO` | Con `1` se pueden crear cuentas con contraseña desde la app, de empresa con NIT o personales con documento (ADR 024). Apagado por defecto |
+| `COBROS` | Con `1` la app muestra cómo va la cuenta, y la que se atrasa en un pago no puede registrar (RF-44). Apagado por defecto |
 | `MINUTOS_TOKEN`, `DIAS_REFRESH`, `GRACIA_REFRESH_SEGUNDOS` | Duración de la sesión: 15, 30 y 60 por defecto |
+
+## Conector para Claude (RF-45)
+
+`/mcp` es la dirección que el usuario agrega en Claude. `/conectar` es la página donde da el permiso, y `/.well-known/oauth-*` le dice a Claude cómo pedirlo. Van sin `/v1`. En producción `URL_PUBLICA` debe ser la dirección `https` exacta: con ella se arma el permiso. El código está en `src/conector` y la prueba es `make api-conector`.
 
 ## Dependencias
 

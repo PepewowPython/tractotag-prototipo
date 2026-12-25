@@ -112,6 +112,24 @@ void main() {
     expect(api.lotes[2]['lote_id'], isNot(api.lotes[0]['lote_id']));
   });
 
+  test('con un pago atrasado la cola espera, lo demás se sigue viendo, y al pagar sale el mismo lote', () async {
+    await guardar([km('a')]);
+    api.alEnviar = (_) async => throw const ErrorApi(402, 'pago pendiente');
+    api.alTraer = (_) async => ApiFalsa.pagina({
+      'vehiculos': [vehiculo(100)],
+    }, 7);
+    await motor.sincronizar();
+    expect(motor.avance.value.problema, Problema.cuentaLimitada);
+    final c = (await base.cola().get()).single;
+    expect(c.motivo, isNull);
+    expect((await base.leerEstado().getSingle()).cursor, 7);
+    api.alEnviar = (_) async => ApiFalsa.aceptar();
+    await motor.sincronizar();
+    expect(api.lotes.last, api.lotes.first);
+    expect(await base.cola().get(), isEmpty);
+    expect(motor.avance.value.problema, isNull);
+  });
+
   test('reintenta solo después de la espera', () async {
     await guardar([km('a')]);
     motor = nuevoMotor(espera: const Duration(milliseconds: 20));

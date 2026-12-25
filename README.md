@@ -24,12 +24,15 @@ App móvil (Android, APK) para controlar las piezas reemplazables y las tareas d
 | `docs/estado-de-requerimientos.md` | Qué se cumple, qué falta y qué prueba lo comprueba |
 | `docs/arquitectura.md` | Cómo está hecho y qué falta para producción |
 | `docs/modelo-de-datos.md` | Tablas, triggers y reglas para cambiar el esquema |
+| `docs/diagramas.md` | Casos de uso, clases, secuencias, actividad, estados y despliegue, y qué revisar tras cada cambio |
+| `docs/diagrama-entidad-relacion.md` | Todas las tablas con sus campos; se genera con `make diagrama-er` |
 | `docs/sincronizacion.md` | Lo que la app debe enviar, recibir y manejar |
 | `docs/registro-de-decisiones-de-arquitectura-adr.md` | Por qué se decidió así |
 | `docs/repuestos-y-modelos.md` | Modelos, torques, motores y repuestos, con sus fuentes |
 | `docs/identidad-visual.md` | Manual de identidad y reglas de las pantallas |
 | `docs/pentest.md` | Pruebas de seguridad y resultados |
 | `docs/s0.md` | Mediciones y lecciones del prototipo |
+| `docs/ejemplo-de-reporte.pdf`, `docs/ejemplo-de-reporte.xlsx` | El reporte para auditoría de un vehículo ficticio |
 | `docs/kit-de-validacion-comercial.md`, `docs/plan-del-piloto.md` | Entrevistas, carta de intención y piloto |
 | `docs/revision-legal.md`, `docs/borrador-de-politica-de-datos-y-terminos-de-uso.md` | Puntos legales abiertos y borrador para el abogado |
 
@@ -39,7 +42,7 @@ App Flutter (Riverpod, Drift + SQLCipher, Dio, go_router) · API NestJS con `pg`
 
 ## Demo
 
-**Es una versión para mostrar, no el producto.** Funciona sin servidor ni cuenta, trae una flota ficticia y guarda todo solo en el celular. No sincroniza, no separa empresas ni arma el reporte PESV, y no se debe usar con datos de un taller.
+**Es una versión para mostrar, no el producto.** Funciona sin servidor ni cuenta, trae una flota ficticia y guarda todo solo en el celular. Muestra el reporte PESV en pantalla, simula la falta de señal y un cobro, pero no sincroniza, no separa empresas ni crea cuentas, y no se debe usar con datos de un taller.
 
 | | App completa | Demo |
 | --- | --- | --- |
@@ -59,6 +62,8 @@ make setup          # crea .env con claves aleatorias (solo la primera vez; .env
 make db             # PostgreSQL 16 en localhost:5432, migrado y con la flota ficticia
 make api            # API en localhost:3000 (después de make db)
 make demo           # más vehículos, historial y vencimientos ficticios
+make piloto         # tiempo de registro y errores de sincronización, por empresa
+make cuentas        # prueba, pagos y quién debe; make pago y make anual anotan lo que pagan
 make psql           # consola como la API (usuario tt_api, pasa por Row Level Security)
 make db-reiniciar   # borra todo y vuelve a empezar
 make verificar-db   # la misma verificación de la base que corre CI

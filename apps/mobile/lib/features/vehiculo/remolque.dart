@@ -7,17 +7,21 @@ import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
 import '../../core/idioma.dart';
+import '../cuenta/pantalla_plan.dart';
 
 /// Enganchar, cambiar o soltar el remolque de un tracto (RF-02).
-Future<void> cambiarRemolque(BuildContext context, FlotaResult tracto) => showModalBottomSheet<void>(
-  context: context,
-  useRootNavigator: true,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: true,
-  backgroundColor: Colores.superficie,
-  builder: (_) => _ElegirRemolque(tracto),
-);
+Future<void> cambiarRemolque(BuildContext context, FlotaResult tracto) async {
+  if (!puedeRegistrar(context)) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: Colores.superficie,
+    builder: (_) => _ElegirRemolque(tracto),
+  );
+}
 
 class _ElegirRemolque extends ConsumerStatefulWidget {
   const _ElegirRemolque(this.tracto);

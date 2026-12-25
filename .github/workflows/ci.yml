@@ -137,6 +137,10 @@ jobs:
         run: make api-google
       - name: Registro de cuentas, con NIT o documento
         run: make api-registro
+      - name: Prueba gratis, pagos y cuenta limitada
+        run: make api-cobros
+      - name: Conector para Claude, con el cliente oficial del protocolo
+        run: make api-conector
       - name: Registros si algo falla
         if: failure()
         run: docker compose logs api db

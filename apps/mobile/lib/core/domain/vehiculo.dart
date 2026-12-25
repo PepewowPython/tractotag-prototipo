@@ -13,6 +13,7 @@ Map<String, (String, String)> get tiposVehiculo => {
 /// Las configuraciones de plantillas/, con los tipos que las usan.
 Map<String, (List<String>, String)> get configuraciones => {
   '3S2': (['tractocamion', 'remolque'], '3S2'),
+  'S3': (['remolque'], tr('3 ejes')),
   'C2': (['camion'], tr('2 ejes, llantas dobles atrás')),
   'C2S': (['camion'], tr('2 ejes, llantas sencillas atrás')),
   'C3': (['camion'], tr('3 ejes, dobletroque')),
@@ -20,6 +21,9 @@ Map<String, (List<String>, String)> get configuraciones => {
   'B2S': (['bus'], tr('2 ejes, llantas sencillas atrás')),
   'B3': (['bus'], tr('3 ejes')),
 };
+
+/// Un remolque usa la parte de atrás del 3S2: para quien lo registra es, simplemente, de 2 ejes.
+String nombreEjes(String? codigo, String tipo) => tipo == 'remolque' && codigo == '3S2' ? tr('2 ejes') : configuraciones[codigo]?.$2 ?? '';
 
 Map<String, String> get suspensiones => {'ballesta': tr('Ballestas'), 'neumatica': tr('Bolsas de aire y amortiguadores')};
 Map<String, String> get combustibles => {'diesel': tr('Diésel'), 'gas': tr('Gas natural'), 'gasolina': tr('Gasolina')};

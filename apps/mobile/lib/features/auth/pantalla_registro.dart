@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/proveedores.dart';
 import '../../core/domain/identificacion.dart';
 import '../../core/platform/cuenta_google.dart';
+import '../../demo/demo.dart' show personasDemo;
 import '../cuenta/pantalla_clave.dart' show minimoClave;
+import '../cuenta/pantalla_por_enviar.dart' show confirmar;
 import '../registros/formulario.dart';
 import '../../core/idioma.dart';
 
@@ -88,6 +90,16 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
       _guardando = false;
       _error = error;
     });
+    if (error != null || !ref.read(demoProvider)) return;
+    final entrar = await confirmar(
+      context,
+      tr('Los datos están bien'),
+      tr(
+        'En la app real aquí se crea la cuenta. La demostración no guardó nada: puede entrar como la administradora de la flota ficticia.',
+      ),
+      tr('Entrar'),
+    );
+    if (entrar && mounted) await ref.read(almacenSesionProvider).guardar(personasDemo.last.$1);
   }
 
   @override

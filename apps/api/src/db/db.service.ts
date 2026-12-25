@@ -14,7 +14,7 @@ types.setTypeParser(types.builtins.NUMERIC, Number);
 export class DbService implements OnModuleDestroy {
   private readonly pool: Pool;
 
-  constructor(@Inject(CONFIG) config: Config) {
+  constructor(@Inject(CONFIG) private readonly config: Config) {
     this.pool = new Pool({ connectionString: config.databaseUrl, max: 10 });
   }
 
@@ -48,6 +48,19 @@ export class DbService implements OnModuleDestroy {
       await c.query('SELECT tt.bloquear_escritura()');
       return fn(c);
     });
+  }
+
+  // Igual que escribir, para el trabajo nuevo: una cuenta con un pago atrasado no puede registrar (RF-44). Lo que tiene que ver con
+  // la persona o con sus datos (contraseña, desactivar usuarios, permisos, borrar la cuenta) usa escribir y siempre se puede.
+  async registrar<T>(sesion: Sesion, fn: (c: PoolClient) => Promise<T>): Promise<T> {
+    return this.escribir(sesion, async (c) => {
+      await this.exigirAlDia(c);
+      return fn(c);
+    });
+  }
+
+  async exigirAlDia(c: PoolClient): Promise<void> {
+    if (this.config.cobros) await c.query('SELECT tt.exigir_al_dia()');
   }
 
   // Consultas sin empresa: solo el login (tt.usuario_para_login) y el chequeo de salud.

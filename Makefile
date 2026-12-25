@@ -1,5 +1,5 @@
 # Atajos de desarrollo. Requiere Docker con Compose v2.
-.PHONY: setup db demo db-reiniciar migrar semillas psql verificar-db api api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-registro api-pruebas app app-pruebas app-api app-codigo app-emulador
+.PHONY: setup db demo db-reiniciar migrar semillas psql verificar-db api api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-registro api-pruebas app app-pruebas app-api app-codigo app-emulador medir-diagrama
 
 # Claves locales generadas por `make setup` (.env no se versiona).
 -include .env
@@ -23,6 +23,11 @@ db-reiniciar:
 migrar:
 	docker compose run --rm migrar
 
+## Reescribe docs/diagrama-entidad-relacion.md desde la base local, ya migrada
+.PHONY: diagrama-er
+diagrama-er:
+	@docker compose exec -T db psql -X -q -U postgres -d tractotag < db/diagrama-er.sql > docs/diagrama-entidad-relacion.md.nuevo && mv docs/diagrama-entidad-relacion.md.nuevo docs/diagrama-entidad-relacion.md
+
 semillas:
 	docker compose run --rm semillas
 
@@ -30,6 +35,21 @@ semillas:
 demo:
 	docker compose exec -T db psql -X -q -U postgres -d tractotag -v ON_ERROR_STOP=1 < db/semillas/20_flota_demo.sql
 	@echo 'Flota de demostración cargada.'
+
+## Métricas del piloto: tiempo de registro (RNF-03) y errores de sincronización por semana
+.PHONY: piloto
+piloto:
+	cat db/consultas/tiempo-de-registro.sql db/consultas/errores-de-sincronizacion.sql | docker compose exec -T db psql -X -U postgres -d tractotag
+
+## Cobros (RF-44): cómo va cada cuenta, anotar un pago y pasar a pago anual
+.PHONY: cuentas pago anual
+SQL_DUENO = docker compose exec -T db psql -X -U postgres -d tractotag -v ON_ERROR_STOP=1
+cuentas:
+	$(SQL_DUENO) < db/cuentas.sql
+pago:
+	$(SQL_DUENO) -t -v doc='$(DOC)' -v valor='$(VALOR)' -v medio='$(MEDIO)' -v ref='$(REF)' -v fecha='$(FECHA)' < db/pago.sql
+anual:
+	$(SQL_DUENO) -t -v doc='$(DOC)' -v desde='$(DESDE)' < db/anual.sql
 
 ## Consola SQL como la API (usuario tt_api: pasa por Row Level Security)
 psql:
@@ -83,8 +103,19 @@ api-google:
 api-registro:
 	docker compose run --rm -T --no-deps -v "$(CURDIR)/apps/api/test:/app/test:ro" api node test/registro.mjs
 
+## Prueba gratis, pagos y cuenta limitada (RF-44). Usa el usuario dueño de la base solo para mover fechas y anotar pagos
+.PHONY: api-cobros
+api-cobros:
+	docker compose run --rm -T --no-deps -e DUENO_URL='postgres://postgres:$(TT_DB_PASSWORD)@db:5432/tractotag' \
+	  -v "$(CURDIR)/apps/api/test:/app/test:ro" api node test/cobros.mjs
+
+## Conector para el Claude del usuario (RF-45), con el cliente oficial del protocolo. Requiere npm ci en apps/api
+.PHONY: api-conector
+api-conector:
+	docker compose run --rm -T --no-deps -v "$(CURDIR)/apps/api/test:/app/test:ro" -v "$(CURDIR)/apps/api/node_modules:/node_modules:ro" api node test/conector.mjs
+
 ## Todas las pruebas de la API, una tras otra
-api-pruebas: api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-registro
+api-pruebas: api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-registro api-cobros api-conector
 
 # --- App Android (apps/mobile) ---
 export PATH := $(PATH):$(HOME)/development/flutter/bin:$(HOME)/development/android-sdk/platform-tools
@@ -101,6 +132,10 @@ app-pruebas:
 ## La app sin pantallas contra la API local (necesita make api)
 app-api:
 	cd apps/mobile && API_URL=http://127.0.0.1:3000 flutter test test/contra_api_test.dart
+
+## Cuánto tarda el diagrama en el celular o emulador conectado (RNF-06), con datos ficticios
+medir-diagrama:
+	./scripts/medir-diagrama.sh
 
 ## La app completa en el emulador abierto, con cortes de señal y reinicios (necesita make api y una base recién creada)
 app-emulador:

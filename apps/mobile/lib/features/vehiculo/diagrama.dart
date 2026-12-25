@@ -371,7 +371,9 @@ class _PintorMini extends CustomPainter {
     }
     final remolque = tipo == 'remolque';
     final sencillas = configuracion?.endsWith('S') ?? false;
-    final alturas = remolque
+    final alturas = configuracion == 'S3'
+        ? const {1: 18.0, 2: 32.0, 3: 46.0}
+        : remolque
         ? const {1: 32.0, 2: 46.0}
         : tipo == 'tractocamion' || (configuracion?.contains('3') ?? false)
         ? const {1: 6.0, 2: 32.0, 3: 46.0}

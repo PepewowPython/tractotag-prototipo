@@ -356,6 +356,7 @@ paths:
               schema: { $ref: '#/components/schemas/PushResponse' }
         '400': { $ref: '#/components/responses/SolicitudInvalida' }
         '401': { $ref: '#/components/responses/NoAutorizado' }
+        '402': { description: La cuenta tiene un pago atrasado. No se aplicó nada; el celular guarda el lote y lo reintenta }
         '413':
           description: Lote demasiado grande (máximo 500 cambios); dividirlo
           content:
@@ -411,6 +412,52 @@ paths:
                   ultima: { type: integer }
                   url: { type: [string, 'null'], format: uri }
                   registro_abierto: { type: boolean, description: Si la app puede ofrecer crear una cuenta }
+
+  /cuenta:
+    get:
+      tags: [flota]
+      summary: Cómo va el pago de la cuenta (RF-44). Los valores solo los ve el administrador o el dueño del plan individual
+      responses:
+        '200':
+          description: Con `cobra` en false el servidor no cobra y no hay más campos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cobra]
+                properties:
+                  cobra: { type: boolean }
+                  estado: { type: string, enum: [prueba, al_dia, por_pagar, limitada] }
+                  pagar_hasta: { type: [string, 'null'], format: date }
+                  prueba_hasta: { type: string, format: date }
+                  primer_cobro: { type: string, format: date }
+                  debe: { type: integer, description: Pesos sin IVA }
+                  ano_hasta: { type: [string, 'null'], format: date }
+                  cobros:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        mes: { type: string, format: date }
+                        valor: { type: integer }
+                        lineas:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              concepto: { type: string }
+                              cantidad: { type: integer }
+                              precio: { type: integer }
+                              valor: { type: integer }
+                  pagos:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        recibido_el: { type: string, format: date }
+                        valor: { type: integer }
+                        medio: { type: string, enum: [transferencia, pse, otro] }
+                        referencia: { type: string }
 
   /empresa:
     patch:
@@ -1145,7 +1192,7 @@ components:
         modelo: { type: [string, 'null'] }
         anio: { type: [integer, 'null'] }
         vin: { type: [string, 'null'] }
-        configuracion: { type: [string, 'null'], example: 3S2, description: 'Ejes: 3S2 (tractocamión y remolque), C2, C2S, C3 (camión), B2, B2S, B3 (bus)' }
+        configuracion: { type: [string, 'null'], example: 3S2, description: 'Ejes: 3S2 (tractocamión, o remolque de 2 ejes), S3 (remolque de 3 ejes), C2, C2S, C3 (camión), B2, B2S, B3 (bus)' }
         suspension: { type: string, enum: [ballesta, neumatica], default: ballesta, description: Suspensión trasera. Con el combustible decide qué posiciones tiene (RF-27) }
         combustible: { type: string, enum: [diesel, gas, gasolina], default: diesel }
         frenos: { type: string, enum: [aire, hidraulico], default: aire }
@@ -1297,5 +1344,6 @@ components:
         resultado: { type: [string, 'null'], enum: [aprobado, observacion, rechazado, null] }
         mediciones: { type: object, additionalProperties: true }
         observaciones: { type: [string, 'null'] }
+        segundos_registro: { type: [integer, 'null'], minimum: 0, description: Segundos entre abrir el formulario y guardarlo (RNF-03) }
         anulado_por: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
         motivo_anulacion: { type: [string, 'null'] }

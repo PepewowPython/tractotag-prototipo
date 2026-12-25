@@ -53,7 +53,13 @@ class PantallaPorEnviar extends ConsumerWidget {
                     ),
                     const SizedBox(height: Medidas.separacion),
                     const AvisoSesionVencida(),
-                    if (a.problema == Problema.servidor)
+                    if (a.problema == Problema.cuentaLimitada)
+                      Aviso(
+                        tr('La cuenta tiene un pago pendiente. Los registros siguen guardados y se envían cuando se confirme el pago.'),
+                        icono: Icons.lock_outline,
+                        estado: Estado.amarillo,
+                      )
+                    else if (a.problema == Problema.servidor)
                       Aviso(
                         tr('El servidor tuvo un problema. Los registros siguen guardados y se intentará de nuevo.'),
                         icono: Icons.error_outline,

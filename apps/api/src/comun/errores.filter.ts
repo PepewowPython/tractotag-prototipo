@@ -3,14 +3,14 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger } from '@n
 // Respuestas de error con el formato del contrato (RFC 9457, application/problem+json).
 // Los errores que lanza PostgreSQL con códigos TTxxx (migración 20261130000003) se traducen a HTTP.
 const CODIGOS_PG: Record<string, number> = {
-  TT400: 400, TT401: 401, TT403: 403, TT409: 409, TT410: 410, TT413: 413,
+  TT400: 400, TT401: 401, TT402: 402, TT403: 403, TT409: 409, TT410: 410, TT413: 413,
   '22P02': 400, // texto que no es un UUID, número, etc.
   '40P01': 503, // bloqueo mutuo: la app reintenta (push es idempotente)
   '40001': 503,
 };
 
 const TITULOS: Record<number, string> = {
-  400: 'Solicitud inválida', 401: 'No autorizado', 403: 'Prohibido', 404: 'No encontrado',
+  400: 'Solicitud inválida', 401: 'No autorizado', 402: 'Pago pendiente', 403: 'Prohibido', 404: 'No encontrado',
   409: 'Conflicto', 410: 'Hace falta una carga inicial', 413: 'Solicitud demasiado grande', 415: 'Tipo de medio no soportado', 429: 'Demasiadas solicitudes', 500: 'Error interno',
   503: 'Reintentar',
 };

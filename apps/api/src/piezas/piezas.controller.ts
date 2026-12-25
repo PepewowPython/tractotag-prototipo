@@ -74,7 +74,7 @@ export class PiezasController {
     if (!esObjeto(body)) throw new BadRequestException('Se esperaba un objeto con los datos de la pieza');
     const tipoPiezaId = uuid(body.tipo_pieza_id, 'tipo_pieza_id');
     const v = valores(body);
-    return this.db.escribir(sesion, async (c) => {
+    return this.db.registrar(sesion, async (c) => {
       const r = await traducirErrorDb(() => c.query(
         `INSERT INTO tt.piezas (id, empresa_id, tipo_pieza_id, codigo, marca, referencia, proveedor_id, lote,
                                 costo_cop, fecha_compra, creado_por)
@@ -95,7 +95,7 @@ export class PiezasController {
     camposPermitidos(body, CAMPOS_EDITABLES);
     const v = valores(body);
     const claves = Object.keys(v);
-    return this.db.escribir(sesion, async (c) => {
+    return this.db.registrar(sesion, async (c) => {
       const r = await traducirErrorDb(() => c.query(
         `UPDATE tt.piezas SET ${asignaciones(claves)}, actualizado_en = now() WHERE id = $1 RETURNING ${COLUMNAS}`,
         [piezaId, ...claves.map((k) => v[k])],

@@ -56,7 +56,7 @@ export class UsuariosController {
     if (!datos[1] && !datos[2]) throw new BadRequestException('Escriba un correo o un teléfono: con él inicia sesión');
     const id = idOpcional(body.id);
     const hash = await this.auth.cifrar(claveNueva(body.clave, 'clave'));
-    return this.db.escribir(sesion, async (c) => {
+    return this.db.registrar(sesion, async (c) => {
       const r = await traducirErrorDb(() => c.query(
         `INSERT INTO tt.usuarios (id, empresa_id, nombre, correo, telefono, rol, hash_clave)
          VALUES (coalesce($1::uuid, tt.uuid_v7()), $2, $3, $4, $5, $6, $7) RETURNING ${COLUMNAS}`,

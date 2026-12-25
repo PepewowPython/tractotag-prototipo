@@ -9,6 +9,10 @@ import { Publico } from './auth/sesion';
 import { ErroresFilter } from './comun/errores.filter';
 import { CONFIG, Config, leerConfig } from './config';
 import { DbService } from './db/db.service';
+import { ConectorService } from './conector/conector.service';
+import { McpController } from './conector/mcp.controller';
+import { PermisoController } from './conector/permiso.controller';
+import { CuentaController } from './cuenta/cuenta.controller';
 import { EmpresaController } from './empresa/empresa.controller';
 import { SyncController } from './sync/sync.controller';
 import { TareasController } from './mantenimiento/tareas.controller';
@@ -45,11 +49,12 @@ class HealthController {
 @Module({
   imports: [JwtModule.register({ secret: config.jwtSecret, signOptions: { algorithm: 'HS256' }, verifyOptions: { algorithms: ['HS256'] } })],
   controllers: [HealthController, AuthController, PaginaBorrarController, SyncController, TareasController, VehiculosController, PiezasController, CatalogoController,
-    UsuariosController, ArchivosController, FotosController, HistorialController, ReportesController, DispositivosController, EmpresaController],
+    UsuariosController, ArchivosController, FotosController, HistorialController, ReportesController, DispositivosController, EmpresaController, CuentaController, PermisoController, McpController],
   providers: [
     { provide: CONFIG, useValue: config },
     DbService,
     AuthService,
+    ConectorService,
     AlmacenService,
     ReportesService,
     { provide: APP_GUARD, useClass: JwtGuard },

@@ -203,6 +203,7 @@ void main() {
             'descripcion': 'Frenos: prueba',
             'reportado_en': DateTime.now().toUtc().toIso8601String(),
             'reportado_por': c.sesion.actual!.usuarioId,
+            'segundos_registro': 45,
           }),
         ],
         titulo: 'Novedad',
@@ -217,6 +218,7 @@ void main() {
       final jefe = await celular('jefe@demo.tractotag.test');
       await jefe.sincronizar();
       expect([for (final n in await jefe.base.novedadesDe(v.id).get()) n.id], contains(id));
+      expect((await (jefe.base.select(jefe.base.novedades)..where((n) => n.id.equals(id))).getSingle()).segundosRegistro, 45);
       final f = await jefe.base.fotosDe(id).getSingle();
       expect((f.subida, f.jpeg), (true, null));
       final r = await Dio().get<List<int>>(await jefe.api.urlFoto(f.id), options: Options(responseType: ResponseType.bytes));

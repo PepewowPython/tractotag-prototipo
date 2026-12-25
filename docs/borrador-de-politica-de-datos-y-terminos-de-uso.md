@@ -19,7 +19,7 @@ Por eso hay dos piezas: la política de tratamiento (para los datos de los que T
 
 **1. Responsable.** [Razón social], NIT [número], con domicilio en [ciudad], correo [correo de contacto] y teléfono [número].
 
-**2. Datos que se tratan.** Nombre, correo, teléfono, rol, empresa a la que pertenece el usuario, registros de uso de la app (fechas, acciones, dispositivo) y las fotos que el usuario toma dentro de la app. Tractotag no pide datos sensibles; las fotos son de piezas y vehículos, y se pide no fotografiar personas.
+**2. Datos que se tratan.** Nombre, correo, teléfono, rol, empresa a la que pertenece el usuario, registros de uso de la app (fechas, acciones, dispositivo y segundos que tomó cada registro) las fotos que el usuario toma dentro de la app, y de cada pago la fecha, el valor, el medio y la referencia. Tractotag no recibe números de cuenta, tarjetas ni claves bancarias. Tractotag no pide datos sensibles; las fotos son de piezas y vehículos, y se pide no fotografiar personas.
 
 **3. Finalidades.**
 

@@ -67,6 +67,7 @@ class PantallaCambio extends ConsumerStatefulWidget {
 }
 
 class _PantallaCambioState extends ConsumerState<PantallaCambio> {
+  final _abierto = DateTime.now();
   final _codigo = TextEditingController();
   final _marca = TextEditingController();
   final _referencia = TextEditingController();
@@ -181,6 +182,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
             'km': km,
             'realizado_en': ahora,
             'realizado_por': usuario,
+            'segundos_registro': ?segundosDesde(_abierto),
             if (sale != null && remanente != null) 'mediciones': {'remanente_mm': remanente},
           }),
       ],

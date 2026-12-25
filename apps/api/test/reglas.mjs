@@ -92,5 +92,16 @@ const despues = await push([foto(idOtroLote)]);
 ok(regla08(primero) === 1 && despues.json.aplicados === 0,
    'una foto en un lote posterior no salva la intervención rechazada');
 
+console.log('Tiempo de registro (RNF-03)');
+const conTiempo = (segundos) => {
+  const c = intervencion(randomUUID());
+  return { ...c, datos: { ...c.datos, resultado: 'aprobado', segundos_registro: segundos } };
+};
+const medida = conTiempo(95);
+const tiempo = await push([medida, conTiempo(-1)]);
+ok(tiempo.json.aplicados === 1 && tiempo.json.rechazados.length === 1, 'acepta los segundos que tardó el registro, y no un tiempo negativo');
+const desde = (await llamar('GET', '/v1/sync/pull?cursor=0&limite=2000', { token: tecnico.token })).json;
+ok(desde.cambios.intervenciones?.find((x) => x.id === medida.id)?.segundos_registro === 95, 'el tiempo baja en la descarga');
+
 console.log(fallas === 0 ? '\nREGLAS OK' : `\n${fallas} prueba(s) fallaron`);
 process.exit(fallas === 0 ? 0 : 1);

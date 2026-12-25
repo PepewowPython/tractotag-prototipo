@@ -330,7 +330,8 @@ DO $$
 DECLARE emp uuid := '00000000-0000-7000-8000-0000000000c2'; ind uuid := '00000000-0000-7000-8000-0000000000c3'; caso record; r text;
 BEGIN
   PERFORM set_config('app.empresa_id', emp::text, true);
-  INSERT INTO tt.empresas (id, nombre) VALUES (emp, 'Cobro');
+  INSERT INTO tt.empresas (id, nombre, nit) VALUES (emp, 'Cobro', '900999001-1');
+  UPDATE tt.suscripciones SET prueba_hasta = '2025-10-31' WHERE empresa_id = emp;
   INSERT INTO tt.vehiculos (empresa_id, tipo, placa)
   SELECT emp, CASE WHEN n <= 13 THEN 'tractocamion' ELSE 'remolque' END::tt.tipo_unidad, 'CBR' || lpad(n::text, 3, '0') FROM generate_series(1, 15) n;
   -- 10 desde antes; el 11 entra el 10 de enero. El 12 reemplaza en febrero al 1, y el 13 entra el 20 de febrero y sale el 25.
@@ -365,6 +366,8 @@ BEGIN
   -- Plan individual: un solo valor, con o sin remolques. Se creó el 17 de enero.
   PERFORM set_config('app.empresa_id', ind::text, true);
   INSERT INTO tt.empresas (id, nombre, plan, creado_en) VALUES (ind, 'Cobro individual', 'individual', '2026-01-17 20:00-05');
+  IF (SELECT prueba_hasta FROM tt.suscripciones WHERE empresa_id = ind) <> '2026-02-15' THEN RAISE EXCEPTION 'COBRO: la prueba no dura 30 días'; END IF;
+  UPDATE tt.suscripciones SET prueba_hasta = '2026-01-16' WHERE empresa_id = ind;
   INSERT INTO tt.vehiculos (empresa_id, tipo, placa) VALUES (ind, 'tractocamion', 'CBI001'), (ind, 'remolque', 'CBI002');
   SELECT string_agg(coalesce((SELECT string_agg(cantidad || 'x' || valor, ' ') FROM tt.cobro_del_mes(m::date)), '-'), ' | ' ORDER BY m) INTO r
   FROM generate_series(timestamp '2026-01-01', '2026-03-01', interval '1 month') m;
@@ -375,6 +378,111 @@ BEGIN
     UPDATE tt.precios SET motor = 0;
     RAISE EXCEPTION 'COBRO: la aplicación cambió los precios';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+ROLLBACK;
+
+-- RF-44: prueba gratis, pago anual, pagos y cuenta limitada.
+BEGIN;
+RESET ROLE;
+DO $$
+DECLARE emp uuid := '00000000-0000-7000-8000-0000000000c2'; caso record; r text;
+BEGIN
+  PERFORM set_config('app.empresa_id', emp::text, true);
+  INSERT INTO tt.empresas (id, nombre, nit) VALUES (emp, 'Cobro', '900999001-1');
+  -- Gratis hasta el 21 de enero de 2025. 2 tractocamiones y un remolque desde antes.
+  UPDATE tt.suscripciones SET prueba_hasta = '2025-01-21' WHERE empresa_id = emp;
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa)
+  VALUES (emp, 'tractocamion', 'ANO001'), (emp, 'tractocamion', 'ANO002'), (emp, 'remolque', 'ANO003'), (emp, 'tractocamion', 'ANO004'), (emp, 'remolque', 'ANO005');
+  UPDATE tt.periodos_vehiculo p SET desde = x.desde, hasta = x.hasta
+  FROM tt.vehiculos v JOIN (VALUES
+    ('ANO001', timestamptz '2024-12-23 08:00-05', NULL::timestamptz), ('ANO002', '2024-12-23 08:00-05', '2025-07-15 08:00-05'),
+    ('ANO003', '2024-12-23 08:00-05', NULL),
+    ('ANO004', '2025-05-22 08:00-05', NULL),               -- durante el año pagado
+    ('ANO005', '2025-08-10 08:00-05', NULL)) x(placa, desde, hasta) ON x.placa = v.placa
+  WHERE v.id = p.vehiculo_id AND v.empresa_id = emp;
+  INSERT INTO tt.anos_pagados VALUES (emp, '2025-03-01');
+  FOR caso IN SELECT * FROM (VALUES
+    (date '2025-01-01', NULL),
+    ('2025-02-01', '2x120000 1x15000 20x38710 10x4839'),   -- febrero y del 22 al 31 de enero
+    ('2025-03-01', '2x1200000 1x150000'),                  -- el año: 10 meses
+    ('2025-04-01', NULL),
+    ('2025-06-01', '1x450000 10x16129'),                   -- 9 meses que faltan y del 22 al 31 de mayo, con el descuento
+    ('2025-07-01', NULL),
+    ('2025-08-01', NULL),                                  -- dar de baja no devuelve
+    ('2025-09-01', '1x75000 22x8871'),
+    ('2026-03-01', '2x120000 2x30000')) c(mes, espera) LOOP   -- sin renovar, sigue mes a mes
+    SELECT string_agg(cantidad || 'x' || valor, ' ') INTO r FROM tt.cobro_del_mes(caso.mes);
+    IF r IS DISTINCT FROM caso.espera THEN RAISE EXCEPTION 'ANUAL %: esperaba %, dio %', caso.mes, caso.espera, r; END IF;
+  END LOOP;
+  INSERT INTO tt.anos_pagados VALUES (emp, '2026-03-01');
+  SELECT string_agg(cantidad || 'x' || valor, ' ') INTO r FROM tt.cobro_del_mes('2026-03-01');
+  IF r <> '2x1200000 2x300000' THEN RAISE EXCEPTION 'ANUAL: renovación %', r; END IF;
+
+  -- Cómo va la cuenta en cada fecha, con la aplicación. Febrero cuesta 178.549.
+  SET LOCAL ROLE tt_app;
+  FOR caso IN SELECT * FROM (VALUES
+    (date '2025-01-21', 0, 'prueba 0 -'), ('2025-01-22', 0, 'al_dia 0 -'), ('2025-02-01', 0, 'por_pagar 178549 2025-02-10'),
+    ('2025-02-10', 100000, 'por_pagar 78549 2025-02-10'), ('2025-02-11', 0, 'limitada 78549 2025-02-10'),
+    ('2025-02-11', 78549, 'al_dia 0 -'), ('2025-03-05', 0, 'por_pagar 1350000 2025-03-10'),
+    -- Un pago de más queda a favor del siguiente cobro.
+    ('2025-03-05', 1400000, 'al_dia 0 -'), ('2025-06-02', 0, 'por_pagar 416129 2025-06-10')) c(dia, paga, espera) LOOP
+    IF caso.paga > 0 THEN
+      RESET ROLE;
+      INSERT INTO tt.pagos (empresa_id, valor, medio, referencia, recibido_el) VALUES (emp, caso.paga, 'pse', 'P' || caso.paga, caso.dia);
+      SET LOCAL ROLE tt_app;
+    END IF;
+    SELECT concat_ws(' ', estado, debe, coalesce(pagar_hasta::text, '-')) INTO r FROM tt.estado_cuenta(caso.dia);
+    IF r IS DISTINCT FROM caso.espera THEN RAISE EXCEPTION 'ESTADO %: esperaba %, dio %', caso.dia, caso.espera, r; END IF;
+  END LOOP;
+  -- Un cobro hecho no cambia, aunque cambie el precio.
+  RESET ROLE;
+  INSERT INTO tt.precios VALUES ('2025-02-01', 1, 1, 1);
+  SET LOCAL ROLE tt_app;
+  IF (SELECT valor FROM tt.cobros WHERE mes = '2025-02-01') <> 178549 OR (SELECT debe FROM tt.estado_cuenta('2025-06-02')) <> 416129 THEN
+    RAISE EXCEPTION 'ESTADO: cambió un cobro que ya estaba hecho';
+  END IF;
+  BEGIN
+    PERFORM tt.exigir_al_dia();
+    RAISE EXCEPTION 'ESTADO: dejó registrar a una cuenta limitada';
+  EXCEPTION WHEN SQLSTATE 'TT402' THEN NULL; END;
+  -- La aplicación no se anota pagos ni alarga la prueba.
+  FOREACH r IN ARRAY ARRAY['UPDATE tt.suscripciones SET prueba_hasta = ''2099-01-01''', 'DELETE FROM tt.cobros',
+    'INSERT INTO tt.pagos (empresa_id, valor, medio, referencia, recibido_el) VALUES (tt.empresa_actual(), 1, ''pse'', ''x'', now())',
+    'INSERT INTO tt.anos_pagados VALUES (tt.empresa_actual(), ''2027-01-01'')',
+    'SELECT tt.anotar_pago(''900999001-1'', 1, ''pse'', ''x'', ''2026-01-01'')', 'SELECT tt.pagar_por_ano(''900999001-1'', ''2026-01-01'')'] LOOP
+    BEGIN
+      EXECUTE r;
+      RAISE EXCEPTION 'ESTADO: la aplicación pudo hacer %', r;
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+  -- Otra empresa no ve nada de esta.
+  PERFORM set_config('app.empresa_id', '00000000-0000-7000-8000-000000000001', true);
+  IF EXISTS (SELECT 1 FROM tt.pagos) OR EXISTS (SELECT 1 FROM tt.cobros WHERE empresa_id = emp) THEN RAISE EXCEPTION 'ESTADO: se ven los pagos de otra'; END IF;
+  IF (SELECT estado FROM tt.estado_cuenta()) <> 'prueba' THEN RAISE EXCEPTION 'ESTADO: una cuenta nueva no está en prueba'; END IF;
+  RESET ROLE;
+
+  -- Lo que usa el dueño.
+  BEGIN
+    PERFORM tt.anotar_pago('900999001-1', 5, 'pse', 'P100000', '2025-02-10');
+    RAISE EXCEPTION 'PAGO: se anotó dos veces';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  BEGIN
+    PERFORM tt.anotar_pago('1', 5, 'pse', 'otra', '2025-02-10');
+    RAISE EXCEPTION 'PAGO: se anotó a una cuenta que no existe';
+  EXCEPTION WHEN SQLSTATE 'TT422' THEN NULL; END;
+  DELETE FROM tt.anos_pagados WHERE empresa_id = emp; DELETE FROM tt.cobros WHERE empresa_id = emp;
+  DELETE FROM tt.pagos WHERE empresa_id = emp; DELETE FROM tt.precios WHERE desde = '2025-02-01';
+  UPDATE tt.periodos_vehiculo SET desde = '2024-12-23 08:00-05', hasta = NULL WHERE empresa_id = emp; -- 3 con motor y 2 remolques
+  UPDATE tt.suscripciones SET prueba_hasta = date_trunc('month', now() AT TIME ZONE 'America/Bogota')::date - 2 WHERE empresa_id = emp;
+  PERFORM tt.estado_cuenta();
+  r := tt.pagar_por_ano('900999001-1', date_trunc('month', now() AT TIME ZONE 'America/Bogota')::date);
+  IF (SELECT lineas->0->>'valor' FROM tt.cobros WHERE empresa_id = emp ORDER BY mes DESC LIMIT 1) <> '1800000' THEN RAISE EXCEPTION 'ANUAL: %', r; END IF;
+  BEGIN
+    PERFORM tt.pagar_por_ano('900999001-1', (date_trunc('month', now() AT TIME ZONE 'America/Bogota') + interval '1 month')::date);
+    RAISE EXCEPTION 'ANUAL: dos años encima';
+  EXCEPTION WHEN SQLSTATE 'TT422' THEN NULL; END;
+  r := tt.anotar_pago('900999001-1', 9000000, 'transferencia', ' T-1 ', (now() AT TIME ZONE 'America/Bogota')::date);
+  IF r NOT LIKE '%Debe $ 0 (al_dia)' THEN RAISE EXCEPTION 'PAGO: %', r; END IF;
 END $$;
 ROLLBACK;
 
@@ -479,6 +587,21 @@ END $$;
 DO $$
 DECLARE emp uuid := '00000000-0000-7000-8000-000000000001'; cam uuid; bus uuid; r text; k int;
 BEGIN
+  -- Remolques de 3 ejes (CAM-07).
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa, configuracion) VALUES (emp, 'remolque', 'REM003', 'S3') RETURNING id INTO cam;
+  PERFORM tt.instanciar_posiciones(cam);
+  IF (SELECT count(*) FROM tt.posiciones WHERE vehiculo_id = cam AND tipo = 'LLA' AND activo) <> 12 THEN RAISE EXCEPTION 'un remolque de 3 ejes lleva 12 llantas'; END IF;
+  UPDATE tt.vehiculos SET configuracion = '3S2' WHERE id = cam;
+  IF (SELECT count(*) FROM tt.posiciones WHERE vehiculo_id = cam AND tipo = 'LLA' AND activo) <> 8 OR EXISTS (SELECT 1 FROM tt.posiciones WHERE vehiculo_id = cam AND eje = 3 AND activo) THEN
+    RAISE EXCEPTION 'al pasar a 2 ejes se apagan las piezas del eje 3'; END IF;
+  UPDATE tt.vehiculos SET configuracion = 'S3' WHERE id = cam;
+  IF (SELECT count(*) FROM tt.posiciones WHERE vehiculo_id = cam AND tipo = 'LLA' AND activo) <> 12 THEN RAISE EXCEPTION 'al volver a 3 ejes se encienden'; END IF;
+  BEGIN
+    INSERT INTO tt.vehiculos (empresa_id, tipo, placa, configuracion) VALUES (emp, 'tractocamion', 'TRA003', 'S3') RETURNING id INTO cam;
+    PERFORM tt.instanciar_posiciones(cam);
+    RAISE EXCEPTION 'un tractocamión no puede ser S3';
+  EXCEPTION WHEN SQLSTATE 'TT422' THEN NULL; END;
+
   INSERT INTO tt.vehiculos (empresa_id, tipo, placa, configuracion, frenos, combustible) VALUES (emp, 'camion', 'CAM001', 'C2S', 'hidraulico', 'gasolina') RETURNING id INTO cam;
   INSERT INTO tt.vehiculos (empresa_id, tipo, placa, configuracion, suspension) VALUES (emp, 'bus', 'BUS001', 'B2', 'neumatica') RETURNING id INTO bus;
   PERFORM tt.ajustar_posiciones(cam), tt.ajustar_posiciones(bus);

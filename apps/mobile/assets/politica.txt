@@ -3,12 +3,13 @@ Si su empresa creó su usuario, ella es la responsable de sus datos y Tractotag 
 Razón social, NIT, dirección, teléfono y correo de Tractotag: por definir.
 
 # Qué datos se guardan
-Su nombre, correo o teléfono, rol y empresa. Si creó una cuenta personal, también el tipo y número de su documento, para que nadie más abra otra con él. Los registros que hace en la app, con su fecha, su autor y el celular que usó. Las fotos que toma en la app: son de piezas y vehículos, no fotografíe personas. La app les quita la ubicación antes de enviarlas.
+Su nombre, correo o teléfono, rol y empresa. Si creó una cuenta personal, también el tipo y número de su documento, para que nadie más abra otra con él. Los registros que hace en la app, con su fecha, su autor, el celular que usó y cuántos segundos tomó llenarlos, para saber si la app es rápida de usar. Las fotos que toma en la app: son de piezas y vehículos, no fotografíe personas. La app les quita la ubicación antes de enviarlas.
 Si entra con Google, Google le confirma su correo a Tractotag. Tractotag no recibe su contraseña ni lee su cuenta.
+De los pagos se guardan la fecha, el valor, el medio y la referencia. Tractotag no recibe números de cuenta, tarjetas ni claves bancarias.
 No se piden datos sensibles ni se rastrea su ubicación.
 
 # Para qué se usan
-Para darle acceso, llevar el mantenimiento de los vehículos, avisarle de tareas y novedades, generar los reportes de la empresa y darle soporte.
+Para darle acceso, llevar el mantenimiento de los vehículos, avisarle de tareas y novedades, generar los reportes de la empresa, cobrar el servicio y darle soporte.
 
 # Quién los ve
 Las personas de su empresa, según su rol. Ninguna otra empresa que use Tractotag.

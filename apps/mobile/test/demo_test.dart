@@ -1,4 +1,5 @@
 // La versión de demostración: sin servidor, con la flota del paquete y los efectos que normalmente hace la base.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -6,6 +7,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tractotag/app/proveedores.dart';
 import 'package:tractotag/core/db/base_local.dart';
@@ -20,13 +22,16 @@ import 'apoyo.dart';
 
 Future<Map<String, Object?>> _datos() async => datosDemo(File('assets/demo/datos.json.gz').readAsBytesSync(), DateTime.now());
 
-Espacio _espacio() {
+Espacio _espacio({bool Function()? haySenal}) {
   final base = BaseLocal(NativeDatabase.memory());
-  return Espacio(base, MotorSync(base, ApiDemo(base, _datos), dispositivoId: 'demo', subeFotos: false));
+  return Espacio(base, MotorSync(base, ApiDemo(base, _datos, haySenal: haySenal ?? () => true), dispositivoId: 'demo', subeFotos: false));
 }
 
 Future<List<VehiculoConEstado>> _flota(BaseLocal b) async =>
     resumirFlota(await b.flota().get(), await b.tareasAbiertas().get(), await b.ultimasInspecciones().get(), DateTime.now());
+
+Future<String> _id(WidgetTester t, Espacio e, String placa) async =>
+    (await t.runAsync(() async => (await e.base.flota().get()).firstWhere((v) => v.placa == placa).id))!;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -63,7 +68,7 @@ void main() {
           dispositivoId: 'demo',
         );
         final f = resumirFlota(await base.flota().get(), await base.tareasAbiertas().get(), await base.ultimasInspecciones().get(), hoy);
-        expect(f, hasLength(19));
+        expect(f, hasLength(21));
         expect({for (final v in f) v.estado}, {Estado.rojo, Estado.amarillo, Estado.verde}, reason: 'a los $dias días');
         await base.close();
       }
@@ -224,6 +229,18 @@ void main() {
     });
   });
 
+  test('el cobro de ejemplo suma lo que dicen sus renglones, con los precios vigentes', () {
+    final c = cuentaDemo(DateTime(2027, 1, 15), motor: 14, remolques: 7);
+    final este = c.cobros.first;
+    // 14 x 60.000 + 7 x 15.000 + 12 de los 31 días de diciembre de un vehículo agregado.
+    expect((este.mes, este.valor), (DateTime(2027), 840000 + 105000 + 23226));
+    expect(c.cobros.last.mes, DateTime(2026, 12));
+    for (final x in c.cobros) {
+      expect(x.valor, x.lineas.fold(0, (s, l) => s + l.valor));
+    }
+    expect(c.pagos.map((p) => p.valor), c.cobros.map((x) => x.valor));
+  });
+
   testWidgets('se elige persona y cada una ve lo suyo', (t) async {
     t.view
       ..devicePixelRatio = 2
@@ -235,9 +252,10 @@ void main() {
     await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
     late AlmacenSesion almacen;
     late Espacio e;
+    var senal = () => true;
     await t.runAsync(() async {
       almacen = await AlmacenSesion.abrir(BovedaEnMemoria());
-      e = _espacio();
+      e = _espacio(haySenal: () => senal());
       await e.motor.sincronizar();
     });
     Future<void> asentar() async {
@@ -259,7 +277,10 @@ void main() {
           demoProvider.overrideWithValue(true),
           almacenSesionProvider.overrideWithValue(almacen),
           bovedaProvider.overrideWithValue(BovedaEnMemoria()),
-          espacioProvider.overrideWith((ref) => e),
+          espacioProvider.overrideWith((ref) {
+            senal = () => ref.read(senalDemoProvider);
+            return e;
+          }),
         ],
         child: const AppTractotag(),
       ),
@@ -271,7 +292,7 @@ void main() {
     await t.tap(find.text('Jefa de taller'));
     await asentar();
     expect(find.text('Demostración, datos ficticios'), findsOneWidget);
-    expect(find.text('Todos 19'), findsOneWidget);
+    expect(find.text('Todos 21'), findsOneWidget);
     await captura('demo-flota');
     await t.tap(find.text('TFA 210'));
     await asentar();
@@ -286,8 +307,69 @@ void main() {
     await t.tap(find.text('Perfil'));
     await asentar();
     expect(find.text('Por enviar'), findsNothing);
-    expect(find.text('Contraseña'), findsNothing);
+    expect(find.text('Plan y pagos'), findsNothing); // solo la administradora
     await captura('demo-perfil');
+
+    // Sin señal: lo registrado espera en el celular y sale al volver.
+    await t.tap(find.byKey(const Key('sin-senal')));
+    await asentar();
+    expect(find.text('Por enviar'), findsOneWidget);
+    await t.runAsync(() async {
+      final v = (await e.base.flota().get()).first;
+      await e.base.guardar(
+        [lecturaKm(v.id, v.km + 200, DateTime.now().toUtc().toIso8601String(), personasDemo[0].$1.usuarioId)],
+        titulo: 'Kilometraje',
+        detalle: v.placa,
+      );
+      unawaited(e.motor.sincronizar());
+    });
+    await asentar();
+    expect(find.text('1 por enviar'), findsOneWidget);
+    await captura('demo-sin-senal');
+    await t.tap(find.byKey(const Key('sin-senal')));
+    await asentar();
+    expect(await t.runAsync(() => e.base.cola().get()), isEmpty);
+
+    // El reporte se ve en pantalla.
+    await t.tap(find.text('Flota'));
+    await asentar();
+    await t.tap(find.text('TFA 210'));
+    await asentar();
+    unawaited(GoRouter.of(t.element(find.text('Actualizar kilometraje'))).push('/reporte/${await _id(t, e, 'TFA210')}'));
+    await asentar();
+    await t.tap(find.text('Generar reporte'));
+    await asentar();
+    expect(find.text('Historial de mantenimiento TFA 210'), findsOneWidget);
+    expect(find.textContaining('Trabajos ('), findsOneWidget);
+    await captura('demo-reporte');
+
+    // La administradora ve un cobro de ejemplo y qué se borraría, sin borrar nada.
+    await t.runAsync(() => almacen.guardar(personasDemo[3].$1));
+    await asentar();
+    final ruta = GoRouter.of(t.element(find.byType(Scaffold).last));
+    ruta.go('/perfil');
+    await asentar();
+    await captura('demo-perfil-administradora');
+    unawaited(ruta.push('/plan'));
+    await asentar();
+    expect(find.text('Está al día.'), findsOneWidget);
+    expect(find.text('Pagos recibidos'), findsOneWidget);
+    await captura('demo-plan');
+    ruta.pop();
+    unawaited(ruta.push('/borrar-cuenta'));
+    await asentar();
+    expect(find.textContaining('Vehículos: 21'), findsOneWidget);
+    await captura('demo-borrar');
+    ruta.pop();
+    await asentar();
+
+    // Crear una cuenta revisa los datos y no guarda nada.
+    await t.runAsync(almacen.borrar);
+    await asentar();
+    await t.tap(find.text('Ver cómo se crea una cuenta'));
+    await asentar();
+    expect(find.text('Una empresa'), findsOneWidget);
+    await captura('demo-registro');
 
     await t.runAsync(() => almacen.guardar(personasDemo[1].$1));
     await asentar();

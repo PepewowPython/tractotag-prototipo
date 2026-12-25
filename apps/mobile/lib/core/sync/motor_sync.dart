@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../db/base_local.dart';
 import '../network/cliente_api.dart';
 
-enum Problema { sinConexion, sesionVencida, servidor }
+enum Problema { sinConexion, sesionVencida, cuentaLimitada, servidor }
 
 @immutable
 class AvanceSync {
@@ -62,7 +62,13 @@ class MotorSync {
       _avisar(const AvanceSync(enCurso: true));
       Problema? problema;
       try {
-        await _enviar();
+        try {
+          await _enviar();
+        } on ErrorApi catch (e) {
+          // Con un pago atrasado el servidor no recibe registros (RF-44). La cola espera y lo demás sigue igual.
+          if (e.estado != 402) rethrow;
+          problema = Problema.cuentaLimitada;
+        }
         await _traer();
         if (subeFotos) await _subirFotos();
       } on SinConexion {

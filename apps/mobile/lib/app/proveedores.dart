@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/avisos/segundo_plano.dart';
 import '../core/db/base_local.dart';
 import '../core/domain/catalogo_referencia.dart';
+import '../core/domain/cuenta.dart';
 import '../core/domain/ficha_tecnica.dart';
 import '../core/domain/plantilla.dart';
 import '../core/domain/tablero.dart';
@@ -31,6 +32,19 @@ export '../core/sync/espacio.dart';
 
 /// Si la app corre como demostración, sin servidor. Es fijo en cada versión; las pruebas lo cambian.
 final demoProvider = Provider<bool>((ref) => modoDemo);
+
+/// En la demostración se puede simular que no hay señal, para mostrar que se sigue trabajando.
+final senalDemoProvider = NotifierProvider<SenalDemo, bool>(SenalDemo.new);
+
+class SenalDemo extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  Future<void> cambiar(bool hay) async {
+    state = hay;
+    await (await ref.read(espacioProvider.future)).motor.sincronizar();
+  }
+}
 
 final bovedaProvider = Provider<Boveda>((ref) => BovedaSegura());
 
@@ -75,7 +89,12 @@ final espacioProvider = FutureProvider<Espacio>((ref) async {
   final espacio = Espacio(
     base,
     demo
-        ? MotorSync(base, ApiDemo(base, _datosDemo), dispositivoId: dispositivoId, subeFotos: false)
+        ? MotorSync(
+            base,
+            ApiDemo(base, _datosDemo, haySenal: () => ref.read(senalDemoProvider)),
+            dispositivoId: dispositivoId,
+            subeFotos: false,
+          )
         : MotorSync(base, ref.read(apiProvider), dispositivoId: dispositivoId),
   );
   if (descartado) {
@@ -193,12 +212,34 @@ class EnLinea {
     }
   }
 
+  /// Cómo va el pago de la cuenta. null si el servidor no cobra o no se pudo saber.
+  Future<Cuenta?> cuenta() async {
+    try {
+      return Cuenta.deJson(await _api.cuenta());
+    } on Exception {
+      return null;
+    }
+  }
+
   Future<bool> abrir(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 }
 
 final enLineaProvider = Provider<EnLinea>(
-  (ref) => ref.watch(demoProvider) ? EnLineaDemo(() => ref.read(espacioProvider.future)) : EnLinea(ref.watch(apiProvider)),
+  (ref) => ref.watch(demoProvider)
+      ? EnLineaDemo(
+          () => ref.read(espacioProvider.future),
+          haySenal: () => ref.read(senalDemoProvider),
+          administra: ref.watch(sesionProvider.select((s) => s?.esAdministrador ?? false)),
+        )
+      : EnLinea(ref.watch(apiProvider)),
 );
+
+/// Se vuelve a preguntar después de cada sincronización: así el aviso se quita solo cuando se confirma el pago.
+final cuentaProvider = FutureProvider<Cuenta?>((ref) async {
+  if (ref.watch(sesionProvider.select((s) => s?.usuarioId)) == null) return null;
+  ref.watch(ultimaSyncProvider.select((u) => u.value));
+  return ref.watch(enLineaProvider).cuenta();
+}, retry: (_, _) => null);
 
 final loQueSeBorraProvider = FutureProvider.autoDispose<LoQueSeBorra>(
   (ref) => ref.watch(enLineaProvider).loQueSeBorra(),
@@ -333,6 +374,10 @@ final flotaProvider = Provider<AsyncValue<List<VehiculoConEstado>>>((ref) {
   }
   if (!v.hasValue || !t.hasValue || !i.hasValue) return const AsyncLoading();
   var vehiculos = v.requireValue;
+  // Los dibujos se cargan de una vez, para que el vehículo abra con el suyo (RNF-06).
+  for (final c in {for (final x in vehiculos) x.configuracion}) {
+    ref.listen(plantillaProvider(c), (_, _) {});
+  }
   // El servidor le manda al conductor solo lo suyo. En la demostración la base es de todos y se separa aquí.
   if (ref.watch(demoProvider) && (ref.watch(sesionProvider)?.esConductor ?? false)) {
     final yo = ref.watch(sesionProvider)!.usuarioId;
@@ -352,6 +397,8 @@ final flotaProvider = Provider<AsyncValue<List<VehiculoConEstado>>>((ref) {
 Future<void> salirDeDemo(WidgetRef ref, {bool reiniciar = false}) async {
   final almacen = ref.read(almacenSesionProvider);
   final espacio = await ref.read(espacioProvider.future);
+  // Lo que quedó por enviar llega antes de cambiar de persona.
+  await ref.read(senalDemoProvider.notifier).cambiar(true);
   await almacen.borrar();
   await espacio.cerrar();
   if (reiniciar) await _borrarBase('demo');

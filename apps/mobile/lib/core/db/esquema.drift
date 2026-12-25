@@ -56,13 +56,15 @@ CREATE INDEX tareas_vehiculo ON tareas_programadas (vehiculo_id, estado);
 CREATE TABLE intervenciones (
   id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT NOT NULL, posicion_id TEXT, tarea_id TEXT, tipo TEXT NOT NULL,
   pieza_sale_id TEXT, pieza_entra_id TEXT, km INTEGER NOT NULL, realizado_en TEXT NOT NULL, realizado_por TEXT NOT NULL,
-  resultado TEXT, mediciones TEXT NOT NULL DEFAULT '{}', observaciones TEXT, anulado_por TEXT, motivo_anulacion TEXT
+  resultado TEXT, mediciones TEXT NOT NULL DEFAULT '{}', observaciones TEXT, anulado_por TEXT, motivo_anulacion TEXT,
+  segundos_registro INTEGER
 );
 CREATE INDEX intervenciones_posicion ON intervenciones (posicion_id, realizado_en);
 CREATE INDEX intervenciones_vehiculo ON intervenciones (vehiculo_id, realizado_en);
 CREATE TABLE novedades (
   id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT NOT NULL, posicion_id TEXT, descripcion TEXT NOT NULL, km INTEGER,
-  reportado_en TEXT NOT NULL, reportado_por TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'abierta', cerrada_por_intervencion TEXT
+  reportado_en TEXT NOT NULL, reportado_por TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'abierta', cerrada_por_intervencion TEXT,
+  segundos_registro INTEGER
 );
 CREATE TABLE fotos (
   id TEXT NOT NULL PRIMARY KEY, intervencion_id TEXT, novedad_id TEXT, ruta TEXT NOT NULL, bytes INTEGER,

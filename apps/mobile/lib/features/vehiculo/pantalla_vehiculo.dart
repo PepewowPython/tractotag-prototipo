@@ -13,6 +13,7 @@ import '../../core/domain/tablero.dart';
 import '../../core/domain/vencimientos.dart';
 import '../auth/sesion.dart';
 import '../cuenta/pantalla_por_enviar.dart' show confirmar;
+import '../cuenta/pantalla_plan.dart';
 import '../flota/resumen.dart';
 import '../piezas/costos.dart';
 import '../registros/formulario.dart' show Opciones;
@@ -69,11 +70,8 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
     for (final p in v.pendientes) {
       if (porId[p.posicionId]?.codigo case final c?) estados[c] = peor([estados[c] ?? Estado.verde, p.estado]);
     }
-    final plantilla = ref.watch(plantillaProvider(v.datos.configuracion)).value?.para({
-      'suspension': v.datos.suspension,
-      'combustible': v.datos.combustible,
-      'frenos': v.datos.frenos,
-    });
+    final dibujo = ref.watch(plantillaProvider(v.datos.configuracion));
+    final plantilla = dibujo.value?.para({'suspension': v.datos.suspension, 'combustible': v.datos.combustible, 'frenos': v.datos.frenos});
     final unidad = v.datos.tipo == 'remolque' ? 'R' : 'T';
     final posicion = porId[_posicionId];
     // Las grapas y los bujes no se dibujan: se resalta la ballesta que los contiene.
@@ -110,7 +108,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                       }),
                     ),
                   )
-                else
+                else if (!dibujo.isLoading)
                   Positioned(
                     left: Medidas.margen,
                     right: Medidas.margen,
@@ -194,7 +192,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
     final reportar = OutlinedButton(onPressed: () => context.push('/novedad/${d.id}'), child: Text(tr('Reportar novedad')));
     final ficha = [
       [?d.marca, ?d.modelo].join(' '),
-      configuraciones[d.configuracion]?.$2 ?? '',
+      nombreEjes(d.configuracion, d.tipo),
     ].where((x) => x.isNotEmpty).join(', ');
     return [
       Padding(
@@ -393,6 +391,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
   }
 
   Future<void> _atender(NovedadesDeResult n, FlotaResult v) async {
+    if (!puedeRegistrar(context)) return;
     final si = await confirmar(
       context,
       tr('¿Ya se atendió?'),
@@ -751,13 +750,16 @@ class _Selector extends StatelessWidget {
   );
 }
 
-Future<void> registrarKm(BuildContext context, FlotaResult vehiculo) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  backgroundColor: Colores.superficie,
-  builder: (_) => _FormularioKm(vehiculo),
-);
+Future<void> registrarKm(BuildContext context, FlotaResult vehiculo) async {
+  if (!puedeRegistrar(context)) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colores.superficie,
+    builder: (_) => _FormularioKm(vehiculo),
+  );
+}
 
 class _FormularioKm extends ConsumerStatefulWidget {
   const _FormularioKm(this.vehiculo);

@@ -8,7 +8,7 @@ import '../../core/idioma.dart';
 
 /// Identifica el texto de assets/politica.txt. Cambiarla cada vez que cambie el texto: el servidor guarda
 /// cuál aceptó cada usuario (Ley 1581 de 2012, artículos 9 y 12).
-const versionPolitica = '2026-12-24.2-borrador';
+const versionPolitica = '2026-12-25.1-borrador';
 
 /// Se puede leer sin iniciar sesión, porque hay que conocerla antes de aceptarla.
 class PantallaPolitica extends StatefulWidget {

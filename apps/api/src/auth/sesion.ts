@@ -16,7 +16,7 @@ export interface ContenidoToken {
   emp: string;
   rol: Rol;
   dis: string | null;
-  typ: 'acceso' | 'refresh';
+  typ: 'acceso' | 'refresh' | 'conector' | 'conector-refresh' | 'conector-codigo'; // los de conector son del Claude del usuario (ADR 027)
   jti?: string; // solo en el de renovación: su fila en tt.refresh_tokens
 }
 

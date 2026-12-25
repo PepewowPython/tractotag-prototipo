@@ -1,0 +1,1143 @@
+{
+  "codigo": "S3",
+  "nombre": "Semirremolque de 3 ejes",
+  "version": 1,
+  "tipos": [
+    "remolque"
+  ],
+  "lienzo": {
+    "ancho": 300,
+    "alto": 940
+  },
+  "unidades": [
+    {
+      "codigo": "R",
+      "nombre": "Semirremolque",
+      "contorno": {
+        "x": 16,
+        "y": 400,
+        "w": 268,
+        "h": 536
+      }
+    }
+  ],
+  "posiciones": [
+    {
+      "codigo": "R1-I-LLA-EXT",
+      "nombre": "Llanta exterior, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 16,
+        "y": 694,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 0
+    },
+    {
+      "codigo": "R1-I-LLA-INT",
+      "nombre": "Llanta interior, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 46,
+        "y": 694,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 1
+    },
+    {
+      "codigo": "R1-I-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 78,
+        "y": 711,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 2
+    },
+    {
+      "codigo": "R1-I-FRE-BAN",
+      "nombre": "Bandas o pastillas, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "BAN",
+      "eje": 1,
+      "lado": "I",
+      "padre": "R1-I-FRE",
+      "forma": null,
+      "orden": 3
+    },
+    {
+      "codigo": "R1-I-FRE-CAM",
+      "nombre": "Campana o disco, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "CAM",
+      "eje": 1,
+      "lado": "I",
+      "padre": "R1-I-FRE",
+      "forma": null,
+      "orden": 4
+    },
+    {
+      "codigo": "R1-I-BAL",
+      "nombre": "Ballesta, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 695,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 5,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R1-I-BAL-GRA",
+      "nombre": "Grapas en U, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 1,
+      "lado": "I",
+      "padre": "R1-I-BAL",
+      "forma": null,
+      "orden": 6,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R1-I-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 1,
+      "lado": "I",
+      "padre": "R1-I-BAL",
+      "forma": null,
+      "orden": 7,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R1-I-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 1,
+      "lado": "I",
+      "padre": "R1-I-BAL",
+      "forma": null,
+      "orden": 8,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R1-I-BOL",
+      "nombre": "Bolsa de aire, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BOL",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 695,
+        "w": 24,
+        "h": 27
+      },
+      "orden": 9,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R1-I-AMO",
+      "nombre": "Amortiguador, eje 1, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "AMO",
+      "eje": 1,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 725,
+        "w": 24,
+        "h": 20
+      },
+      "orden": 10,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R1-D-LLA-EXT",
+      "nombre": "Llanta exterior, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 256,
+        "y": 694,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 11
+    },
+    {
+      "codigo": "R1-D-LLA-INT",
+      "nombre": "Llanta interior, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 226,
+        "y": 694,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 12
+    },
+    {
+      "codigo": "R1-D-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 204,
+        "y": 711,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 13
+    },
+    {
+      "codigo": "R1-D-FRE-BAN",
+      "nombre": "Bandas o pastillas, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "BAN",
+      "eje": 1,
+      "lado": "D",
+      "padre": "R1-D-FRE",
+      "forma": null,
+      "orden": 14
+    },
+    {
+      "codigo": "R1-D-FRE-CAM",
+      "nombre": "Campana o disco, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "CAM",
+      "eje": 1,
+      "lado": "D",
+      "padre": "R1-D-FRE",
+      "forma": null,
+      "orden": 15
+    },
+    {
+      "codigo": "R1-D-BAL",
+      "nombre": "Ballesta, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 695,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 16,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R1-D-BAL-GRA",
+      "nombre": "Grapas en U, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 1,
+      "lado": "D",
+      "padre": "R1-D-BAL",
+      "forma": null,
+      "orden": 17,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R1-D-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 1,
+      "lado": "D",
+      "padre": "R1-D-BAL",
+      "forma": null,
+      "orden": 18,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R1-D-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 1,
+      "lado": "D",
+      "padre": "R1-D-BAL",
+      "forma": null,
+      "orden": 19,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R1-D-BOL",
+      "nombre": "Bolsa de aire, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BOL",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 695,
+        "w": 24,
+        "h": 27
+      },
+      "orden": 20,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R1-D-AMO",
+      "nombre": "Amortiguador, eje 1, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "AMO",
+      "eje": 1,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 725,
+        "w": 24,
+        "h": 20
+      },
+      "orden": 21,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R2-I-LLA-EXT",
+      "nombre": "Llanta exterior, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 16,
+        "y": 764,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 22
+    },
+    {
+      "codigo": "R2-I-LLA-INT",
+      "nombre": "Llanta interior, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 46,
+        "y": 764,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 23
+    },
+    {
+      "codigo": "R2-I-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 78,
+        "y": 781,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 24
+    },
+    {
+      "codigo": "R2-I-FRE-BAN",
+      "nombre": "Bandas o pastillas, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "BAN",
+      "eje": 2,
+      "lado": "I",
+      "padre": "R2-I-FRE",
+      "forma": null,
+      "orden": 25
+    },
+    {
+      "codigo": "R2-I-FRE-CAM",
+      "nombre": "Campana o disco, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "CAM",
+      "eje": 2,
+      "lado": "I",
+      "padre": "R2-I-FRE",
+      "forma": null,
+      "orden": 26
+    },
+    {
+      "codigo": "R2-I-BAL",
+      "nombre": "Ballesta, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 765,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 27,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R2-I-BAL-GRA",
+      "nombre": "Grapas en U, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 2,
+      "lado": "I",
+      "padre": "R2-I-BAL",
+      "forma": null,
+      "orden": 28,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R2-I-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 2,
+      "lado": "I",
+      "padre": "R2-I-BAL",
+      "forma": null,
+      "orden": 29,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R2-I-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 2,
+      "lado": "I",
+      "padre": "R2-I-BAL",
+      "forma": null,
+      "orden": 30,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R2-I-BOL",
+      "nombre": "Bolsa de aire, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BOL",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 765,
+        "w": 24,
+        "h": 27
+      },
+      "orden": 31,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R2-I-AMO",
+      "nombre": "Amortiguador, eje 2, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "AMO",
+      "eje": 2,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 795,
+        "w": 24,
+        "h": 20
+      },
+      "orden": 32,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R2-D-LLA-EXT",
+      "nombre": "Llanta exterior, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 256,
+        "y": 764,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 33
+    },
+    {
+      "codigo": "R2-D-LLA-INT",
+      "nombre": "Llanta interior, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 226,
+        "y": 764,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 34
+    },
+    {
+      "codigo": "R2-D-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 204,
+        "y": 781,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 35
+    },
+    {
+      "codigo": "R2-D-FRE-BAN",
+      "nombre": "Bandas o pastillas, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "BAN",
+      "eje": 2,
+      "lado": "D",
+      "padre": "R2-D-FRE",
+      "forma": null,
+      "orden": 36
+    },
+    {
+      "codigo": "R2-D-FRE-CAM",
+      "nombre": "Campana o disco, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "CAM",
+      "eje": 2,
+      "lado": "D",
+      "padre": "R2-D-FRE",
+      "forma": null,
+      "orden": 37
+    },
+    {
+      "codigo": "R2-D-BAL",
+      "nombre": "Ballesta, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 765,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 38,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R2-D-BAL-GRA",
+      "nombre": "Grapas en U, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 2,
+      "lado": "D",
+      "padre": "R2-D-BAL",
+      "forma": null,
+      "orden": 39,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R2-D-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 2,
+      "lado": "D",
+      "padre": "R2-D-BAL",
+      "forma": null,
+      "orden": 40,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R2-D-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 2,
+      "lado": "D",
+      "padre": "R2-D-BAL",
+      "forma": null,
+      "orden": 41,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R2-D-BOL",
+      "nombre": "Bolsa de aire, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BOL",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 765,
+        "w": 24,
+        "h": 27
+      },
+      "orden": 42,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R2-D-AMO",
+      "nombre": "Amortiguador, eje 2, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "AMO",
+      "eje": 2,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 795,
+        "w": 24,
+        "h": 20
+      },
+      "orden": 43,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R3-I-LLA-EXT",
+      "nombre": "Llanta exterior, eje 3, lado izquierdo",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 3,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 16,
+        "y": 834,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 44
+    },
+    {
+      "codigo": "R3-I-LLA-INT",
+      "nombre": "Llanta interior, eje 3, lado izquierdo",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 3,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 46,
+        "y": 834,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 45
+    },
+    {
+      "codigo": "R3-I-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 3, lado izquierdo",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 3,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 78,
+        "y": 851,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 46
+    },
+    {
+      "codigo": "R3-I-FRE-BAN",
+      "nombre": "Bandas o pastillas, eje 3, lado izquierdo",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "BAN",
+      "eje": 3,
+      "lado": "I",
+      "padre": "R3-I-FRE",
+      "forma": null,
+      "orden": 47
+    },
+    {
+      "codigo": "R3-I-FRE-CAM",
+      "nombre": "Campana o disco, eje 3, lado izquierdo",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "CAM",
+      "eje": 3,
+      "lado": "I",
+      "padre": "R3-I-FRE",
+      "forma": null,
+      "orden": 48
+    },
+    {
+      "codigo": "R3-I-BAL",
+      "nombre": "Ballesta, eje 3, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 3,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 835,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 49,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R3-I-BAL-GRA",
+      "nombre": "Grapas en U, eje 3, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 3,
+      "lado": "I",
+      "padre": "R3-I-BAL",
+      "forma": null,
+      "orden": 50,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R3-I-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 3, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 3,
+      "lado": "I",
+      "padre": "R3-I-BAL",
+      "forma": null,
+      "orden": 51,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R3-I-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 3, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 3,
+      "lado": "I",
+      "padre": "R3-I-BAL",
+      "forma": null,
+      "orden": 52,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R3-I-BOL",
+      "nombre": "Bolsa de aire, eje 3, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BOL",
+      "eje": 3,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 835,
+        "w": 24,
+        "h": 27
+      },
+      "orden": 53,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R3-I-AMO",
+      "nombre": "Amortiguador, eje 3, lado izquierdo",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "AMO",
+      "eje": 3,
+      "lado": "I",
+      "padre": null,
+      "forma": {
+        "x": 100,
+        "y": 865,
+        "w": 24,
+        "h": 20
+      },
+      "orden": 54,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R3-D-LLA-EXT",
+      "nombre": "Llanta exterior, eje 3, lado derecho",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 3,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 256,
+        "y": 834,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 55
+    },
+    {
+      "codigo": "R3-D-LLA-INT",
+      "nombre": "Llanta interior, eje 3, lado derecho",
+      "unidad": "R",
+      "sistema": "ruedas",
+      "tipo": "LLA",
+      "eje": 3,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 226,
+        "y": 834,
+        "w": 28,
+        "h": 52
+      },
+      "orden": 56
+    },
+    {
+      "codigo": "R3-D-FRE",
+      "nombre": "Freno (bandas, campana, racha), eje 3, lado derecho",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "FRE",
+      "eje": 3,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 204,
+        "y": 851,
+        "w": 18,
+        "h": 18
+      },
+      "orden": 57
+    },
+    {
+      "codigo": "R3-D-FRE-BAN",
+      "nombre": "Bandas o pastillas, eje 3, lado derecho",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "BAN",
+      "eje": 3,
+      "lado": "D",
+      "padre": "R3-D-FRE",
+      "forma": null,
+      "orden": 58
+    },
+    {
+      "codigo": "R3-D-FRE-CAM",
+      "nombre": "Campana o disco, eje 3, lado derecho",
+      "unidad": "R",
+      "sistema": "frenos",
+      "tipo": "CAM",
+      "eje": 3,
+      "lado": "D",
+      "padre": "R3-D-FRE",
+      "forma": null,
+      "orden": 59
+    },
+    {
+      "codigo": "R3-D-BAL",
+      "nombre": "Ballesta, eje 3, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BAL",
+      "eje": 3,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 835,
+        "w": 24,
+        "h": 50
+      },
+      "orden": 60,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R3-D-BAL-GRA",
+      "nombre": "Grapas en U, eje 3, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "GRA",
+      "eje": 3,
+      "lado": "D",
+      "padre": "R3-D-BAL",
+      "forma": null,
+      "orden": 61,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R3-D-BAL-BUJ",
+      "nombre": "Bujes de ballesta, eje 3, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BUJ",
+      "eje": 3,
+      "lado": "D",
+      "padre": "R3-D-BAL",
+      "forma": null,
+      "orden": 62,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R3-D-BAL-PAS",
+      "nombre": "Pasadores y gemelos, eje 3, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "PAS",
+      "eje": 3,
+      "lado": "D",
+      "padre": "R3-D-BAL",
+      "forma": null,
+      "orden": 63,
+      "solo": {
+        "suspension": "ballesta"
+      }
+    },
+    {
+      "codigo": "R3-D-BOL",
+      "nombre": "Bolsa de aire, eje 3, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "BOL",
+      "eje": 3,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 835,
+        "w": 24,
+        "h": 27
+      },
+      "orden": 64,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R3-D-AMO",
+      "nombre": "Amortiguador, eje 3, lado derecho",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "AMO",
+      "eje": 3,
+      "lado": "D",
+      "padre": null,
+      "forma": {
+        "x": 176,
+        "y": 865,
+        "w": 24,
+        "h": 20
+      },
+      "orden": 65,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R-VAL",
+      "nombre": "Válvula niveladora",
+      "unidad": "R",
+      "sistema": "suspension",
+      "tipo": "VAL",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 128,
+        "y": 818,
+        "w": 44,
+        "h": 14
+      },
+      "orden": 66,
+      "solo": {
+        "suspension": "neumatica"
+      }
+    },
+    {
+      "codigo": "R-LUC",
+      "nombre": "Luces",
+      "unidad": "R",
+      "sistema": "electrico",
+      "tipo": "LUC",
+      "eje": null,
+      "lado": null,
+      "padre": null,
+      "forma": {
+        "x": 110,
+        "y": 900,
+        "w": 80,
+        "h": 20
+      },
+      "orden": 67
+    }
+  ]
+}

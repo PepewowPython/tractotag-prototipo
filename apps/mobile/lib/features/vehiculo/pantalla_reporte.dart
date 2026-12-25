@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/proveedores.dart';
@@ -37,11 +39,16 @@ class _PantallaReporteState extends ConsumerState<PantallaReporte> {
     final desde = _meses == null ? null : haceMeses(hoy, _meses!);
     final linea = ref.read(enLineaProvider);
     final error = await intentar(() async {
+      final dia = desde?.toIso8601String().substring(0, 10);
       final url = await linea.reporte(widget.vehiculoId, {
         'formato': _formato,
         'incluir_fotos': _formato == 'pdf' && _fotos,
-        'desde': ?desde?.toIso8601String().substring(0, 10),
+        'desde': ?dia,
       });
+      if (ref.read(demoProvider)) {
+        if (mounted) unawaited(context.push(Uri(path: url, queryParameters: {'desde': ?dia}).toString()));
+        return;
+      }
       if (!await linea.abrir(url)) throw StateError('sin navegador');
     }).catchError((Object _) => tr('No hay una app para abrir el reporte en este celular.'));
     if (!mounted) return;

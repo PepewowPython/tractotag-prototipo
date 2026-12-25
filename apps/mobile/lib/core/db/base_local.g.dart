@@ -6802,6 +6802,17 @@ class Intervenciones extends Table
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _segundosRegistroMeta = const VerificationMeta(
+    'segundosRegistro',
+  );
+  late final GeneratedColumn<int> segundosRegistro = GeneratedColumn<int>(
+    'segundos_registro',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -6819,6 +6830,7 @@ class Intervenciones extends Table
     observaciones,
     anuladoPor,
     motivoAnulacion,
+    segundosRegistro,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6946,6 +6958,15 @@ class Intervenciones extends Table
         ),
       );
     }
+    if (data.containsKey('segundos_registro')) {
+      context.handle(
+        _segundosRegistroMeta,
+        segundosRegistro.isAcceptableOrUnknown(
+          data['segundos_registro']!,
+          _segundosRegistroMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -7015,6 +7036,10 @@ class Intervenciones extends Table
         DriftSqlType.string,
         data['${effectivePrefix}motivo_anulacion'],
       ),
+      segundosRegistro: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}segundos_registro'],
+      ),
     );
   }
 
@@ -7043,6 +7068,7 @@ class Intervencione extends DataClass implements Insertable<Intervencione> {
   final String? observaciones;
   final String? anuladoPor;
   final String? motivoAnulacion;
+  final int? segundosRegistro;
   const Intervencione({
     required this.id,
     required this.vehiculoId,
@@ -7059,6 +7085,7 @@ class Intervencione extends DataClass implements Insertable<Intervencione> {
     this.observaciones,
     this.anuladoPor,
     this.motivoAnulacion,
+    this.segundosRegistro,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -7093,6 +7120,9 @@ class Intervencione extends DataClass implements Insertable<Intervencione> {
     }
     if (!nullToAbsent || motivoAnulacion != null) {
       map['motivo_anulacion'] = Variable<String>(motivoAnulacion);
+    }
+    if (!nullToAbsent || segundosRegistro != null) {
+      map['segundos_registro'] = Variable<int>(segundosRegistro);
     }
     return map;
   }
@@ -7130,6 +7160,9 @@ class Intervencione extends DataClass implements Insertable<Intervencione> {
       motivoAnulacion: motivoAnulacion == null && nullToAbsent
           ? const Value.absent()
           : Value(motivoAnulacion),
+      segundosRegistro: segundosRegistro == null && nullToAbsent
+          ? const Value.absent()
+          : Value(segundosRegistro),
     );
   }
 
@@ -7154,6 +7187,7 @@ class Intervencione extends DataClass implements Insertable<Intervencione> {
       observaciones: serializer.fromJson<String?>(json['observaciones']),
       anuladoPor: serializer.fromJson<String?>(json['anulado_por']),
       motivoAnulacion: serializer.fromJson<String?>(json['motivo_anulacion']),
+      segundosRegistro: serializer.fromJson<int?>(json['segundos_registro']),
     );
   }
   @override
@@ -7175,6 +7209,7 @@ class Intervencione extends DataClass implements Insertable<Intervencione> {
       'observaciones': serializer.toJson<String?>(observaciones),
       'anulado_por': serializer.toJson<String?>(anuladoPor),
       'motivo_anulacion': serializer.toJson<String?>(motivoAnulacion),
+      'segundos_registro': serializer.toJson<int?>(segundosRegistro),
     };
   }
 
@@ -7194,6 +7229,7 @@ class Intervencione extends DataClass implements Insertable<Intervencione> {
     Value<String?> observaciones = const Value.absent(),
     Value<String?> anuladoPor = const Value.absent(),
     Value<String?> motivoAnulacion = const Value.absent(),
+    Value<int?> segundosRegistro = const Value.absent(),
   }) => Intervencione(
     id: id ?? this.id,
     vehiculoId: vehiculoId ?? this.vehiculoId,
@@ -7214,6 +7250,9 @@ class Intervencione extends DataClass implements Insertable<Intervencione> {
     motivoAnulacion: motivoAnulacion.present
         ? motivoAnulacion.value
         : this.motivoAnulacion,
+    segundosRegistro: segundosRegistro.present
+        ? segundosRegistro.value
+        : this.segundosRegistro,
   );
   Intervencione copyWithCompanion(IntervencionesCompanion data) {
     return Intervencione(
@@ -7252,6 +7291,9 @@ class Intervencione extends DataClass implements Insertable<Intervencione> {
       motivoAnulacion: data.motivoAnulacion.present
           ? data.motivoAnulacion.value
           : this.motivoAnulacion,
+      segundosRegistro: data.segundosRegistro.present
+          ? data.segundosRegistro.value
+          : this.segundosRegistro,
     );
   }
 
@@ -7272,7 +7314,8 @@ class Intervencione extends DataClass implements Insertable<Intervencione> {
           ..write('mediciones: $mediciones, ')
           ..write('observaciones: $observaciones, ')
           ..write('anuladoPor: $anuladoPor, ')
-          ..write('motivoAnulacion: $motivoAnulacion')
+          ..write('motivoAnulacion: $motivoAnulacion, ')
+          ..write('segundosRegistro: $segundosRegistro')
           ..write(')'))
         .toString();
   }
@@ -7294,6 +7337,7 @@ class Intervencione extends DataClass implements Insertable<Intervencione> {
     observaciones,
     anuladoPor,
     motivoAnulacion,
+    segundosRegistro,
   );
   @override
   bool operator ==(Object other) =>
@@ -7313,7 +7357,8 @@ class Intervencione extends DataClass implements Insertable<Intervencione> {
           other.mediciones == this.mediciones &&
           other.observaciones == this.observaciones &&
           other.anuladoPor == this.anuladoPor &&
-          other.motivoAnulacion == this.motivoAnulacion);
+          other.motivoAnulacion == this.motivoAnulacion &&
+          other.segundosRegistro == this.segundosRegistro);
 }
 
 class IntervencionesCompanion extends UpdateCompanion<Intervencione> {
@@ -7332,6 +7377,7 @@ class IntervencionesCompanion extends UpdateCompanion<Intervencione> {
   final Value<String?> observaciones;
   final Value<String?> anuladoPor;
   final Value<String?> motivoAnulacion;
+  final Value<int?> segundosRegistro;
   final Value<int> rowid;
   const IntervencionesCompanion({
     this.id = const Value.absent(),
@@ -7349,6 +7395,7 @@ class IntervencionesCompanion extends UpdateCompanion<Intervencione> {
     this.observaciones = const Value.absent(),
     this.anuladoPor = const Value.absent(),
     this.motivoAnulacion = const Value.absent(),
+    this.segundosRegistro = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   IntervencionesCompanion.insert({
@@ -7367,6 +7414,7 @@ class IntervencionesCompanion extends UpdateCompanion<Intervencione> {
     this.observaciones = const Value.absent(),
     this.anuladoPor = const Value.absent(),
     this.motivoAnulacion = const Value.absent(),
+    this.segundosRegistro = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        vehiculoId = Value(vehiculoId),
@@ -7390,6 +7438,7 @@ class IntervencionesCompanion extends UpdateCompanion<Intervencione> {
     Expression<String>? observaciones,
     Expression<String>? anuladoPor,
     Expression<String>? motivoAnulacion,
+    Expression<int>? segundosRegistro,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -7408,6 +7457,7 @@ class IntervencionesCompanion extends UpdateCompanion<Intervencione> {
       if (observaciones != null) 'observaciones': observaciones,
       if (anuladoPor != null) 'anulado_por': anuladoPor,
       if (motivoAnulacion != null) 'motivo_anulacion': motivoAnulacion,
+      if (segundosRegistro != null) 'segundos_registro': segundosRegistro,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -7428,6 +7478,7 @@ class IntervencionesCompanion extends UpdateCompanion<Intervencione> {
     Value<String?>? observaciones,
     Value<String?>? anuladoPor,
     Value<String?>? motivoAnulacion,
+    Value<int?>? segundosRegistro,
     Value<int>? rowid,
   }) {
     return IntervencionesCompanion(
@@ -7446,6 +7497,7 @@ class IntervencionesCompanion extends UpdateCompanion<Intervencione> {
       observaciones: observaciones ?? this.observaciones,
       anuladoPor: anuladoPor ?? this.anuladoPor,
       motivoAnulacion: motivoAnulacion ?? this.motivoAnulacion,
+      segundosRegistro: segundosRegistro ?? this.segundosRegistro,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -7498,6 +7550,9 @@ class IntervencionesCompanion extends UpdateCompanion<Intervencione> {
     if (motivoAnulacion.present) {
       map['motivo_anulacion'] = Variable<String>(motivoAnulacion.value);
     }
+    if (segundosRegistro.present) {
+      map['segundos_registro'] = Variable<int>(segundosRegistro.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -7522,6 +7577,7 @@ class IntervencionesCompanion extends UpdateCompanion<Intervencione> {
           ..write('observaciones: $observaciones, ')
           ..write('anuladoPor: $anuladoPor, ')
           ..write('motivoAnulacion: $motivoAnulacion, ')
+          ..write('segundosRegistro: $segundosRegistro, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7627,6 +7683,17 @@ class Novedades extends Table with TableInfo<Novedades, Novedade> {
         requiredDuringInsert: false,
         $customConstraints: '',
       );
+  static const VerificationMeta _segundosRegistroMeta = const VerificationMeta(
+    'segundosRegistro',
+  );
+  late final GeneratedColumn<int> segundosRegistro = GeneratedColumn<int>(
+    'segundos_registro',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -7638,6 +7705,7 @@ class Novedades extends Table with TableInfo<Novedades, Novedade> {
     reportadoPor,
     estado,
     cerradaPorIntervencion,
+    segundosRegistro,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -7721,6 +7789,15 @@ class Novedades extends Table with TableInfo<Novedades, Novedade> {
         ),
       );
     }
+    if (data.containsKey('segundos_registro')) {
+      context.handle(
+        _segundosRegistroMeta,
+        segundosRegistro.isAcceptableOrUnknown(
+          data['segundos_registro']!,
+          _segundosRegistroMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -7766,6 +7843,10 @@ class Novedades extends Table with TableInfo<Novedades, Novedade> {
         DriftSqlType.string,
         data['${effectivePrefix}cerrada_por_intervencion'],
       ),
+      segundosRegistro: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}segundos_registro'],
+      ),
     );
   }
 
@@ -7788,6 +7869,7 @@ class Novedade extends DataClass implements Insertable<Novedade> {
   final String reportadoPor;
   final String estado;
   final String? cerradaPorIntervencion;
+  final int? segundosRegistro;
   const Novedade({
     required this.id,
     required this.vehiculoId,
@@ -7798,6 +7880,7 @@ class Novedade extends DataClass implements Insertable<Novedade> {
     required this.reportadoPor,
     required this.estado,
     this.cerradaPorIntervencion,
+    this.segundosRegistro,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -7819,6 +7902,9 @@ class Novedade extends DataClass implements Insertable<Novedade> {
         cerradaPorIntervencion,
       );
     }
+    if (!nullToAbsent || segundosRegistro != null) {
+      map['segundos_registro'] = Variable<int>(segundosRegistro);
+    }
     return map;
   }
 
@@ -7837,6 +7923,9 @@ class Novedade extends DataClass implements Insertable<Novedade> {
       cerradaPorIntervencion: cerradaPorIntervencion == null && nullToAbsent
           ? const Value.absent()
           : Value(cerradaPorIntervencion),
+      segundosRegistro: segundosRegistro == null && nullToAbsent
+          ? const Value.absent()
+          : Value(segundosRegistro),
     );
   }
 
@@ -7857,6 +7946,7 @@ class Novedade extends DataClass implements Insertable<Novedade> {
       cerradaPorIntervencion: serializer.fromJson<String?>(
         json['cerrada_por_intervencion'],
       ),
+      segundosRegistro: serializer.fromJson<int?>(json['segundos_registro']),
     );
   }
   @override
@@ -7874,6 +7964,7 @@ class Novedade extends DataClass implements Insertable<Novedade> {
       'cerrada_por_intervencion': serializer.toJson<String?>(
         cerradaPorIntervencion,
       ),
+      'segundos_registro': serializer.toJson<int?>(segundosRegistro),
     };
   }
 
@@ -7887,6 +7978,7 @@ class Novedade extends DataClass implements Insertable<Novedade> {
     String? reportadoPor,
     String? estado,
     Value<String?> cerradaPorIntervencion = const Value.absent(),
+    Value<int?> segundosRegistro = const Value.absent(),
   }) => Novedade(
     id: id ?? this.id,
     vehiculoId: vehiculoId ?? this.vehiculoId,
@@ -7899,6 +7991,9 @@ class Novedade extends DataClass implements Insertable<Novedade> {
     cerradaPorIntervencion: cerradaPorIntervencion.present
         ? cerradaPorIntervencion.value
         : this.cerradaPorIntervencion,
+    segundosRegistro: segundosRegistro.present
+        ? segundosRegistro.value
+        : this.segundosRegistro,
   );
   Novedade copyWithCompanion(NovedadesCompanion data) {
     return Novedade(
@@ -7923,6 +8018,9 @@ class Novedade extends DataClass implements Insertable<Novedade> {
       cerradaPorIntervencion: data.cerradaPorIntervencion.present
           ? data.cerradaPorIntervencion.value
           : this.cerradaPorIntervencion,
+      segundosRegistro: data.segundosRegistro.present
+          ? data.segundosRegistro.value
+          : this.segundosRegistro,
     );
   }
 
@@ -7937,7 +8035,8 @@ class Novedade extends DataClass implements Insertable<Novedade> {
           ..write('reportadoEn: $reportadoEn, ')
           ..write('reportadoPor: $reportadoPor, ')
           ..write('estado: $estado, ')
-          ..write('cerradaPorIntervencion: $cerradaPorIntervencion')
+          ..write('cerradaPorIntervencion: $cerradaPorIntervencion, ')
+          ..write('segundosRegistro: $segundosRegistro')
           ..write(')'))
         .toString();
   }
@@ -7953,6 +8052,7 @@ class Novedade extends DataClass implements Insertable<Novedade> {
     reportadoPor,
     estado,
     cerradaPorIntervencion,
+    segundosRegistro,
   );
   @override
   bool operator ==(Object other) =>
@@ -7966,7 +8066,8 @@ class Novedade extends DataClass implements Insertable<Novedade> {
           other.reportadoEn == this.reportadoEn &&
           other.reportadoPor == this.reportadoPor &&
           other.estado == this.estado &&
-          other.cerradaPorIntervencion == this.cerradaPorIntervencion);
+          other.cerradaPorIntervencion == this.cerradaPorIntervencion &&
+          other.segundosRegistro == this.segundosRegistro);
 }
 
 class NovedadesCompanion extends UpdateCompanion<Novedade> {
@@ -7979,6 +8080,7 @@ class NovedadesCompanion extends UpdateCompanion<Novedade> {
   final Value<String> reportadoPor;
   final Value<String> estado;
   final Value<String?> cerradaPorIntervencion;
+  final Value<int?> segundosRegistro;
   final Value<int> rowid;
   const NovedadesCompanion({
     this.id = const Value.absent(),
@@ -7990,6 +8092,7 @@ class NovedadesCompanion extends UpdateCompanion<Novedade> {
     this.reportadoPor = const Value.absent(),
     this.estado = const Value.absent(),
     this.cerradaPorIntervencion = const Value.absent(),
+    this.segundosRegistro = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   NovedadesCompanion.insert({
@@ -8002,6 +8105,7 @@ class NovedadesCompanion extends UpdateCompanion<Novedade> {
     required String reportadoPor,
     this.estado = const Value.absent(),
     this.cerradaPorIntervencion = const Value.absent(),
+    this.segundosRegistro = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        vehiculoId = Value(vehiculoId),
@@ -8018,6 +8122,7 @@ class NovedadesCompanion extends UpdateCompanion<Novedade> {
     Expression<String>? reportadoPor,
     Expression<String>? estado,
     Expression<String>? cerradaPorIntervencion,
+    Expression<int>? segundosRegistro,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -8031,6 +8136,7 @@ class NovedadesCompanion extends UpdateCompanion<Novedade> {
       if (estado != null) 'estado': estado,
       if (cerradaPorIntervencion != null)
         'cerrada_por_intervencion': cerradaPorIntervencion,
+      if (segundosRegistro != null) 'segundos_registro': segundosRegistro,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -8045,6 +8151,7 @@ class NovedadesCompanion extends UpdateCompanion<Novedade> {
     Value<String>? reportadoPor,
     Value<String>? estado,
     Value<String?>? cerradaPorIntervencion,
+    Value<int?>? segundosRegistro,
     Value<int>? rowid,
   }) {
     return NovedadesCompanion(
@@ -8058,6 +8165,7 @@ class NovedadesCompanion extends UpdateCompanion<Novedade> {
       estado: estado ?? this.estado,
       cerradaPorIntervencion:
           cerradaPorIntervencion ?? this.cerradaPorIntervencion,
+      segundosRegistro: segundosRegistro ?? this.segundosRegistro,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -8094,6 +8202,9 @@ class NovedadesCompanion extends UpdateCompanion<Novedade> {
         cerradaPorIntervencion.value,
       );
     }
+    if (segundosRegistro.present) {
+      map['segundos_registro'] = Variable<int>(segundosRegistro.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -8112,6 +8223,7 @@ class NovedadesCompanion extends UpdateCompanion<Novedade> {
           ..write('reportadoPor: $reportadoPor, ')
           ..write('estado: $estado, ')
           ..write('cerradaPorIntervencion: $cerradaPorIntervencion, ')
+          ..write('segundosRegistro: $segundosRegistro, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -13928,6 +14040,7 @@ typedef $IntervencionesCreateCompanionBuilder =
       Value<String?> observaciones,
       Value<String?> anuladoPor,
       Value<String?> motivoAnulacion,
+      Value<int?> segundosRegistro,
       Value<int> rowid,
     });
 typedef $IntervencionesUpdateCompanionBuilder =
@@ -13947,6 +14060,7 @@ typedef $IntervencionesUpdateCompanionBuilder =
       Value<String?> observaciones,
       Value<String?> anuladoPor,
       Value<String?> motivoAnulacion,
+      Value<int?> segundosRegistro,
       Value<int> rowid,
     });
 
@@ -14031,6 +14145,11 @@ class $IntervencionesFilterComposer
 
   ColumnFilters<String> get motivoAnulacion => $composableBuilder(
     column: $table.motivoAnulacion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get segundosRegistro => $composableBuilder(
+    column: $table.segundosRegistro,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -14118,6 +14237,11 @@ class $IntervencionesOrderingComposer
     column: $table.motivoAnulacion,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get segundosRegistro => $composableBuilder(
+    column: $table.segundosRegistro,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $IntervencionesAnnotationComposer
@@ -14193,6 +14317,11 @@ class $IntervencionesAnnotationComposer
     column: $table.motivoAnulacion,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get segundosRegistro => $composableBuilder(
+    column: $table.segundosRegistro,
+    builder: (column) => column,
+  );
 }
 
 class $IntervencionesTableManager
@@ -14241,6 +14370,7 @@ class $IntervencionesTableManager
                 Value<String?> observaciones = const Value.absent(),
                 Value<String?> anuladoPor = const Value.absent(),
                 Value<String?> motivoAnulacion = const Value.absent(),
+                Value<int?> segundosRegistro = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => IntervencionesCompanion(
                 id: id,
@@ -14258,6 +14388,7 @@ class $IntervencionesTableManager
                 observaciones: observaciones,
                 anuladoPor: anuladoPor,
                 motivoAnulacion: motivoAnulacion,
+                segundosRegistro: segundosRegistro,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -14277,6 +14408,7 @@ class $IntervencionesTableManager
                 Value<String?> observaciones = const Value.absent(),
                 Value<String?> anuladoPor = const Value.absent(),
                 Value<String?> motivoAnulacion = const Value.absent(),
+                Value<int?> segundosRegistro = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => IntervencionesCompanion.insert(
                 id: id,
@@ -14294,6 +14426,7 @@ class $IntervencionesTableManager
                 observaciones: observaciones,
                 anuladoPor: anuladoPor,
                 motivoAnulacion: motivoAnulacion,
+                segundosRegistro: segundosRegistro,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -14341,6 +14474,7 @@ typedef $NovedadesCreateCompanionBuilder =
       required String reportadoPor,
       Value<String> estado,
       Value<String?> cerradaPorIntervencion,
+      Value<int?> segundosRegistro,
       Value<int> rowid,
     });
 typedef $NovedadesUpdateCompanionBuilder =
@@ -14354,6 +14488,7 @@ typedef $NovedadesUpdateCompanionBuilder =
       Value<String> reportadoPor,
       Value<String> estado,
       Value<String?> cerradaPorIntervencion,
+      Value<int?> segundosRegistro,
       Value<int> rowid,
     });
 
@@ -14407,6 +14542,11 @@ class $NovedadesFilterComposer extends Composer<_$BaseLocal, Novedades> {
 
   ColumnFilters<String> get cerradaPorIntervencion => $composableBuilder(
     column: $table.cerradaPorIntervencion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get segundosRegistro => $composableBuilder(
+    column: $table.segundosRegistro,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -14463,6 +14603,11 @@ class $NovedadesOrderingComposer extends Composer<_$BaseLocal, Novedades> {
     column: $table.cerradaPorIntervencion,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get segundosRegistro => $composableBuilder(
+    column: $table.segundosRegistro,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $NovedadesAnnotationComposer extends Composer<_$BaseLocal, Novedades> {
@@ -14511,6 +14656,11 @@ class $NovedadesAnnotationComposer extends Composer<_$BaseLocal, Novedades> {
     column: $table.cerradaPorIntervencion,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get segundosRegistro => $composableBuilder(
+    column: $table.segundosRegistro,
+    builder: (column) => column,
+  );
 }
 
 class $NovedadesTableManager
@@ -14550,6 +14700,7 @@ class $NovedadesTableManager
                 Value<String> reportadoPor = const Value.absent(),
                 Value<String> estado = const Value.absent(),
                 Value<String?> cerradaPorIntervencion = const Value.absent(),
+                Value<int?> segundosRegistro = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NovedadesCompanion(
                 id: id,
@@ -14561,6 +14712,7 @@ class $NovedadesTableManager
                 reportadoPor: reportadoPor,
                 estado: estado,
                 cerradaPorIntervencion: cerradaPorIntervencion,
+                segundosRegistro: segundosRegistro,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -14574,6 +14726,7 @@ class $NovedadesTableManager
                 required String reportadoPor,
                 Value<String> estado = const Value.absent(),
                 Value<String?> cerradaPorIntervencion = const Value.absent(),
+                Value<int?> segundosRegistro = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NovedadesCompanion.insert(
                 id: id,
@@ -14585,6 +14738,7 @@ class $NovedadesTableManager
                 reportadoPor: reportadoPor,
                 estado: estado,
                 cerradaPorIntervencion: cerradaPorIntervencion,
+                segundosRegistro: segundosRegistro,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

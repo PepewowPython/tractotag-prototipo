@@ -33,6 +33,8 @@ export class SyncController {
     }
 
     return this.db.enSesion(sesion, async (c) => {
+      // Con un pago atrasado se devuelve el lote entero: el celular lo guarda y lo envía cuando la cuenta esté al día.
+      await this.db.exigirAlDia(c);
       const r = await c.query('SELECT tt.sync_push($1::jsonb) AS r', [JSON.stringify(lote)]);
       return r.rows[0].r;
     });

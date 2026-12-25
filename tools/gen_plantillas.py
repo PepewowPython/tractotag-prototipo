@@ -1,4 +1,4 @@
-"""Genera las plantillas de posiciones: tractocamión 3S2 con semirremolque, camiones y buses.
+"""Genera las plantillas de posiciones: tractocamión 3S2 con semirremolque, semirremolque de 3 ejes, camiones y buses.
 
 Uso: python3 tools/gen_plantillas.py [carpeta]   (por defecto, plantillas/)
 
@@ -225,9 +225,13 @@ def tractocamion():
     add("T3-DIF", "DIF", "T", eje=3, x=128, y=328, w=44, h=24)
     add("T-QUI", "QUI", "T", x=128, y=294, w=44, h=26)
 
-    # Semirremolque: dos ejes en tándem (dobles)
-    eje("R", 1, 790, dobles=True)
-    eje("R", 2, 860, dobles=True)
+    semirremolque([790, 860])
+
+
+def semirremolque(ejes):
+    """Ejes juntos, atrás, con llantas dobles. ejes: a qué altura va cada uno; la app dibuja desde y = 672."""
+    for n, y in enumerate(ejes, 1):
+        eje("R", n, y, dobles=True)
     add("R-VAL", "VAL", "R", x=128, y=818, w=44, h=14, solo={"suspension": "neumatica"})
     add("R-LUC", "LUC", "R", x=110, y=900, w=80, h=20)
 
@@ -269,10 +273,12 @@ def bus(ejes, dobles=True):
     partes_de_motor()
 
 
+UNIDAD_R = [{"codigo": "R", "nombre": "Semirremolque", "contorno": {"x": 16, "y": 400, "w": 268, "h": 536}}]
 UNIDAD_T = [{"codigo": "T", "nombre": "Vehículo", "contorno": {"x": 16, "y": 0, "w": 268, "h": 376}}]
 # código, nombre, qué tipos de vehículo la usan, llantas, cómo se arma
 PLANTILLAS = [
     ("3S2", "Tractocamión de 3 ejes con semirremolque de 2 ejes", ["tractocamion", "remolque"], 18, tractocamion),
+    ("S3", "Semirremolque de 3 ejes", ["remolque"], 12, lambda: semirremolque([720, 790, 860])),
     ("C2", "Camión de 2 ejes, llantas dobles atrás", ["camion"], 6, lambda: camion([270])),
     ("C2S", "Camión de 2 ejes, llantas sencillas atrás", ["camion"], 4, lambda: camion([270], dobles=False)),
     ("C3", "Camión de 3 ejes (dobletroque)", ["camion"], 10, lambda: camion([232, 322])),
@@ -294,7 +300,7 @@ for codigo, nombre, tipos, llantas, armar in PLANTILLAS:
     armar()
     codigos = [p["codigo"] for p in posiciones]
     assert len(codigos) == len(set(codigos)), f"{codigo}: códigos repetidos"
-    alto = 940 if codigo == "3S2" else 380
+    alto = 940 if "remolque" in tipos else 380
     for i, p in enumerate(posiciones):
         assert p["padre"] is None or p["padre"] in codigos, p
         f = p["forma"]
@@ -309,8 +315,8 @@ for codigo, nombre, tipos, llantas, armar in PLANTILLAS:
     assert n == llantas, f"{codigo}: {n} llantas"
     unidades = [
         {"codigo": "T", "nombre": "Tractocamión", "contorno": {"x": 16, "y": 0, "w": 268, "h": 380}},
-        {"codigo": "R", "nombre": "Semirremolque", "contorno": {"x": 16, "y": 400, "w": 268, "h": 536}},
-    ] if codigo == "3S2" else UNIDAD_T
+        *UNIDAD_R,
+    ] if codigo == "3S2" else UNIDAD_R if tipos == ["remolque"] else UNIDAD_T
     plantilla = {"codigo": codigo, "nombre": nombre, "version": 3 if codigo == "3S2" else 1, "tipos": tipos,
                  "lienzo": {"ancho": 300, "alto": alto}, "unidades": unidades, "posiciones": posiciones}
     with open(carpeta / f"{codigo.lower()}.json", "w", encoding="utf-8") as fh:
