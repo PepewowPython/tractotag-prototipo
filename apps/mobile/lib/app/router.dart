@@ -6,6 +6,11 @@ import '../core/platform/cuenta_google.dart';
 import '../demo/pantalla_demo.dart';
 import '../demo/pantalla_reporte_demo.dart';
 import '../features/admin/catalogo.dart';
+import '../features/administracion/bitacora.dart';
+import '../features/administracion/compras.dart';
+import '../features/administracion/gastos.dart';
+import '../features/administracion/papeles.dart';
+import '../features/administracion/resumen.dart';
 import '../features/admin/usuarios.dart';
 import '../features/auth/pantalla_ingreso.dart';
 import '../features/auth/pantalla_recuperar.dart';
@@ -45,7 +50,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, estado) {
       final s = almacen.actual;
       final enIngreso = const {'/login', '/registro', '/recuperar'}.contains(estado.matchedLocation);
-      if (estado.matchedLocation == '/politica') return null;
+      if (const {'/politica', '/terminos'}.contains(estado.matchedLocation)) return null;
       if (s == null) return enIngreso ? null : '/login';
       if (enIngreso && !s.vencida) return '/flota';
       return _registra.hasMatch(estado.matchedLocation) && (ref.read(cuentaProvider).value?.limitada ?? false) ? '/limitada' : null;
@@ -60,6 +65,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/recuperar',
         builder: (_, s) => PantallaRecuperar(correo: s.extra as String?),
       ),
+      GoRoute(path: '/terminos', builder: (_, _) => const PantallaTerminos()),
       GoRoute(path: '/politica', builder: (_, _) => const PantallaPolitica()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, marco) => _Marco(marco),
@@ -75,6 +81,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [GoRoute(path: '/perfil', builder: (_, _) => const PantallaPerfil())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/resumen', builder: (_, _) => const PantallaResumen())],
           ),
         ],
       ),
@@ -97,6 +106,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/tarea/:id', builder: (_, s) => PantallaTarea(s.pathParameters['id']!)),
       GoRoute(path: '/cambio/:posicion', builder: (_, s) => PantallaCambio(s.pathParameters['posicion']!)),
       GoRoute(path: '/inspeccion/:posicion', builder: (_, s) => PantallaInspeccion(s.pathParameters['posicion']!)),
+      GoRoute(
+        path: '/papeles',
+        builder: (_, s) => PantallaPapeles(vehiculo: s.uri.queryParameters['vehiculo']),
+      ),
+      GoRoute(
+        path: '/papel-nuevo',
+        builder: (_, s) => FormularioPapel(vehiculo: s.uri.queryParameters['vehiculo']),
+      ),
+      GoRoute(
+        path: '/papel/:id/editar',
+        builder: (_, s) => FormularioPapel(id: s.pathParameters['id']),
+      ),
+      GoRoute(path: '/compras', builder: (_, _) => const PantallaCompras()),
+      GoRoute(path: '/compra-nueva', builder: (_, _) => const FormularioCompra()),
+      GoRoute(path: '/gastos', builder: (_, _) => const PantallaGastos()),
+      GoRoute(path: '/gasto-nuevo', builder: (_, _) => const FormularioGasto()),
+      GoRoute(path: '/inventario', builder: (_, _) => const PantallaInventario()),
+      GoRoute(path: '/bitacora', builder: (_, _) => const PantallaBitacora()),
       GoRoute(path: '/duracion', builder: (_, _) => const PantallaDuracion()),
       GoRoute(path: '/datos-desgaste', builder: (_, _) => const PantallaDatosDesgaste()),
       GoRoute(path: '/pieza-nueva', builder: (_, _) => const FormularioPieza()),
@@ -142,7 +169,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 /// Las pantallas para registrar trabajo, cerradas mientras la cuenta tenga un pago atrasado (RF-44). Editar usuarios queda
 /// abierto: siempre se puede desactivar a alguien.
 final _registra = RegExp(
-  r'^/(vehiculo-nuevo|tarea-nueva|pieza-nueva|usuarios/nuevo|(tarea|cambio|inspeccion|novedad)/.+|(vehiculo|pieza)/[^/]+/editar|catalogo/.+)$',
+  r'^/(vehiculo-nuevo|tarea-nueva|pieza-nueva|papel-nuevo|compra-nueva|gasto-nuevo|usuarios/nuevo|(tarea|cambio|inspeccion|novedad)/.+|(vehiculo|pieza|papel)/[^/]+/editar|catalogo/.+)$',
 );
 
 /// "nueva" en la ruta es un registro que todavía no existe.
@@ -158,6 +185,8 @@ class _Marco extends ConsumerWidget {
     final ramas = [
       0,
       if (!(ref.watch(sesionProvider)?.esConductor ?? true)) ...[1, 2],
+      // El resumen es para quien administra. En la barra va antes de Perfil.
+      if (ref.watch(sesionProvider)?.editaFlota ?? false) 4,
       3,
     ];
     return Scaffold(
@@ -175,6 +204,8 @@ class _Marco extends ConsumerWidget {
               NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: tr('Tareas')),
             if (ramas.contains(2))
               NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: tr('Repuestos')),
+            if (ramas.contains(4))
+              NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: tr('Resumen')),
             NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: tr('Perfil')),
           ],
         ),

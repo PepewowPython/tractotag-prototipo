@@ -65,7 +65,7 @@ class BaseLocal extends _$BaseLocal {
   static const _propias = {'outbox', 'estado_sync', 'fotos_pendientes', 'avisados'};
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -94,6 +94,19 @@ class BaseLocal extends _$BaseLocal {
       if (desde < 6) {
         await m.addColumn(intervenciones, intervenciones.segundosRegistro);
         await m.addColumn(novedades, novedades.segundosRegistro);
+      }
+      // 8: herramientas del administrador. La 7 está en otra rama. La versión vieja dejó pasar los papeles, compras y gastos que
+      // no conocía: olvidar por dónde iba hace que se descargue todo otra vez. La cola no se toca.
+      if (desde < 8) {
+        await m.createTable(documentos);
+        await m.createTable(solicitudes);
+        await m.createTable(gastos);
+        await m.addColumn(empresas, empresas.aprobarDesde);
+        await m.addColumn(vehiculos, vehiculos.paradoDesde);
+        await m.addColumn(vehiculos, vehiculos.paradoMotivo);
+        await m.addColumn(tiposPieza, tiposPieza.minimoBodega);
+        await m.addColumn(usuarios, usuarios.jefeId);
+        await delete(estadoSync).go();
       }
     },
   );

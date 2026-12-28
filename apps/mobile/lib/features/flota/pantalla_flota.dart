@@ -9,7 +9,9 @@ import '../../app/theme.dart';
 import '../../core/domain/vehiculo.dart';
 import '../../core/domain/vencimientos.dart';
 import '../../core/sync/motor_sync.dart';
+import '../administracion/papeles.dart' show textoParado;
 import '../cuenta/actualizacion.dart';
+import '../cuenta/pantalla_politica.dart';
 import '../cuenta/pantalla_plan.dart';
 import '../vehiculo/diagrama.dart';
 import 'resumen.dart';
@@ -67,6 +69,7 @@ class PantallaFlota extends ConsumerWidget {
                     const AvisoSesionVencida(),
                     const AvisoPago(),
                     const AvisoActualizacion(),
+                    const AvisoPolitica(),
                   ],
                 ),
               ),
@@ -243,6 +246,7 @@ class _Vehiculo extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 3),
+                if (d.paradoDesde != null) TextoEstado(Estado.amarillo, texto: textoParado(d, DateTime.now())),
                 if (urgentes.isEmpty)
                   const TextoEstado(Estado.verde)
                 else ...[

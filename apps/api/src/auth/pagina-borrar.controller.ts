@@ -67,6 +67,7 @@ const PAGINA = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta
 <button id="borrar" type="button">Borrar para siempre</button><button id="cancelar" type="button" class="otra">Cancelar</button></section>
 <section id="listo" hidden><h2>Su cuenta se borró</h2><p>Si tiene la app en el celular, desinstálela para quitar la copia que guarda.</p></section>
 <p id="mensaje" role="alert"></p>
+<p>Qué datos se guardan y cuánto se conservan: <a href="/privacidad">política de datos</a>.</p>
 <noscript><p>Esta página necesita JavaScript.</p></noscript>
 <script>${GUION}</script></body></html>`;
 const huella = (s: string) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`;

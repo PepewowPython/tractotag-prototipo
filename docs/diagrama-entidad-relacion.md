@@ -1,6 +1,6 @@
 # Tractotag — Diagrama entidad-relación
 
-Generado desde la base con `make diagrama-er`: no se edita a mano. Son 29 tablas del esquema `tt`. Qué guarda cada una y sus reglas están en el [modelo de datos](modelo-de-datos.md); los demás diagramas, en [diagramas](diagramas.md).
+Generado desde la base con `make diagrama-er`: no se edita a mano. Son 32 tablas del esquema `tt`. Qué guarda cada una y sus reglas están en el [modelo de datos](modelo-de-datos.md); los demás diagramas, en [diagramas](diagramas.md).
 
 - **PK** es llave primaria y **FK**, llave foránea. "Opcional" es que puede quedar vacío.
 - Una tabla dibujada sin campos tiene los suyos en otro grupo.
@@ -18,6 +18,7 @@ erDiagram
   usuarios ||--o{ dispositivos : "usuario_id"
   usuarios |o--o{ empresas : "comparte_desgaste_por"
   usuarios ||--o{ refresh_tokens : "usuario_id"
+  usuarios |o--o{ usuarios : "jefe_id"
   empresas {
     uuid id PK
     text nombre
@@ -32,6 +33,7 @@ erDiagram
     uuid comparte_desgaste_por FK "opcional"
     text documento_tipo "opcional"
     text documento "opcional"
+    int4 aprobar_desde "opcional"
   }
   usuarios {
     uuid id PK
@@ -49,6 +51,9 @@ erDiagram
     int8 acceso_seq
     text politica_version "opcional"
     timestamptz borrado_en "opcional"
+    timestamptz acepto_terminos "opcional"
+    text terminos_version "opcional"
+    uuid jefe_id FK "opcional"
   }
   dispositivos {
     uuid id PK
@@ -133,6 +138,8 @@ erDiagram
     text combustible
     text frenos
     text motor "opcional"
+    date parado_desde "opcional"
+    text parado_motivo "opcional"
   }
   posiciones {
     uuid id PK
@@ -216,6 +223,7 @@ erDiagram
     timestamptz creado_en
     timestamptz actualizado_en
     int8 seq
+    int4 minimo_bodega "opcional"
   }
   plantillas_tarea {
     uuid id PK
@@ -419,7 +427,70 @@ erDiagram
   }
 ```
 
-## 6. Control
+## 6. Administración
+
+Papeles que vencen, compras por aprobar y lo que se paga además de los repuestos.
+
+```mermaid
+erDiagram
+  usuarios |o--o{ documentos : "usuario_id"
+  usuarios ||--o{ solicitudes : "pedido_por"
+  usuarios |o--o{ solicitudes : "respondida_por"
+  vehiculos |o--o{ documentos : "vehiculo_id"
+  vehiculos |o--o{ gastos : "vehiculo_id"
+  vehiculos |o--o{ solicitudes : "vehiculo_id"
+  documentos {
+    uuid id PK
+    uuid empresa_id FK
+    uuid vehiculo_id FK "opcional"
+    uuid usuario_id FK "opcional"
+    text tipo
+    text nombre "opcional"
+    text numero "opcional"
+    text entidad "opcional"
+    date vence
+    bool activo
+    uuid creado_por FK "opcional"
+    timestamptz creado_en
+    timestamptz actualizado_en
+    int8 seq
+  }
+  solicitudes {
+    uuid id PK
+    uuid empresa_id FK
+    uuid vehiculo_id FK "opcional"
+    text descripcion
+    int4 cantidad
+    int4 valor_cop "opcional"
+    text estado
+    uuid pedido_por FK
+    uuid respondida_por FK "opcional"
+    timestamptz respondida_en "opcional"
+    text respuesta "opcional"
+    timestamptz creado_en
+    timestamptz actualizado_en
+    int8 seq
+  }
+  gastos {
+    uuid id PK
+    uuid empresa_id FK
+    uuid vehiculo_id FK "opcional"
+    text categoria
+    text descripcion "opcional"
+    int4 valor_cop
+    date fecha
+    text proveedor "opcional"
+    text factura "opcional"
+    uuid anulado_por FK "opcional"
+    text motivo_anulacion "opcional"
+    uuid creado_por FK "opcional"
+    timestamptz creado_en
+    timestamptz actualizado_en
+    int8 seq
+  }
+```
+
+## 7. Control
 
 Trazabilidad y sincronización.
 

@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show max;
 
-import 'package:drift/drift.dart' show BooleanExpressionOperators;
+import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 import '../app/proveedores.dart';
+import '../core/domain/administracion.dart';
 import '../core/domain/cuenta.dart';
 import '../core/db/base_local.dart';
 import '../core/domain/plantilla.dart';
@@ -95,11 +96,122 @@ Map<String, Object?> datosDemo(Uint8List comprimido, DateTime hoy) {
     _ => v,
   };
   return {
+    ...administracionDemo(j['datos'] as Map<String, dynamic>, hoy),
     for (final MapEntry(key: tabla, value: filas) in (j['datos'] as Map<String, dynamic>).entries)
       tabla: [
-        for (final f in filas as List) {for (final MapEntry(:key, :value) in (f as Map<String, dynamic>).entries) key: correr(value)},
+        for (final f in filas as List)
+          {
+            for (final MapEntry(:key, :value) in (f as Map<String, dynamic>).entries) key: correr(value),
+            // CAM-19: una clase con pocas existencias y un vehículo parado.
+            if (tabla == 'tipos_pieza' && f['codigo'] == 'FIL-ACE') 'minimo_bodega': 6,
+            if (tabla == 'vehiculos' && f['placa'] == 'BSA310') ...{
+              'parado_desde': _dia(dia(hoy).subtract(const Duration(days: 4))),
+              'parado_motivo': 'Espera repuesto del embrague',
+            },
+          },
       ],
   };
+}
+
+/// Papeles, compras y gastos ficticios (CAM-19), con fechas que siempre dan de qué hablar.
+Map<String, Object?> administracionDemo(Map<String, dynamic> datos, DateTime hoy) {
+  final placas = {for (final v in (datos['vehiculos'] as List).cast<Map<String, dynamic>>()) v['placa'] as String: v['id'] as String};
+  String en(int dias) => _dia(DateTime.utc(hoy.year, hoy.month, hoy.day + dias));
+  // Dentro del mes en curso, para que el resumen no salga vacío el día 1.
+  String esteMes(int dia) => _dia(DateTime.utc(hoy.year, hoy.month, dia > hoy.day ? hoy.day : dia));
+  final (jefa, tecnica, conductor, admin) = (
+    personasDemo[0].$1.usuarioId,
+    personasDemo[1].$1.usuarioId,
+    personasDemo[2].$1.usuarioId,
+    personasDemo[3].$1.usuarioId,
+  );
+  final papeles = [
+    ('TFB318', 'soat', 'Aseguradora Ficticia', -3),
+    ('TFB318', 'tecnomecanica', 'CDA de ejemplo', 140),
+    ('TFC427', 'tecnomecanica', 'CDA de ejemplo', 12),
+    ('TFC427', 'poliza', 'Aseguradora Ficticia', 200),
+    ('CMA110', 'soat', 'Aseguradora Ficticia', 25),
+    ('BSA310', 'tarjeta_operacion', null, 90),
+  ];
+  final compras = [
+    ('Compresor de aire reconstruido', 1, 2400000, 'TFB318', 'pendiente', tecnica, null, null, 1),
+    ('Filtros de aceite', 6, 540000, null, 'pendiente', jefa, null, null, 2),
+    ('Bombillos y fusibles', 10, 80000, null, 'comprada', tecnica, admin, null, 9),
+    ('Llantas de segunda', 4, 1600000, 'TFC427', 'rechazada', jefa, admin, 'Compremos nuevas: estas duran la mitad', 12),
+  ];
+  final gastos = [
+    ('mano_de_obra', 'Cambio de embrague', 850000, 'TFB318', 'Taller El Ejemplo', 'FE-1042', esteMes(4)),
+    ('grua', 'Varada en la vía', 1200000, 'TFC427', 'Grúas de ejemplo', null, esteMes(9)),
+    ('tramites', 'Revisión técnico-mecánica', 420000, 'CMA110', 'CDA de ejemplo', 'A-77', _dia(DateTime.utc(hoy.year, hoy.month - 1, 15))),
+    ('taller', 'Alineación y balanceo', 380000, 'BSA310', 'Taller El Ejemplo', 'FE-0988', _dia(DateTime.utc(hoy.year, hoy.month - 1, 20))),
+  ];
+  return {
+    'documentos': [
+      for (final (placa, tipo, entidad, dias) in papeles)
+        if (placas[placa] case final v?)
+          {'id': _id('papel/$placa/$tipo'), 'vehiculo_id': v, 'tipo': tipo, 'entidad': entidad, 'vence': en(dias), 'activo': true},
+      {'id': _id('papel/licencia'), 'usuario_id': conductor, 'tipo': 'licencia', 'vence': en(18), 'activo': true},
+    ],
+    'solicitudes': [
+      for (final (que, cuantos, valor, placa, estado, pidio, respondio, respuesta, hace) in compras)
+        {
+          'id': _id('compra/$que'),
+          'descripcion': que,
+          'cantidad': cuantos,
+          'valor_cop': valor,
+          'vehiculo_id': placas[placa],
+          'estado': estado,
+          'pedido_por': pidio,
+          'respondida_por': respondio,
+          'respuesta': respuesta,
+          'creado_en': DateTime.utc(hoy.year, hoy.month, hoy.day - hace, 15).toIso8601String(),
+        },
+    ],
+    'gastos': [
+      for (final (categoria, que, valor, placa, proveedor, factura, fecha) in gastos)
+        {
+          'id': _id('gasto/$que'),
+          'categoria': categoria,
+          'descripcion': que,
+          'valor_cop': valor,
+          'vehiculo_id': placas[placa],
+          'proveedor': proveedor,
+          'factura': factura,
+          'fecha': fecha,
+        },
+    ],
+  };
+}
+
+/// Cómo se ve la bitácora. En la demostración no hay un servidor que la lleve.
+List<Map<String, dynamic>> hechosDemo(DateTime ahora) {
+  Map<String, dynamic> hecho(
+    int horas,
+    String quien,
+    String tabla,
+    String? que,
+    String? placa, [
+    List<(String, String?, String?)>? cambios,
+  ]) => {
+    'en': ahora.subtract(Duration(hours: horas)).toUtc().toIso8601String(),
+    'tabla': tabla,
+    'operacion': cambios == null ? 'INSERT' : 'UPDATE',
+    'quien': quien,
+    'placa': placa,
+    'que': que,
+    'cambios': [
+      for (final (campo, antes, despues) in cambios ?? const <(String, String?, String?)>[])
+        {'campo': campo, 'antes': antes, 'despues': despues},
+    ],
+  };
+  return [
+    hecho(2, 'Camila Rojas', 'solicitudes', 'Compresor de aire reconstruido', 'TFB318'),
+    hecho(3, 'Camila Rojas', 'intervenciones', 'Requinteo de tuercas de rueda', 'TFC427'),
+    hecho(5, 'Patricia Vega', 'tareas_programadas', 'Cambio de aceite de motor', 'TFC427', [('asignada_a', null, 'Camila Rojas')]),
+    hecho(26, 'Laura Gil', 'piezas', 'LL-901', null, [('costo_cop', '1650000', '1820000')]),
+    hecho(30, 'Patricia Vega', 'vehiculos', 'CMA110', 'CMA110', [('conductor_id', null, 'Hernán Díaz')]),
+    hecho(51, 'Laura Gil', 'usuarios', 'Andrés Peña', null, [('rol', 'conductor', 'tecnico')]),
+  ];
 }
 
 /// Hace de servidor dentro del celular.
@@ -133,6 +245,15 @@ class ApiDemo implements ApiSync {
         case ('vehiculos', 'update') when const ['suspension', 'combustible', 'frenos', 'configuracion'].any(d.containsKey):
           for (final MapEntry(key: t, value: filas) in (await _ajustarPosiciones(id)).entries) {
             (efectos[t] ??= []).addAll(filas);
+          }
+        case ('solicitudes', 'insert'):
+          // Como tt.validar_solicitud: una compra de poco valor se aprueba sola.
+          final limite = (await _base.select(_base.empresas).getSingle()).aprobarDesde;
+          final valor = d['valor_cop'] as int?;
+          if (limite != null && valor != null && valor < limite) {
+            await (_base.update(
+              _base.solicitudes,
+            )..where((x) => x.id.equals(id))).write(const SolicitudesCompanion(estado: Value('aprobada')));
           }
         case ('plantillas_tarea', 'insert'):
           (efectos['tareas_programadas'] ??= []).addAll(await _enLaFlota(id));
@@ -438,11 +559,54 @@ class EnLineaDemo implements EnLinea {
           'nombre': u.nombre,
           'rol': u.rol,
           'activo': u.activo,
-          ...{...d}..remove('clave'),
+          ...{...d}
+            ..remove('clave')
+            ..remove('tecnicos'),
         },
+        // El grupo de un jefe (RF-61): entran los de la lista y salen los demás.
+        if (d['tecnicos'] case final List<Object?> grupo)
+          for (final t in await base.todosLosUsuarios().get())
+            if (t.rol == 'tecnico' && (grupo.contains(t.id) || t.jefeId == id))
+              {'id': t.id, 'nombre': t.nombre, 'rol': t.rol, 'activo': t.activo, 'jefe_id': grupo.contains(t.id) ? id : null},
       ],
     });
   }
+
+  @override
+  Future<void> aprobarDesde(int? valor) async {
+    _exigirSenal();
+    final base = (await _espacio()).base;
+    final e = await base.select(base.empresas).getSingle();
+    await _escribir({
+      'empresas': [
+        {'id': e.id, 'nombre': e.nombre, 'aprobar_desde': valor},
+      ],
+    });
+  }
+
+  @override
+  Future<PaginaDeHechos> bitacora({String? pagina}) async {
+    _exigirSenal();
+    final tecnicos = {for (final t in await (await _espacio()).base.tecnicos().get()) t.nombre};
+    return (
+      hechos: [
+        for (final h in hechosDemo(DateTime.now()))
+          // Como en el servidor: el jefe ve solo lo de sus técnicos (RN-23).
+          if (administra || tecnicos.contains(h['quien'])) Hecho.deJson(h),
+      ],
+      siguiente: null,
+    );
+  }
+
+  @override
+  Future<void> suprimirUsuario(String id) =>
+      editarUsuario(id, {'nombre': 'Usuario eliminado', 'correo': null, 'telefono': null, 'activo': false});
+
+  @override
+  Future<String> exportar() async => throw const ErrorApi(400, 'En la demostración no hay un servidor que arme el Excel.');
+
+  @override
+  Future<void> aceptarPolitica() async {}
 
   @override
   Future<void> cambiarClave(String actual, String nueva) async => throw const ErrorApi(400, 'En la demostración no hay contraseñas.');

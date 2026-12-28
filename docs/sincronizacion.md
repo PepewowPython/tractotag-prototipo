@@ -25,6 +25,11 @@ Nunca dos sincronizaciones a la vez. Cada lote lleva un `lote_id` fijo: si se co
 | `vehiculos`, `proveedores` | insert, update | — | — | ✓ | ✓ |
 | `tareas_programadas` | insert, update | — | — | ✓ | ✓, sin asignar |
 | `tipos_pieza`, `plantillas_tarea` | insert, update | — | — | — | ✓ |
+| `documentos` | insert, update | — | — | ✓ | ✓ |
+| `solicitudes` | insert | — | ✓ | ✓ | ✓ |
+| `solicitudes` | update: marcar comprada | — | — | ✓ | ✓ |
+| `solicitudes` | update: aprobar o rechazar (RN-21) | — | — | — | ✓ |
+| `gastos` | insert, anular | — | — | ✓ | ✓ |
 
 Conductor y técnico registran y anulan solo lo propio. La app oculta lo que el rol no puede hacer, pero quien decide es el servidor.
 

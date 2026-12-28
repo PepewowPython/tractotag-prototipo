@@ -71,6 +71,12 @@ class _PantallaPiezasState extends ConsumerState<PantallaPiezas> {
                       _sinPrecio = false;
                     }),
                   ),
+                  if (!(ref.watch(sesionProvider)?.individual ?? true))
+                    TextButton(
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                      onPressed: () => context.push('/compras'),
+                      child: Text(tr('Pedir una compra o ver las pedidas')),
+                    ),
                   if (verPrecios) ...[
                     const SizedBox(height: 20),
                     Text(pesos(resumen?.costo ?? 0), style: cifraGrande),
@@ -89,6 +95,7 @@ class _PantallaPiezasState extends ConsumerState<PantallaPiezas> {
                             elegida: _sinPrecio,
                             alTocar: () => setState(() => _sinPrecio = !_sinPrecio),
                           ),
+                        Pildora(tr('Bodega y mínimos'), elegida: false, alTocar: () => context.push('/inventario')),
                         Pildora(tr('Cuánto duran'), elegida: false, alTocar: () => context.push('/duracion')),
                       ],
                     ),

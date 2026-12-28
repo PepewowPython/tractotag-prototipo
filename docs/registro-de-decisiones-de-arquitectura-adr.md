@@ -409,6 +409,8 @@ Cada decisión técnica importante queda aquí con su contexto, lo que se descar
 
 **Consecuencias.** No se puede deshacer sin una copia de seguridad, y al restaurar una copia hay que repetir los borrados posteriores. Quien tenga la contraseña del único administrador puede borrar la empresa. Una tabla nueva con `empresa_id` debe agregarse a la función; una prueba falla si se olvida.
 
+**Ampliada el 28 de diciembre de 2026 (CAM-18).** El administrador también puede quitar los datos de otra persona de su empresa, para quien ya no puede entrar. Usa la misma función y no sirve para la cuenta propia.
+
 ## ADR 027 — Claude entra como conector del usuario, no como servicio de Tractotag
 
 **Estado.** El conector lo pidió el dueño del proyecto el 25 de diciembre de 2026. Cómo hacerlo lo propuso Claude, está en el código y falta que el dueño lo confirme y probarlo con un Claude real.

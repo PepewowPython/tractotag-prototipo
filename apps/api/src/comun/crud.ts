@@ -45,9 +45,9 @@ export function leerCursor(pagina: string | undefined): string | null {
 }
 
 // Espera hasta POR_PAGINA + 1 filas: la sobrante solo indica que hay otra página.
-export function paginar<T extends Record<string, any>>(filas: T[], clave: keyof T) {
-  const datos = filas.slice(0, POR_PAGINA);
-  const siguiente = filas.length > POR_PAGINA
+export function paginar<T extends Record<string, any>>(filas: T[], clave: keyof T, porPagina = POR_PAGINA) {
+  const datos = filas.slice(0, porPagina);
+  const siguiente = filas.length > porPagina
     ? Buffer.from(String(datos[datos.length - 1][clave])).toString('base64url') : null;
   return { datos, siguiente };
 }

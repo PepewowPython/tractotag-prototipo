@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -51,7 +52,12 @@ class PantallaUsuarios extends ConsumerWidget {
                       children: [
                         Text(u.nombre, style: textos.titleSmall),
                         Text(
-                          [nombresDeRol[u.rol] ?? u.rol, ?u.correo ?? u.telefono, if (!u.activo) 'desactivado'].join(', '),
+                          [
+                            nombresDeRol[u.rol] ?? u.rol,
+                            if (usuarios!.where((j) => j.id == u.jefeId).firstOrNull case final j?) tr('grupo de {0}', [j.nombre]),
+                            ?u.correo ?? u.telefono,
+                            if (!u.activo) 'desactivado',
+                          ].join(', '),
                           style: textos.bodySmall,
                         ),
                       ],
@@ -90,6 +96,10 @@ class _FormularioUsuarioState extends ConsumerState<FormularioUsuario> {
   final _contacto = TextEditingController();
   String _rol = 'conductor';
   Usuario? _antes;
+
+  /// El grupo del jefe que se está editando (RF-61).
+  Set<String> _grupo = {};
+  Set<String> _grupoAntes = {};
   bool _guardando = false;
   String? _error;
 
@@ -159,6 +169,7 @@ class _FormularioUsuarioState extends ConsumerState<FormularioUsuario> {
           // Pasó de correo a teléfono: el correo viejo ya no sirve para entrar.
           if (!esCorreo && a.correo != null) 'correo': null,
         },
+        if (_rol == 'jefe_taller' && a.activo && !setEquals(_grupo, _grupoAntes)) 'tecnicos': _grupo.toList(),
       };
       if (cambios.isNotEmpty && !await _hacer((l) => l.editarUsuario(a.id, cambios))) return;
     }
@@ -190,6 +201,54 @@ class _FormularioUsuarioState extends ConsumerState<FormularioUsuario> {
     if (await _hacer((l) => l.editarUsuario(u.id, {'activo': activo})) && mounted) context.pop();
   }
 
+  Widget _tecnicos(Usuario jefe) {
+    final todos = ref.watch(usuariosProvider).value ?? const <Usuario>[];
+    final tecnicos = todos.where((t) => t.rol == 'tecnico' && (t.activo || _grupo.contains(t.id))).toList();
+    final textos = Theme.of(context).textTheme;
+    return Campo(
+      tr('Sus técnicos'),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tecnicos.isEmpty
+                ? tr('Todavía no hay técnicos. Créelos en Usuarios.')
+                : tr('En "Quién cambió qué" verá solo a su grupo. A un técnico sin grupo lo ven todos los jefes.'),
+            style: textos.bodySmall,
+          ),
+          for (final t in tecnicos)
+            CheckboxListTile(
+              key: Key('grupo-${t.id}'),
+              contentPadding: EdgeInsets.zero,
+              value: _grupo.contains(t.id),
+              onChanged: (si) => setState(() {
+                _error = null;
+                si! ? _grupo.add(t.id) : _grupo.remove(t.id);
+              }),
+              title: Text(t.nombre, style: textos.titleSmall),
+              // Al marcarlo pasa de un grupo al otro: un técnico tiene un solo jefe.
+              subtitle: switch (todos.where((j) => j.id == t.jefeId && j.id != jefe.id).firstOrNull) {
+                final j? => Text(tr('Ahora está con {0}', [j.nombre]), style: textos.bodySmall),
+                _ => null,
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Para quien ya no trabaja ahí y pide que se quiten sus datos, o no puede entrar a hacerlo.
+  Future<void> _suprimir(Usuario u) async {
+    final si = await confirmar(
+      context,
+      tr('¿Borrar los datos de {0}?', [u.nombre]),
+      tr('Se borran su nombre, su contacto y su contraseña. Los trabajos que registró quedan sin su nombre. No se puede deshacer.'),
+      tr('Borrar sus datos'),
+    );
+    if (!si) return;
+    if (await _hacer((l) => l.suprimirUsuario(u.id)) && mounted) context.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.id != null && _antes == null) {
@@ -201,6 +260,11 @@ class _FormularioUsuarioState extends ConsumerState<FormularioUsuario> {
       _rol = u.rol;
       _nombre.text = u.nombre;
       _contacto.text = u.correo ?? u.telefono ?? '';
+      _grupoAntes = {
+        for (final t in ref.read(usuariosProvider).value!)
+          if (t.jefeId == u.id) t.id,
+      };
+      _grupo = {..._grupoAntes};
     }
     final u = _antes;
     final propio = u != null && u.id == ref.watch(sesionProvider)?.usuarioId;
@@ -237,6 +301,7 @@ class _FormularioUsuarioState extends ConsumerState<FormularioUsuario> {
               ? Text(tr('Administrador. No puede cambiar su propio rol.'), style: Theme.of(context).textTheme.bodySmall)
               : Opciones(opciones: nombresDeRol, elegida: _rol, alElegir: (r) => setState(() => _rol = r)),
         ),
+        if (u != null && u.activo && _rol == 'jefe_taller') _tecnicos(u),
         if (u != null && !propio) ...[
           const SizedBox(height: 28),
           OutlinedButton(onPressed: _guardando ? null : () => _nuevaClave(u), child: Text(tr('Dar una contraseña nueva'))),
@@ -245,6 +310,8 @@ class _FormularioUsuarioState extends ConsumerState<FormularioUsuario> {
             onPressed: _guardando ? null : () => _activar(u, activo: !u.activo),
             child: Text(u.activo ? tr('Desactivar') : tr('Volver a activar')),
           ),
+          const SizedBox(height: 8),
+          TextButton(onPressed: _guardando ? null : () => _suprimir(u), child: Text(tr('Borrar sus datos'))),
         ],
       ],
     );

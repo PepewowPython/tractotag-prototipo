@@ -30,6 +30,18 @@ class PantallaPerfil extends ConsumerStatefulWidget {
 
 class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
   bool _saliendo = false;
+  bool _descargando = false;
+
+  Future<void> _descargar() async {
+    setState(() => _descargando = true);
+    final linea = ref.read(enLineaProvider);
+    final error = await intentar(() async {
+      if (!await linea.abrir(await linea.exportar())) throw StateError('sin navegador');
+    });
+    if (!mounted) return;
+    setState(() => _descargando = false);
+    if (error != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+  }
 
   Future<void> _salir(int rechazados) async {
     final si = await confirmar(
@@ -164,6 +176,15 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
             if (!(s.individual && s.conGoogle))
               Fila(alTocar: () => context.push('/clave'), child: _Enlace(tr('Contraseña'), tr('Cambiarla'))),
             Fila(alTocar: () => context.push('/politica'), child: _Enlace(tr('Política de datos'), tr('Qué se guarda y sus derechos'))),
+            Fila(alTocar: () => context.push('/terminos'), child: _Enlace(tr('Términos de uso'), tr('Qué ofrece Tractotag y qué no'))),
+            if (s.esAdministrador || s.individual)
+              Fila(
+                alTocar: _descargando ? null : _descargar,
+                child: _Enlace(
+                  tr('Descargar los datos'),
+                  _descargando ? tr('Preparando el Excel…') : tr('Todo lo registrado, en un Excel'),
+                ),
+              ),
             Fila(
               alTocar: () => context.push('/borrar-cuenta'),
               child: _Enlace(tr('Borrar mi cuenta'), tr('Ver qué se borra y confirmarlo')),
@@ -213,7 +234,7 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
 }
 
 /// La misma de pubspec.yaml; una prueba comprueba que coincidan.
-const versionApp = '0.3.0';
+const versionApp = '0.4.0';
 
 class _Enlace extends StatelessWidget {
   const _Enlace(this.titulo, this.valor);

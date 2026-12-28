@@ -292,6 +292,7 @@ paths:
               type: object
               properties:
                 version: { type: string, maxLength: 40, description: Texto que la app le mostró }
+                terminos: { type: string, maxLength: 40, description: 'Versión de los términos de uso; solo quien crea la cuenta' }
       responses:
         '204': { description: Aceptación registrada }
 
@@ -334,6 +335,16 @@ paths:
         '400': { $ref: '#/components/responses/SolicitudInvalida' }
         '403': { $ref: '#/components/responses/Prohibido' }
         '409': { $ref: '#/components/responses/Conflicto' }
+
+  /usuarios/{id}/suprimir:
+    post:
+      tags: [usuarios]
+      summary: Quitar los datos de una persona que ya no está (administrador). No se puede deshacer
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '204': { description: Sus trabajos quedan sin su nombre }
+        '400': { description: Es la propia persona; usa /auth/borrado }
+        '409': { description: No existe en la empresa o ya no tiene datos }
 
   /usuarios/{id}:
     patch:
@@ -507,6 +518,58 @@ paths:
                         medio: { type: string, enum: [transferencia, pse, otro] }
                         referencia: { type: string }
 
+  /bitacora:
+    get:
+      tags: [historial]
+      summary: Quién cambió qué, de lo más nuevo a lo más viejo (RF-60). Administrador; el jefe de taller recibe solo lo de su grupo de técnicos (RN-23)
+      parameters:
+        - { name: usuario, in: query, schema: { type: string, format: uuid } }
+        - { name: vehiculo, in: query, schema: { type: string, format: uuid } }
+        - { name: pagina, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Página de cambios
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  siguiente: { type: [string, 'null'] }
+                  datos:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        en: { type: string, format: date-time }
+                        tabla: { type: string }
+                        operacion: { type: string, enum: [INSERT, UPDATE] }
+                        quien: { type: [string, 'null'] }
+                        placa: { type: [string, 'null'] }
+                        que: { type: [string, 'null'] }
+                        cambios:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              campo: { type: string }
+                              antes: { type: [string, 'null'] }
+                              despues: { type: [string, 'null'] }
+
+  /empresa/exportacion:
+    post:
+      tags: [flota]
+      summary: Excel con todos los datos de la empresa (RNF-12). Administrador o cuenta personal, también con un pago atrasado
+      responses:
+        '200':
+          description: Dirección temporal para descargarlo. Reemplaza la descarga anterior
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: { type: string }
+                  vence_en: { type: string, format: date-time }
+
   /empresa:
     patch:
       tags: [flota]
@@ -517,10 +580,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [comparte_desgaste]
+              minProperties: 1
+              maxProperties: 1
               additionalProperties: false
               properties:
                 comparte_desgaste: { type: boolean }
+                aprobar_desde: { type: [integer, 'null'], minimum: 1, description: 'Las compras de menos de este valor se aprueban solas (RF-57). null: todas esperan' }
       responses:
         '200': { description: Guardado }
         '422': { description: El plan individual no comparte datos }
@@ -1134,6 +1199,7 @@ components:
         telefono: { type: [string, 'null'] }
         rol: { type: string, enum: [conductor, tecnico, jefe_taller, administrador] }
         activo: { type: boolean }
+        jefe_id: { type: [string, 'null'], format: uuid, description: 'De un técnico, el jefe de su grupo (RF-61). null: sin grupo' }
 
     UsuarioCambio:
       type: object
@@ -1146,6 +1212,11 @@ components:
         rol: { type: string, enum: [conductor, tecnico, jefe_taller, administrador] }
         activo: { type: boolean, description: Solo al editar }
         clave: { type: string, format: password, minLength: 10, maxLength: 200, writeOnly: true }
+        tecnicos:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/Uuid' }
+          description: Solo al editar a un jefe de taller. Es su grupo completo; reemplaza el anterior (RF-61)
 
     Cambio:
       type: object
@@ -1154,7 +1225,7 @@ components:
         tabla:
           type: string
           enum: [vehiculos, acoples, lecturas_km, piezas, proveedores, instalaciones, tareas_programadas,
-                 intervenciones, novedades, fotos, tipos_pieza, plantillas_tarea]
+                 intervenciones, novedades, fotos, tipos_pieza, plantillas_tarea, documentos, solicitudes, gastos]
         operacion: { type: string, enum: [insert, update, anular, cerrar] }
         id: { $ref: '#/components/schemas/Uuid' }
         datos:

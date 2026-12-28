@@ -52,6 +52,8 @@ if ! diff -u <(esquema ${PREFIJO}_ref) <(esquema ${PREFIJO}_mig); then
   echo "ERROR: db/migrations y db/schema.sql no coinciden (arriba la diferencia)" >&2; exit 1
 fi
 echo "Idénticos."
+# Si el diagrama falla no escribe nada: sin esta línea, dos archivos vacíos pasarían por iguales.
+[ -s docs/diagrama-entidad-relacion.md ] || { echo "ERROR: docs/diagrama-entidad-relacion.md está vacío" >&2; exit 1; }
 if ! diff -u docs/diagrama-entidad-relacion.md <("${PSQL[@]}" -d ${PREFIJO}_mig -f db/diagrama-er.sql); then
   echo "ERROR: el diagrama entidad-relación no coincide con la base. Regenerar con: make diagrama-er" >&2; exit 1
 fi

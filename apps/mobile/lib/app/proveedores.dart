@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/avisos/segundo_plano.dart';
 import '../core/db/base_local.dart';
 import '../core/domain/catalogo_referencia.dart';
+import '../core/domain/administracion.dart';
 import '../core/domain/cuenta.dart';
 import '../core/domain/ficha_tecnica.dart';
 import '../core/domain/plantilla.dart';
@@ -200,12 +201,17 @@ class EnLinea {
   Future<void> crearVehiculo(Map<String, Object?> datos) => _api.crearVehiculo(datos);
   Future<void> crearUsuario(Map<String, Object?> datos) => _api.crearUsuario(datos);
   Future<void> editarUsuario(String id, Map<String, Object?> datos) => _api.editarUsuario(id, datos);
+  Future<void> suprimirUsuario(String id) => _api.suprimirUsuario(id);
+  Future<String> exportar() => _api.exportar();
+  Future<void> aceptarPolitica() => _api.aceptarPolitica();
   Future<void> cambiarClave(String actual, String nueva) => _api.cambiarClave(actual, nueva);
   Future<LoQueSeBorra> loQueSeBorra() => _api.loQueSeBorra();
   Future<void> borrarCuenta(LoQueSeBorra visto, {String? clave, IdentidadGoogle? google}) =>
       _api.borrarCuenta(visto, clave: clave, google: google);
   Future<String> reporte(String vehiculo, Map<String, Object?> opciones) => _api.reporte(vehiculo, opciones);
   Future<void> compartirDesgaste(bool comparte) => _api.compartirDesgaste(comparte);
+  Future<void> aprobarDesde(int? valor) => _api.aprobarDesde(valor);
+  Future<PaginaDeHechos> bitacora({String? pagina}) => _api.bitacora(pagina: pagina);
 
   Future<void> registrar(Map<String, Object?> datos) => _api.registrar(datos);
   Future<void> registrarConGoogle(IdentidadGoogle quien, Map<String, Object?> cuenta) => _api.registrarConGoogle(quien, cuenta);
@@ -303,6 +309,16 @@ final tiposParaProvider = StreamProvider.autoDispose.family<List<TiposPiezaData>
 final piezasProvider = StreamProvider.autoDispose.family<List<BuscarPiezasResult>, (String, String, bool)>((ref, busca) async* {
   yield* (await ref.watch(espacioProvider.future)).base.buscarPiezas(busca.$1, busca.$2, busca.$3).watch();
 }, retry: (_, _) => null);
+
+final papelesProvider = _consulta((b) => b.papeles().watch());
+final comprasProvider = _consulta((b) => b.compras().watch());
+final gastosProvider = _consulta((b) => b.pagos().watch());
+final repuestosPuestosProvider = _consulta((b) => b.repuestosPuestos().watch());
+final inventarioProvider = _consulta((b) => b.inventario().watch());
+final novedadesAbiertasProvider = _consulta((b) => b.novedadesAbiertas().watch());
+
+/// Desde qué valor una compra necesita aprobación. null: todas.
+final aprobarDesdeProvider = _consulta((b) => b.select(b.empresas).watch().map((l) => l.firstOrNull?.aprobarDesde));
 
 final resumenRepuestosProvider = _consulta((b) => b.resumenRepuestos().watch());
 final duracionProvider = _consulta((b) => b.duracionPorMarca().watch());

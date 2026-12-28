@@ -13,7 +13,7 @@ async function arrancar() {
     { bodyParser: false },
   );
   // Rutas del contrato bajo /v1 (contracts/openapi.yaml). /health queda afuera para Cloud Run.
-  app.setGlobalPrefix('v1', { exclude: ['health', 'borrar-cuenta', ...RUTAS_CONECTOR] });
+  app.setGlobalPrefix('v1', { exclude: ['health', 'borrar-cuenta', 'privacidad', 'terminos', ...RUTAS_CONECTOR] });
   // Fotos: el celular las envía como image/jpeg a una URL firmada (src/archivos).
   app.useBodyParser('image/jpeg', { bodyLimit: 1024 * 1024 });
   // El estándar OAuth pide un formulario en /conectar/token. El resto de la API sigue aceptando solo JSON.

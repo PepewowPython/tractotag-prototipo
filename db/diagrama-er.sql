@@ -12,7 +12,8 @@ INSERT INTO grupo VALUES
   (3, 'Catálogo y piezas', 'Una pieza se monta en una posición mediante una instalación, que guarda desde y hasta cuándo.', '{tipos_pieza,plantillas_tarea,proveedores,piezas,instalaciones}'),
   (4, 'Mantenimiento', 'La tarea es lo que hay que hacer; la intervención, lo que se hizo.', '{tareas_programadas,intervenciones,novedades,fotos}'),
   (5, 'Cobro', 'Solo las escribe la base o el dueño; la aplicación las lee.', '{periodos_vehiculo,precios,suscripciones,anos_pagados,cobros,pagos}'),
-  (6, 'Control', 'Trazabilidad y sincronización.', '{bitacora,lotes_sync,ediciones_campo}');
+  (6, 'Administración', 'Papeles que vencen, compras por aprobar y lo que se paga además de los repuestos.', '{documentos,solicitudes,gastos}'),
+  (7, 'Control', 'Trazabilidad y sincronización.', '{bitacora,lotes_sync,ediciones_campo}');
 
 CREATE TEMP VIEW tabla AS
 SELECT c.oid, c.relname::text AS nombre FROM pg_class c WHERE c.relnamespace = 'tt'::regnamespace AND c.relkind = 'r';

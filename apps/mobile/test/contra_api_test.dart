@@ -470,6 +470,7 @@ void main() {
       ];
       final tipo = (await jefe.base.tiposPara('LLA').get()).first;
       final (pieza, proveedor, una) = (nuevoId(), nuevoId(), nuevoId());
+      final nombre = 'Llantas del Sur ${codigoInterno()}'; // así la prueba se puede repetir sobre la misma base
       final ahora = DateTime.now().toUtc();
       Future<void> enviar(List<CambioLocal> cambios) async {
         await jefe.base.guardar(cambios, titulo: 't', detalle: '');
@@ -478,7 +479,7 @@ void main() {
       }
 
       await enviar([
-        CambioLocal('proveedores', 'insert', proveedor, const {'nombre': 'Llantas del Sur'}),
+        CambioLocal('proveedores', 'insert', proveedor, {'nombre': nombre}),
         CambioLocal('piezas', 'insert', pieza, {
           'tipo_pieza_id': tipo.id,
           'codigo': codigoInterno(),
@@ -489,7 +490,7 @@ void main() {
         }),
       ]);
       final ficha = await jefe.base.fichaDePieza(pieza).getSingle();
-      expect((ficha.proveedor, ficha.costoCop, ficha.fechaCompra, ficha.estado), ('Llantas del Sur', 1850000, '2026-12-01', 'en_bodega'));
+      expect((ficha.proveedor, ficha.costoCop, ficha.fechaCompra, ficha.estado), (nombre, 1850000, '2026-12-01', 'en_bodega'));
       CambioLocal poner(String id, String posicion) => CambioLocal('instalaciones', 'insert', id, {
         'pieza_id': pieza,
         'posicion_id': posicion,
@@ -545,6 +546,54 @@ void main() {
       expect(await c.base.cola().get(), isEmpty);
       expect(await c.base.fotosPorSubir().get(), isEmpty);
       expect([for (final t in await c.base.tareasAbiertas().get()) t.id], contains(tarea.id));
+    });
+
+    test('administración: el técnico pide, la administradora responde, y cada quien recibe lo suyo', () async {
+      final tec = await celular('tecnico@demo.tractotag.test');
+      final adm = await celular('admin@demo.tractotag.test');
+      await tec.sincronizar();
+      await adm.sincronizar();
+      final v = (await adm.base.flota().get()).firstWhere((x) => x.tipo != 'remolque').id;
+      final (compra, papel, gasto) = (nuevoId(), nuevoId(), nuevoId());
+      Future<void> guardar(Celular c, List<CambioLocal> cambios) async {
+        await c.base.guardar(cambios, titulo: 't', detalle: '');
+        await c.sincronizar();
+        expect([for (final x in await c.base.cola().get()) x.motivo], isEmpty);
+      }
+
+      await guardar(tec, [
+        CambioLocal(
+          'solicitudes',
+          'insert',
+          compra,
+          {'descripcion': 'Compresor', 'cantidad': 1, 'valor_cop': 900000, 'vehiculo_id': v},
+          soloLocal: {'pedido_por': tec.sesion.actual!.usuarioId, 'creado_en': '2026-12-28T10:00:00Z'},
+        ),
+      ]);
+      await adm.sincronizar();
+      expect((await adm.base.compras().get()).singleWhere((c) => c.id == compra).estado, 'pendiente');
+      await guardar(adm, [
+        CambioLocal('solicitudes', 'update', compra, {'estado': 'rechazada', 'respuesta': 'Hay uno en bodega'}),
+        CambioLocal('documentos', 'insert', papel, {'vehiculo_id': v, 'tipo': 'soat', 'vence': '2027-05-01'}),
+        CambioLocal('gastos', 'insert', gasto, {'vehiculo_id': v, 'categoria': 'grua', 'valor_cop': 500000, 'fecha': '2026-12-20'}),
+      ]);
+      await guardar(adm, [
+        CambioLocal('gastos', 'anular', gasto, {'motivo_anulacion': 'Repetido'}),
+      ]);
+      await tec.sincronizar();
+      final suya = (await tec.base.compras().get()).singleWhere((c) => c.id == compra);
+      expect((suya.estado, suya.respuesta, suya.respondio), ('rechazada', 'Hay uno en bodega', adm.sesion.actual!.nombre));
+      expect([for (final p in await tec.base.papeles().get()) p.id], contains(papel));
+      expect(await tec.base.pagos().get(), isEmpty, reason: 'los gastos no son del técnico');
+      expect((await adm.base.pagos().get()).singleWhere((g) => g.id == gasto).motivoAnulacion, 'Repetido');
+
+      final hechos = (await adm.api.bitacora()).hechos;
+      expect(hechos.any((h) => h.tabla == 'gastos' && !h.nuevo && h.cambios.any((c) => c.despues == 'Repetido')), isTrue);
+      await expectLater(tec.api.bitacora(), throwsA(isA<ErrorApi>().having((e) => e.estado, 'estado', 403)));
+      await adm.api.aprobarDesde(100000);
+      await adm.sincronizar();
+      expect((await adm.base.select(adm.base.empresas).getSingle()).aprobarDesde, 100000);
+      await adm.api.aprobarDesde(null);
     });
 
     test('el conductor no recibe costos, proveedores ni contactos', () async {

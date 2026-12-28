@@ -88,6 +88,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Los textos legales de la app, el servidor y los documentos son los de legal/
+        run: python3 tools/gen_legal.py --revisar
       - name: plantillas/ coincide con su generador
         run: |
           mkdir /tmp/p && python3 tools/gen_plantillas.py /tmp/p

@@ -1,0 +1,14 @@
+{
+  "_ayuda": "Lo único que hay que llenar. null se muestra como [por definir]. Después de cambiarlo: python3 tools/gen_legal.py. Mientras falte un dato o la revisión del abogado, la app dice que es un borrador y el servidor no abre el registro en producción.",
+  "fecha": "28 de diciembre de 2026",
+  "revisado_por_abogado": false,
+  "responsable": null,
+  "nit": null,
+  "direccion": null,
+  "correo": null,
+  "telefono": null,
+  "alojamiento": null,
+  "dias_copias": null,
+  "dias_aviso_cambios": 10,
+  "dias_terminacion": 30
+}

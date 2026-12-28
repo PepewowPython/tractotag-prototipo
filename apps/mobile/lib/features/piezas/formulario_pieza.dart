@@ -28,6 +28,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
   final _proveedor = TextEditingController();
   final _lote = TextEditingController();
   final _costo = TextEditingController();
+  final _cantidad = TextEditingController(text: '1');
   String? _tipo;
   DateTime? _compra;
   FichaDePiezaResult? _antes;
@@ -36,7 +37,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
 
   @override
   void dispose() {
-    for (final c in [_codigo, _marca, _referencia, _proveedor, _lote, _costo]) {
+    for (final c in [_codigo, _marca, _referencia, _proveedor, _lote, _costo, _cantidad]) {
       c.dispose();
     }
     super.dispose();
@@ -49,10 +50,15 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
     final a = _antes;
     final base = (await ref.read(espacioProvider.future)).base;
     final escrito = _codigo.text.trim().toUpperCase();
+    final cantidad = a == null ? int.tryParse(_cantidad.text) ?? 0 : 1;
     final repetido = escrito.isNotEmpty && escrito != a?.codigo?.toUpperCase() && await base.codigoUsado(escrito).getSingle() > 0;
     if (!mounted) return;
     final error = a == null && _tipo == null
         ? tr('Elija qué clase de repuesto es.')
+        : a == null && (cantidad < 1 || cantidad > 50)
+        ? tr('Se pueden registrar de 1 a 50 a la vez.')
+        : a == null && cantidad > 1 && escrito.isNotEmpty
+        ? tr('Para varios iguales deje el código vacío: la app le pone uno a cada uno.')
         : a != null && escrito.isEmpty
         ? tr('Escriba el código.')
         : repetido
@@ -99,6 +105,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
         [
           if (nombre != null && conocido == null) CambioLocal('proveedores', 'insert', proveedor!, {'nombre': nombre}),
           CambioLocal('piezas', a == null ? 'insert' : 'update', a?.id ?? nuevoId(), cambios),
+          for (var i = 1; i < cantidad; i++) CambioLocal('piezas', 'insert', nuevoId(), {...cambios, 'codigo': codigoInterno()}),
         ],
         titulo: a == null ? tr('Pieza nueva') : tr('Datos de la pieza'),
         detalle: '${datos['codigo']}',
@@ -106,7 +113,9 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
       espacio.motor.sincronizar().ignore();
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Repuesto {0} guardado', [datos['codigo']]))));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(cantidad > 1 ? tr('{0} repuestos guardados', [cantidad]) : tr('Repuesto {0} guardado', [datos['codigo']]))),
+    );
     context.pop();
   }
 
@@ -183,7 +192,18 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
           ),
         ],
         campo(tr('Lote (opcional)'), 'lote', _lote),
-        campo(tr('Precio (opcional)'), 'costo', _costo, numero: true),
+        campo(a == null ? tr('Precio de cada uno (opcional)') : tr('Precio (opcional)'), 'costo', _costo, numero: true),
+        if (a == null)
+          Campo(
+            tr('Cuántos iguales'),
+            TextField(
+              key: const Key('cantidad'),
+              controller: _cantidad,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
+              onChanged: (_) => setState(() => _error = null),
+            ),
+          ),
         Campo(
           tr('Fecha de compra (opcional)'),
           OutlinedButton(

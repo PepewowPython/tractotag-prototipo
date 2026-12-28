@@ -65,6 +65,10 @@ export class AlmacenService {
     await rm(join(this.config.carpetaArchivos, empresaId), { recursive: true, force: true });
   }
 
+  async borrar(ruta: string): Promise<void> {
+    await rm(this.archivo(ruta), { force: true });
+  }
+
   async leer(ruta: string): Promise<Buffer | null> {
     try {
       return await readFile(this.archivo(ruta));

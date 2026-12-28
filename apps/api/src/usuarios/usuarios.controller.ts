@@ -1,17 +1,19 @@
 import {
-  BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, Patch, Post, Query,
+  BadRequestException, Body, Controller, Get, HttpCode, Logger, NotFoundException, Param, Patch, Post, Query,
 } from '@nestjs/common';
+import { AlmacenService } from '../archivos/almacen.service';
 import { AuthService } from '../auth/auth.service';
 import { Rol, Sesion, SesionActual } from '../auth/sesion';
 import { POR_PAGINA, asignaciones, camposPermitidos, idOpcional, leerCursor, opcional, paginar } from '../comun/crud';
 import { exigirRol, traducirErrorDb } from '../comun/roles';
 import { claveNueva, correo, esObjeto, texto, uuid } from '../comun/validar';
+import { rutaExportacion } from '../empresa/exportacion';
 import { DbService } from '../db/db.service';
 
 // Usuarios de la empresa (RF-22). Los ve el jefe (para asignar tareas y vehículos) y los administra el administrador.
 const ROLES: Rol[] = ['conductor', 'tecnico', 'jefe_taller', 'administrador'];
-const CAMPOS_EDITABLES = ['nombre', 'correo', 'telefono', 'rol', 'activo', 'clave'] as const;
-const COLUMNAS = 'id, empresa_id, nombre, correo::text, telefono, rol::text, activo';
+const CAMPOS_EDITABLES = ['nombre', 'correo', 'telefono', 'rol', 'activo', 'clave', 'tecnicos'] as const;
+const COLUMNAS = 'id, empresa_id, nombre, correo::text, telefono, rol::text, activo, jefe_id';
 
 // Se guarda solo con dígitos, que es como lo escribe el conductor al iniciar sesión.
 function telefono(v: unknown): string {
@@ -27,7 +29,7 @@ function rol(v: unknown): Rol {
 
 @Controller('usuarios')
 export class UsuariosController {
-  constructor(private readonly db: DbService, private readonly auth: AuthService) {}
+  constructor(private readonly db: DbService, private readonly auth: AuthService, private readonly almacen: AlmacenService) {}
 
   @Get()
   async listar(@SesionActual() sesion: Sesion, @Query('rol') filtro?: string, @Query('pagina') pagina?: string) {
@@ -66,6 +68,18 @@ export class UsuariosController {
     });
   }
 
+  // Quita los datos de alguien que ya no trabaja en la empresa. Sus trabajos quedan sin su nombre. No se puede deshacer (CAM-18).
+  @Post(':id/suprimir')
+  @HttpCode(204)
+  async suprimir(@SesionActual() sesion: Sesion, @Param('id') id: string) {
+    exigirRol(sesion, ['administrador']);
+    const usuarioId = uuid(id, 'id');
+    await this.db.escribir(sesion, (c) => c.query('SELECT tt.suprimir_persona($1)', [usuarioId]));
+    // Sin datos personales. Sirve para repetir el borrado si se restaura una copia de seguridad.
+    new Logger('Cuentas').log(`Borrado: persona ${usuarioId}`);
+    await this.almacen.borrar(rutaExportacion(sesion.empresaId)); // la última descarga todavía tenía su nombre
+  }
+
   @Patch(':id')
   async editar(@SesionActual() sesion: Sesion, @Param('id') id: string, @Body() body: unknown) {
     exigirRol(sesion, ['administrador']);
@@ -88,15 +102,30 @@ export class UsuariosController {
     }
     if ('clave' in body) v.hash_clave = await this.auth.cifrar(claveNueva(body.clave, 'clave'));
 
+    // RF-61: el grupo completo de un jefe. Quien no está en la lista sale; quien estaba con otro jefe pasa a este.
+    let tecnicos: string[] | null = null;
+    if ('tecnicos' in body) {
+      if (!Array.isArray(body.tecnicos) || body.tecnicos.length > 500) throw new BadRequestException('tecnicos debe ser una lista de identificadores');
+      tecnicos = [...new Set(body.tecnicos.map((t) => uuid(t, 'tecnicos')))];
+    }
+
     const claves = Object.keys(v);
     return this.db.escribir(sesion, async (c) => {
       const previo = (await c.query('SELECT rol::text FROM tt.usuarios WHERE id = $1 AND borrado_en IS NULL FOR UPDATE', [usuarioId])).rows[0];
       if (!previo) throw new NotFoundException('El usuario no existe en su empresa');
       const r = await traducirErrorDb(() => c.query(
-        `UPDATE tt.usuarios SET ${asignaciones(claves)} WHERE id = $1 RETURNING ${COLUMNAS}`,
+        claves.length === 0 ? `SELECT ${COLUMNAS} FROM tt.usuarios WHERE id = $1`
+          : `UPDATE tt.usuarios SET ${asignaciones(claves)} WHERE id = $1 RETURNING ${COLUMNAS}`,
         [usuarioId, ...claves.map((k) => v[k])],
       ));
       const u = r.rows[0];
+      if (tecnicos) {
+        if (u.rol !== 'jefe_taller' || !u.activo) throw new BadRequestException('Solo un jefe de taller activo tiene un grupo de técnicos');
+        const validos = await c.query(`SELECT id FROM tt.usuarios WHERE id = ANY ($1::uuid[]) AND rol = 'tecnico' AND borrado_en IS NULL`, [tecnicos]);
+        if (validos.rowCount !== tecnicos.length) throw new BadRequestException('El grupo solo puede tener técnicos de su empresa');
+        await c.query('UPDATE tt.usuarios SET jefe_id = NULL WHERE jefe_id = $1 AND id <> ALL ($2::uuid[]) AND borrado_en IS NULL', [usuarioId, tecnicos]);
+        await c.query('UPDATE tt.usuarios SET jefe_id = $1 WHERE id = ANY ($2::uuid[]) AND jefe_id IS DISTINCT FROM $1', [usuarioId, tecnicos]);
+      }
       if (!u.activo || u.rol !== 'conductor') {
         await c.query('UPDATE tt.vehiculos SET conductor_id = NULL WHERE conductor_id = $1', [usuarioId]);
       }

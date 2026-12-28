@@ -637,6 +637,77 @@ BEGIN
   INSERT INTO tt.lecturas_km (empresa_id, vehiculo_id, km, horas, leido_en) VALUES (emp, bus, 5000, 120, now());
 END $$;
 
+-- CAM-19: papeles, compras por aprobar y gastos. Quién los escribe, quién los recibe y qué no se puede cambiar.
+BEGIN;
+SET LOCAL ROLE tt_app;
+DO $$
+DECLARE
+  emp uuid := '00000000-0000-7000-8000-000000000001';
+  adm uuid; jefe uuid; tec uuid; con uuid; v uuid; ajeno uuid;
+  disp uuid; r jsonb; q record; n int;
+  lic uuid := gen_random_uuid(); soat uuid := gen_random_uuid(); s1 uuid := gen_random_uuid(); s2 uuid := gen_random_uuid(); g uuid := gen_random_uuid();
+BEGIN
+  PERFORM set_config('app.empresa_id', emp::text, true);
+  SELECT id INTO adm FROM tt.usuarios WHERE rol = 'administrador' LIMIT 1;
+  SELECT id INTO jefe FROM tt.usuarios WHERE rol = 'jefe_taller' LIMIT 1;
+  SELECT id INTO tec FROM tt.usuarios WHERE rol = 'tecnico' LIMIT 1;
+  SELECT id, conductor_id INTO v, con FROM tt.vehiculos WHERE conductor_id IS NOT NULL LIMIT 1;
+  -- rol, tabla, operación, id, datos y si debe pasar. En orden: cada fila cuenta con las anteriores.
+  FOR q IN SELECT * FROM (VALUES
+    (1, 'jefe_taller', jefe, 'documentos', 'insert', soat, jsonb_build_object('vehiculo_id', v, 'tipo', 'soat', 'numero', 'A1', 'vence', '2027-01-10'), true),
+    (2, 'administrador', adm, 'documentos', 'insert', lic, jsonb_build_object('usuario_id', con, 'tipo', 'licencia', 'vence', '2027-02-10'), true),
+    (3, 'administrador', adm, 'documentos', 'insert', gen_random_uuid(), jsonb_build_object('usuario_id', con, 'tipo', 'licencia', 'numero', '123', 'vence', '2027-02-10'), false),
+    (4, 'administrador', adm, 'documentos', 'insert', gen_random_uuid(), jsonb_build_object('vehiculo_id', v, 'tipo', 'otro', 'vence', '2027-02-10'), false),
+    (5, 'tecnico', tec, 'documentos', 'update', soat, '{"vence": "2030-01-01"}'::jsonb, false),
+    (6, 'tecnico', tec, 'solicitudes', 'insert', s1, '{"descripcion": "Compresor", "valor_cop": 900000}'::jsonb, true),
+    (7, 'tecnico', tec, 'solicitudes', 'insert', s2, '{"descripcion": "Bombillos", "valor_cop": 40000}'::jsonb, true),
+    (8, 'conductor', con, 'solicitudes', 'insert', gen_random_uuid(), '{"descripcion": "x"}'::jsonb, false),
+    (9, 'tecnico', tec, 'solicitudes', 'insert', gen_random_uuid(), jsonb_build_object('descripcion', 'x', 'pedido_por', jefe), false),
+    (10, 'tecnico', tec, 'solicitudes', 'update', s1, '{"estado": "aprobada"}'::jsonb, false),
+    (11, 'jefe_taller', jefe, 'solicitudes', 'update', s1, '{"estado": "aprobada"}'::jsonb, false),
+    (12, 'administrador', adm, 'solicitudes', 'update', s1, '{"estado": "rechazada"}'::jsonb, false),
+    (13, 'administrador', adm, 'solicitudes', 'update', s1, '{"estado": "comprada"}'::jsonb, false),
+    (14, 'administrador', adm, 'solicitudes', 'update', s1, '{"estado": "aprobada"}'::jsonb, true),
+    (15, 'jefe_taller', jefe, 'solicitudes', 'update', s1, '{"valor_cop": 9000000}'::jsonb, false),
+    (16, 'administrador', adm, 'solicitudes', 'update', s1, '{"estado": "rechazada", "respuesta": "no"}'::jsonb, false),
+    (17, 'jefe_taller', jefe, 'solicitudes', 'update', s1, '{"estado": "comprada"}'::jsonb, true),
+    (18, 'jefe_taller', jefe, 'gastos', 'insert', g, jsonb_build_object('vehiculo_id', v, 'categoria', 'grua', 'valor_cop', 500000, 'fecha', '2026-12-20'), true),
+    (19, 'tecnico', tec, 'gastos', 'insert', gen_random_uuid(), '{"categoria": "grua", "valor_cop": 1, "fecha": "2026-12-20"}'::jsonb, false),
+    (20, 'administrador', adm, 'gastos', 'update', g, '{"valor_cop": 1}'::jsonb, false),
+    (21, 'administrador', adm, 'gastos', 'anular', g, '{"motivo_anulacion": "Repetido"}'::jsonb, true),
+    (22, 'administrador', adm, 'vehiculos', 'update', v, '{"parado_desde": "2026-12-20", "parado_motivo": "Motor"}'::jsonb, true)
+  ) x(orden, rol, quien, tabla, op, id, datos, pasa) ORDER BY orden LOOP
+    IF q.orden = 6 THEN
+      PERFORM set_config('app.usuario_id', adm::text, true), set_config('app.rol', 'administrador', true);
+      UPDATE tt.empresas SET aprobar_desde = 100000 WHERE id = emp;
+    END IF;
+    PERFORM set_config('app.usuario_id', q.quien::text, true), set_config('app.rol', q.rol, true);
+    disp := gen_random_uuid();
+    INSERT INTO tt.dispositivos (id, empresa_id, usuario_id) VALUES (disp, emp, q.quien);
+    r := tt.sync_push(jsonb_build_object('lote_id', gen_random_uuid(), 'dispositivo_id', disp, 'cambios',
+      jsonb_build_array(jsonb_build_object('tabla', q.tabla, 'operacion', q.op, 'id', q.id, 'datos', q.datos))));
+    IF (jsonb_array_length(r->'rechazados') = 0) <> q.pasa THEN RAISE EXCEPTION 'ADMIN %: % % %', q.orden, q.rol, q.tabla, r; END IF;
+  END LOOP;
+  IF (SELECT (estado, pedido_por, respondida_por)::text FROM tt.solicitudes WHERE id = s1) <> ROW('comprada', tec, adm)::text THEN RAISE EXCEPTION 'ADMIN: quién pidió y quién aprobó'; END IF;
+  IF (SELECT estado FROM tt.solicitudes WHERE id = s2) <> 'aprobada' THEN RAISE EXCEPTION 'ADMIN: una compra pequeña no se aprobó sola'; END IF;
+
+  -- Lo que recibe cada rol.
+  FOR q IN SELECT * FROM (VALUES ('conductor', con, 2, 0, 0), ('tecnico', tec, 1, 2, 0), ('jefe_taller', jefe, 2, 2, 1), ('administrador', adm, 2, 2, 1)) x(rol, quien, papeles, compras, pagos) LOOP
+    PERFORM set_config('app.usuario_id', q.quien::text, true), set_config('app.rol', q.rol, true), set_config('app.dispositivo_id', '', true);
+    r := tt.sync_pull(0, 2000)->'cambios';
+    IF (SELECT count(*) FROM jsonb_array_elements(r->'documentos') d WHERE (d->>'id')::uuid IN (lic, soat)) <> q.papeles
+       OR coalesce(jsonb_array_length(r->'solicitudes'), 0) <> q.compras OR coalesce(jsonb_array_length(r->'gastos'), 0) <> q.pagos THEN
+      RAISE EXCEPTION 'ADMIN: % recibe lo que no le toca', q.rol;
+    END IF;
+  END LOOP;
+
+  -- RN-22: al borrar los datos de una persona se va su licencia.
+  PERFORM set_config('app.usuario_id', adm::text, true), set_config('app.rol', 'administrador', true);
+  PERFORM tt.suprimir_persona(con);
+  IF (SELECT activo FROM tt.documentos WHERE id = lic) THEN RAISE EXCEPTION 'ADMIN: la licencia sigue activa'; END IF;
+END $$;
+ROLLBACK;
+
 -- RF-42, RN-16: borrar a una persona y borrar una cuenta completa. Corre como la aplicación y se deshace al final.
 BEGIN;
 SET LOCAL ROLE tt_app;
@@ -675,6 +746,43 @@ BEGIN
     RAISE EXCEPTION 'BORRAR: la aplicación borró registros sin la función';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+END $$;
+
+-- CAM-18: el administrador suprime los datos de otra persona; nadie más, y nunca los de otra empresa.
+RESET ROLE;
+DO $$
+DECLARE emp uuid; adm uuid; jefe record; ajeno uuid; quien text; esperado text; codigo text; n int;
+BEGIN
+  SELECT u.empresa_id, u.id INTO emp, adm FROM tt.usuarios u WHERE u.correo = 'admin@demo.tractotag.test';
+  SELECT u.id, u.nombre, u.correo::text INTO jefe FROM tt.usuarios u WHERE u.correo = 'jefe@demo.tractotag.test';
+  SELECT u.id INTO ajeno FROM tt.usuarios u WHERE u.empresa_id <> emp LIMIT 1;
+  SELECT count(*) INTO n FROM tt.intervenciones WHERE realizado_por = jefe.id;
+  PERFORM set_config('app.empresa_id', emp::text, true), set_config('app.rol', 'administrador', true);
+  SET LOCAL ROLE tt_app;
+  FOR quien, ajeno, esperado IN VALUES (jefe.id::text, adm, 'TT403'), (adm::text, adm, 'TT400'), (adm::text, ajeno, 'TT409') LOOP
+    PERFORM set_config('app.usuario_id', quien, true);
+    BEGIN
+      PERFORM tt.suprimir_persona(ajeno);
+      RAISE EXCEPTION 'SUPRIMIR: dejó pasar %', esperado;
+    EXCEPTION WHEN SQLSTATE 'TT400' OR SQLSTATE 'TT403' OR SQLSTATE 'TT409' THEN
+      GET STACKED DIAGNOSTICS codigo = RETURNED_SQLSTATE;
+      IF codigo <> esperado THEN RAISE EXCEPTION 'SUPRIMIR: esperaba % y dio %', esperado, codigo; END IF;
+    END;
+  END LOOP;
+  BEGIN
+    PERFORM tt.quitar_datos(emp, jefe.id);
+    RAISE EXCEPTION 'SUPRIMIR: la aplicación se saltó la revisión';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM tt.suprimir_persona(jefe.id);
+  RESET ROLE;
+  IF NOT EXISTS (SELECT 1 FROM tt.usuarios u WHERE u.id = jefe.id AND u.nombre = 'Usuario eliminado' AND u.correo IS NULL AND NOT u.activo) THEN
+    RAISE EXCEPTION 'SUPRIMIR: conserva datos';
+  END IF;
+  IF (SELECT count(*) FROM tt.intervenciones WHERE realizado_por = jefe.id) <> n THEN RAISE EXCEPTION 'SUPRIMIR: se perdieron trabajos'; END IF;
+  IF EXISTS (SELECT 1 FROM tt.bitacora b WHERE strpos(coalesce(b.antes::text, '') || coalesce(b.despues::text, ''), jefe.correo) > 0) THEN
+    RAISE EXCEPTION 'SUPRIMIR: su correo sigue en la bitácora';
+  END IF;
 END $$;
 
 -- La cuenta completa. Se cuenta como dueño, que ve todas las empresas, en todas las tablas con empresa_id.

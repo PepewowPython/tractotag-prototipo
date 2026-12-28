@@ -12,8 +12,12 @@ make api-pruebas       # todas las pruebas de CI
 
 | Ruta | Qué hace |
 | --- | --- |
+| `GET /privacidad` · `GET /terminos` | Páginas públicas con la política y los términos |
+| `GET /v1/bitacora` | Quién cambió qué y qué decía antes; el administrador ve a todos y el jefe, solo a su grupo de técnicos |
+| `POST /v1/empresa/exportacion` | Excel con todos los datos de la empresa; administrador o cuenta personal |
+| `POST /v1/usuarios/:id/suprimir` | Quita los datos de una persona que ya no está; solo el administrador |
 | `GET /v1/version` | Versión publicada de la app; pública |
-| `PATCH /v1/empresa` | Autorizar o retirar el uso de los datos de desgaste; solo el administrador |
+| `PATCH /v1/empresa` | Autorizar o retirar el uso de los datos de desgaste, o fijar desde qué valor se aprueban las compras; solo el administrador |
 | `GET /health` | Estado de la API y de la conexión a la base |
 | `POST /v1/auth/login` | `usuario` (correo o teléfono), `clave` y `dispositivo_id`; devuelve token de acceso (15 min) y refresh token (30 días) |
 | `POST /v1/auth/codigo` · `POST /v1/auth/recuperar` | Código de 6 números al correo; contraseña nueva con ese código. Necesitan `SMTP_URL` |

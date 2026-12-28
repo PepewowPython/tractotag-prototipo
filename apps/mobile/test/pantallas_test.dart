@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tractotag/app/piezas_ui.dart';
 import 'package:tractotag/app/proveedores.dart';
 import 'package:tractotag/core/db/base_local.dart';
+import 'package:tractotag/core/domain/administracion.dart';
 import 'package:tractotag/core/domain/cuenta.dart';
 import 'package:tractotag/core/domain/plantilla.dart';
 import 'package:tractotag/core/domain/vehiculo.dart';
@@ -24,6 +25,7 @@ import 'package:tractotag/features/cuenta/pantalla_datos_desgaste.dart';
 import 'package:tractotag/features/cuenta/pantalla_por_enviar.dart';
 import 'package:tractotag/core/ajustes.dart';
 import 'package:tractotag/core/idioma.dart';
+import 'package:tractotag/core/legal.dart';
 import 'package:tractotag/core/network/cliente_api.dart';
 import 'package:tractotag/core/sync/motor_sync.dart';
 import 'package:tractotag/features/auth/sesion.dart';
@@ -63,6 +65,16 @@ class _Linea implements EnLinea {
   @override
   Future<void> editarUsuario(String id, Map<String, Object?> datos) => _pedir('usuario $id', datos);
   @override
+  Future<void> suprimirUsuario(String id) => _pedir('suprimir $id', const {});
+  @override
+  Future<String> exportar() async {
+    await _pedir('exportar', const {});
+    return 'https://ejemplo/datos';
+  }
+
+  @override
+  Future<void> aceptarPolitica() => _pedir('politica', const {});
+  @override
   Future<void> cambiarClave(String actual, String nueva) => _pedir('clave', {'actual': actual, 'nueva': nueva});
   @override
   Future<String> reporte(String vehiculo, Map<String, Object?> opciones) async {
@@ -82,6 +94,16 @@ class _Linea implements EnLinea {
   Future<VersionPublicada?> version() async => publicada;
   @override
   Future<void> compartirDesgaste(bool comparte) => _pedir('desgaste', {'comparte': comparte});
+
+  @override
+  Future<void> aprobarDesde(int? valor) => _pedir('aprobar desde', {'valor': valor});
+
+  List<PaginaDeHechos> hechos = const [];
+  @override
+  Future<PaginaDeHechos> bitacora({String? pagina}) async {
+    await _pedir('bitacora', {'pagina': pagina});
+    return hechos[pagina == null ? 0 : int.parse(pagina)];
+  }
 
   Cuenta? pago;
   @override
@@ -116,6 +138,7 @@ const _admin = Sesion(
   dispositivoId: 'd1',
   tokenAcceso: 't',
   refreshToken: 'r',
+  politica: versionPolitica,
 );
 
 const _sesion = Sesion(
@@ -126,6 +149,7 @@ const _sesion = Sesion(
   dispositivoId: 'd1',
   tokenAcceso: 't',
   refreshToken: 'r',
+  politica: versionPolitica,
 );
 
 const _dueno = Sesion(
@@ -138,6 +162,7 @@ const _dueno = Sesion(
   refreshToken: 'r',
   individual: true,
   conGoogle: true,
+  politica: versionPolitica,
 );
 
 const _jefa = Sesion(
@@ -148,6 +173,7 @@ const _jefa = Sesion(
   dispositivoId: 'd1',
   tokenAcceso: 't',
   refreshToken: 'r',
+  politica: versionPolitica,
 );
 
 const _conductor = Sesion(
@@ -158,6 +184,7 @@ const _conductor = Sesion(
   dispositivoId: 'd1',
   tokenAcceso: 't',
   refreshToken: 'r',
+  politica: versionPolitica,
 );
 
 Map<String, Object?> _v(String id, String placa, int km, {String tipo = 'tractocamion'}) => {
@@ -375,7 +402,9 @@ void main() {
       final dichos = {
         for (final x in t.widgetList<RichText>(find.descendant(of: yaDichos, matching: find.byType(RichText)))) x.text.toPlainText(),
       };
-      final politica = File('assets/politica.txt').readAsStringSync(); // se traduce cuando un abogado la apruebe
+      final politica = [
+        for (final f in ['politica', 'terminos']) File('assets/legal/$f.txt').readAsStringSync(),
+      ].join(); // se traduce cuando un abogado la apruebe
       final sinTraducir = {
         for (final x in t.widgetList<RichText>(find.byType(RichText)))
           if (x.text.toPlainText() case final texto
@@ -448,6 +477,54 @@ void main() {
     expect(find.byKey(const Key('politica')), findsOneWidget);
   });
 
+  probar('política nueva: la avisa a quien ya había entrado y no estorba para trabajar', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(t, sesion: _sesion.conPolitica('vieja'), linea: linea);
+    expect(find.textContaining('Cambió la política'), findsOneWidget);
+    expect(find.text('TTA 001'), findsOneWidget);
+    await captura(t, 'politica-nueva-aviso');
+    await t.tap(find.text('Leer la política'));
+    await _asentar(t);
+    await captura(t, 'politica-nueva');
+    await t.tap(find.text('Aceptar la política'));
+    await _asentar(t);
+    expect(linea.pedidos.single.$1, 'politica');
+  });
+
+  probar('términos: se leen desde Perfil; la administradora descarga los datos y borra los de quien se fue', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(t, sesion: _admin, linea: linea);
+    expect(find.textContaining('Cambió la política'), findsNothing);
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    await t.scrollUntilVisible(find.text('Descargar los datos'), 200, scrollable: find.byType(Scrollable).last);
+    await _asentar(t);
+    await t.tap(find.text('Descargar los datos'));
+    await _asentar(t);
+    expect(linea.abiertos, ['https://ejemplo/datos']);
+    await t.tap(find.text('Términos de uso'));
+    await _asentar(t);
+    expect(find.text('Con quién es el acuerdo'), findsOneWidget);
+    await captura(t, 'terminos');
+    await t.tap(find.byType(BackButton));
+    await _asentar(t);
+    await t.scrollUntilVisible(find.text('Usuarios'), -200, scrollable: find.byType(Scrollable).last);
+    await _asentar(t);
+    await t.tap(find.text('Usuarios'));
+    await _asentar(t);
+    await t.tap(find.text('Marta Ruiz'));
+    await _asentar(t);
+    await t.ensureVisible(find.text('Borrar sus datos'));
+    await _asentar(t);
+    await t.tap(find.text('Borrar sus datos'));
+    await _asentar(t);
+    expect(linea.pedidos.last.$1, 'exportar', reason: 'primero pregunta');
+    await captura(t, 'suprimir');
+    await t.tap(find.text('Borrar sus datos').last);
+    await _asentar(t);
+    expect(linea.pedidos.last.$1, 'suprimir u2');
+  });
+
   probar('registro: no se ofrece si el servidor no lo tiene encendido', (t) async {
     await abrir(t, sesion: null);
     expect(find.text('Crear una cuenta'), findsNothing);
@@ -478,6 +555,11 @@ void main() {
     await guardar();
     expect(find.textContaining('dígito de verificación no corresponde'), findsOneWidget);
     await t.enterText(find.byKey(const Key('nit')), '900.123.456-8');
+    await guardar();
+    expect(find.textContaining('debe aceptar los términos'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('terminos')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('terminos')));
     await guardar();
     expect(find.textContaining('debe aceptar la política'), findsOneWidget);
     expect(linea.pedidos, isEmpty);
@@ -523,6 +605,9 @@ void main() {
     ]) {
       await escribir(campo, texto);
     }
+    await t.ensureVisible(find.byKey(const Key('terminos')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('terminos')));
     await tocar('Enviarme el código');
     expect(find.textContaining('debe aceptar la política'), findsOneWidget);
     expect(linea.pedidos, isEmpty, reason: 'no se gasta un código si falta algo');
@@ -630,7 +715,11 @@ void main() {
     expect(find.text('ana@gmail.com'), findsOneWidget);
     expect(find.byKey(const Key('clave')), findsNothing);
     await t.enterText(find.byKey(const Key('documento')), '1000000001');
-    await t.tap(find.byKey(const Key('politica')));
+    for (final casilla in ['terminos', 'politica']) {
+      await t.ensureVisible(find.byKey(Key(casilla)));
+      await t.pump();
+      await t.tap(find.byKey(Key(casilla)));
+    }
     await t.tap(find.widgetWithText(FilledButton, 'Crear cuenta'));
     await _asentar(t);
     expect(linea.pedidos.single.$1, 'google x.y.z');
@@ -1028,6 +1117,7 @@ void main() {
     await t.tap(find.text('Perfil'));
     await _asentar(t);
     expect(find.text('1 foto por subir'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Cerrar sesión'), 200, scrollable: find.byType(Scrollable).last);
     expect(t.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Cerrar sesión')).onPressed, isNull);
   });
 
@@ -1433,6 +1523,330 @@ void main() {
     expect(linea.pedidos.last.$2, {'activo': false});
   });
 
+  /// Lo que se necesita para administrar: papeles, compras, gastos y un mínimo en bodega.
+  Future<void> paraAdministrar(BaseLocal b) {
+    String en(int dias) => DateTime.now().add(Duration(days: dias)).toIso8601String().substring(0, 10);
+    return b.aplicarPagina(
+      {
+        'usuarios': [
+          {'id': 'c1', 'nombre': 'Hernán Díaz', 'rol': 'conductor', 'activo': true},
+        ],
+        'documentos': [
+          {'id': 'd1', 'vehiculo_id': 'v1', 'tipo': 'soat', 'numero': 'P-88', 'entidad': 'Aseguradora X', 'vence': en(-3), 'activo': true},
+          {'id': 'd2', 'usuario_id': 'c1', 'tipo': 'licencia', 'vence': en(12), 'activo': true},
+        ],
+        'solicitudes': [
+          {
+            'id': 's1',
+            'descripcion': 'Compresor de aire',
+            'valor_cop': 900000,
+            'vehiculo_id': 'v1',
+            'pedido_por': 'u1',
+            'creado_en': '${en(-1)}T10:00:00Z',
+          },
+          {'id': 's2', 'descripcion': 'Filtros', 'cantidad': 6, 'pedido_por': 'u3', 'creado_en': '${en(-2)}T10:00:00Z'},
+        ],
+        'gastos': [
+          {'id': 'g1', 'vehiculo_id': 'v1', 'categoria': 'grua', 'valor_cop': 500000, 'fecha': en(0), 'factura': 'FE-1'},
+          {'id': 'g2', 'categoria': 'tramites', 'descripcion': 'Peritaje', 'valor_cop': 120000, 'fecha': en(0)},
+        ],
+        'tipos_pieza': [
+          {
+            'id': 'tl',
+            'codigo': 'LLA',
+            'nombre': 'Llanta',
+            'sistema': 'ruedas',
+            'tipo_posicion': 'LLA',
+            'activo': true,
+            'minimo_bodega': 4,
+          },
+        ],
+      },
+      9,
+      ultima: true,
+      dispositivoId: 'd1',
+    );
+  }
+
+  Future<List<OutboxData>> cola(WidgetTester t, BaseLocal b) async => (await t.runAsync(() => b.cola().get()))!;
+
+  probar('resumen: gasto del mes, papeles, compras, bodega y vehículos parados; el técnico no lo ve', (t) async {
+    await abrir(t, sesion: _admin, antes: paraAdministrar);
+    await t.tap(find.text('Resumen'));
+    await _asentar(t);
+    expect(find.text('\$ 620.000'), findsOneWidget);
+    await captura(t, 'resumen');
+    await bajarHasta(t, 'Ningún vehículo está parado.');
+    expect(find.text('1 vencido, 1 por vencer'), findsOneWidget);
+    expect(find.text('2 por aprobar'), findsOneWidget);
+    expect(find.text('Quedan pocos de 1 clase'), findsOneWidget);
+    await captura(t, 'resumen-abajo');
+  });
+
+  probar('resumen: solo para quien administra la flota', (t) async {
+    await abrir(t);
+    expect(find.text('Resumen'), findsNothing);
+  });
+
+  probar('papeles: lo que vence primero, renovar uno y agregar una licencia sin número', (t) async {
+    final base = await abrir(t, sesion: _admin, antes: paraAdministrar);
+    await t.tap(find.text('Resumen'));
+    await _asentar(t);
+    await bajarHasta(t, 'Papeles');
+    await t.tap(find.text('Papeles'));
+    await _asentar(t);
+    expect(find.textContaining('Venció hace 3 días'), findsOneWidget);
+    await captura(t, 'papeles');
+    await t.tap(find.text('SOAT'));
+    await _asentar(t);
+    await captura(t, 'papel-editar');
+    await t.enterText(find.byKey(const Key('numero')), 'P-99');
+    await t.tap(find.text('Guardar papel'));
+    await _asentar(t);
+    var c = (await cola(t, base)).single;
+    expect((c.tabla, c.operacion, c.filaId, c.datos), ('documentos', 'update', 'd1', '{"numero":"P-99"}'));
+    await t.tap(find.text('Agregar un papel'));
+    await _asentar(t);
+    await t.tap(find.text('Guardar papel'));
+    await _asentar(t);
+    expect(find.text('Elija el vehículo.'), findsOneWidget);
+    await t.tap(find.text('De un conductor'));
+    await _asentar(t);
+    await t.tap(find.text('Hernán Díaz'));
+    await _asentar(t);
+    expect(find.byKey(const Key('numero')), findsNothing, reason: 'RN-22');
+    await captura(t, 'papel-licencia');
+    await t.ensureVisible(find.text('Elegir fecha'));
+    await t.tap(find.text('Elegir fecha'));
+    await _asentar(t);
+    await t.tap(find.textContaining(RegExp(r'^(OK|Aceptar|ACEPTAR)$')));
+    await _asentar(t);
+    await t.tap(find.text('Guardar papel'));
+    await _asentar(t);
+    c = (await cola(t, base)).last;
+    expect((jsonDecode(c.datos) as Map).keys, unorderedEquals(['tipo', 'usuario_id', 'vence']));
+  });
+
+  probar('compras: la administradora aprueba una y rechaza otra con el motivo', (t) async {
+    final linea = _Linea((_) async {});
+    final base = await abrir(t, sesion: _admin, antes: paraAdministrar, linea: linea);
+    await t.tap(find.text('Repuestos'));
+    await _asentar(t);
+    await t.tap(find.text('Pedir una compra o ver las pedidas'));
+    await _asentar(t);
+    await captura(t, 'compras');
+    await t.tap(find.text('Aprobar').first);
+    await _asentar(t);
+    await t.tap(find.text('Aprobar').last);
+    await _asentar(t);
+    await t.tap(find.text('Rechazar'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('texto')), 'Hay en bodega');
+    await _asentar(t);
+    await captura(t, 'compra-rechazar');
+    await t.tap(find.text('Rechazar').last);
+    await _asentar(t);
+    expect(find.text('Rechazada: Hay en bodega'), findsOneWidget);
+    expect(
+      [for (final c in await cola(t, base)) (c.filaId, c.datos)],
+      [('s1', '{"estado":"aprobada"}'), ('s2', '{"estado":"rechazada","respuesta":"Hay en bodega"}')],
+    );
+    await t.tap(find.text('Cambiar desde qué valor se aprueban'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('limite')), '100000');
+    await captura(t, 'compras-limite');
+    await t.tap(find.text('Guardar'));
+    await _asentar(t);
+    expect(linea.pedidos.single.$2, {'valor': 100000});
+  });
+
+  probar('compras: el técnico pide, pero no aprueba', (t) async {
+    final base = await abrir(t, antes: paraAdministrar);
+    await t.tap(find.text('Repuestos'));
+    await _asentar(t);
+    await t.tap(find.text('Pedir una compra o ver las pedidas'));
+    await _asentar(t);
+    expect(find.text('Aprobar'), findsNothing);
+    await t.tap(find.text('Pedir una compra'));
+    await _asentar(t);
+    await t.tap(find.text('Pedir la compra'));
+    await _asentar(t);
+    expect(find.text('Escriba qué hay que comprar.'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('que')), 'Bombillos');
+    await t.enterText(find.byKey(const Key('cantidad')), '4');
+    await _asentar(t);
+    await captura(t, 'compra-nueva');
+    await t.tap(find.text('Pedir la compra'));
+    await _asentar(t);
+    expect((await cola(t, base)).single.datos, '{"descripcion":"Bombillos","cantidad":4}');
+    expect(find.text('4 × Bombillos'), findsOneWidget);
+  });
+
+  probar('gastos: anota uno y anula otro con su motivo', (t) async {
+    final base = await abrir(t, sesion: _admin, antes: paraAdministrar);
+    await t.tap(find.text('Resumen'));
+    await _asentar(t);
+    await t.tap(find.text('Ver y anotar gastos'));
+    await _asentar(t);
+    await captura(t, 'gastos');
+    await t.tap(find.text('Peritaje'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('texto')), 'Repetido');
+    await _asentar(t);
+    await t.tap(find.text('Anular'));
+    await _asentar(t);
+    expect(find.text('Anulado: Repetido'), findsOneWidget);
+    await t.tap(find.text('Anotar un gasto'));
+    await _asentar(t);
+    await t.tap(find.text('Mano de obra'));
+    await t.enterText(find.byKey(const Key('valor')), '350000');
+    await _asentar(t);
+    await captura(t, 'gasto-nuevo');
+    await t.tap(find.text('Guardar gasto'));
+    await _asentar(t);
+    final c = await cola(t, base);
+    expect((c.first.operacion, c.first.datos), ('anular', '{"motivo_anulacion":"Repetido"}'));
+    expect(jsonDecode(c.last.datos), allOf(containsPair('categoria', 'mano_de_obra'), containsPair('valor_cop', 350000)));
+  });
+
+  probar('bodega: pone un mínimo, y se registran varios repuestos iguales de una vez', (t) async {
+    final base = await abrir(t, sesion: _admin, antes: paraAdministrar);
+    await t.tap(find.text('Repuestos'));
+    await _asentar(t);
+    await t.tap(find.text('Bodega y mínimos'));
+    await _asentar(t);
+    expect(find.text('Quedan pocos: el mínimo es 4'), findsOneWidget);
+    await captura(t, 'inventario');
+    await t.tap(find.text('Llanta'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('minimo')), '1');
+    await captura(t, 'inventario-minimo');
+    await t.tap(find.text('Guardar'));
+    await _asentar(t);
+    expect((await cola(t, base)).single.datos, '{"minimo_bodega":1}');
+    await t.tap(find.text('Registrar repuesto'));
+    await _asentar(t);
+    await t.tap(find.text('Llanta'));
+    await t.ensureVisible(find.byKey(const Key('cantidad')));
+    await t.enterText(find.byKey(const Key('cantidad')), '3');
+    await _asentar(t);
+    await t.tap(find.text('Guardar repuesto'));
+    await _asentar(t);
+    final piezas = (await cola(t, base)).where((c) => c.tabla == 'piezas').toList();
+    expect({for (final p in piezas) (jsonDecode(p.datos) as Map)['codigo']}, hasLength(3));
+    expect({for (final p in piezas) p.grupo}, hasLength(1));
+  });
+
+  probar('fuera de servicio: se marca con el motivo, se ve en Flota y vuelve', (t) async {
+    final base = await abrir(t, sesion: _admin, antes: paraAdministrar);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    await bajarHasta(t, 'En servicio');
+    await captura(t, 'vehiculo-papeles');
+    await t.tap(find.text('En servicio'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('texto')), 'Motor fundido');
+    await _asentar(t);
+    await captura(t, 'parar');
+    await t.tap(find.text('Sacar de servicio').last);
+    await _asentar(t);
+    await t.tap(find.byTooltip('Volver').first);
+    await _asentar(t);
+    expect(find.text('Fuera de servicio desde hoy: Motor fundido'), findsOneWidget);
+    await captura(t, 'flota-parado');
+    expect(jsonDecode((await cola(t, base)).single.datos), containsPair('parado_motivo', 'Motor fundido'));
+  });
+
+  probar('bitácora: quién cambió qué, y sigue en la página siguiente', (t) async {
+    Hecho h(String tabla, String op, String que, List<Map<String, Object?>> cambios) => Hecho.deJson({
+      'en': '2026-12-20T10:00:00Z',
+      'tabla': tabla,
+      'operacion': op,
+      'quien': 'Ana Gómez',
+      'placa': 'TTA001',
+      'que': que,
+      'cambios': cambios,
+    });
+    final linea = _Linea((_) async {})
+      ..hechos = [
+        (
+          hechos: [
+            h('documentos', 'UPDATE', 'X-1', [
+              {'campo': 'vence', 'antes': '2026-12-20', 'despues': '2027-12-20'},
+              {'campo': 'numero', 'antes': null, 'despues': 'P-9'},
+            ]),
+          ],
+          siguiente: '1',
+        ),
+        (hechos: [h('lecturas_km', 'INSERT', 'Y-2', const [])], siguiente: null),
+      ];
+    await abrir(t, sesion: _admin, linea: linea);
+    await t.tap(find.text('Resumen'));
+    await _asentar(t);
+    await bajarHasta(t, 'Quién cambió qué');
+    await t.tap(find.text('Quién cambió qué'));
+    await _asentar(t);
+    expect(find.text('Número: vacío → P-9'), findsOneWidget);
+    await t.tap(find.text('Ver más'));
+    await _asentar(t);
+    expect(find.text('Anotó el kilometraje'), findsOneWidget);
+    expect(find.text('No hay más cambios.'), findsOneWidget);
+    await captura(t, 'bitacora');
+  });
+
+  probar('bitácora: el jefe la abre y sabe que solo ve a su grupo', (t) async {
+    final linea = _Linea((_) async {})..hechos = [(hechos: const [], siguiente: null)];
+    await abrir(t, sesion: _jefa, linea: linea);
+    await t.tap(find.text('Resumen'));
+    await _asentar(t);
+    await bajarHasta(t, 'Quién cambió qué');
+    expect(find.text('Los últimos cambios de su grupo'), findsOneWidget);
+    await t.tap(find.text('Quién cambió qué'));
+    await _asentar(t);
+    expect(find.textContaining('Solo lo que cambia su grupo'), findsOneWidget);
+    await captura(t, 'bitacora-jefe');
+  });
+
+  probar('grupos: la administradora le asigna técnicos a una jefa', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(
+      t,
+      sesion: _admin,
+      linea: linea,
+      antes: (b) => b.aplicarPagina(
+        {
+          'usuarios': [
+            {'id': 'u4', 'nombre': 'Óscar Lara', 'rol': 'jefe_taller', 'activo': true, 'correo': 'o@x.co'},
+            {'id': 'u3', 'nombre': 'Ana Gómez', 'rol': 'jefe_taller', 'activo': true, 'correo': 'a@x.co'},
+            {'id': 'u1', 'nombre': 'Juan Pérez', 'rol': 'tecnico', 'activo': true, 'jefe_id': 'u3'},
+            {'id': 'u2', 'nombre': 'Marta Ruiz', 'rol': 'tecnico', 'activo': true, 'jefe_id': 'u4'},
+          ],
+        },
+        9,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    await t.tap(find.text('Usuarios'));
+    await _asentar(t);
+    expect(find.textContaining('grupo de Óscar Lara'), findsOneWidget);
+    await captura(t, 'usuarios-grupos');
+    await t.tap(find.text('Ana Gómez'));
+    await _asentar(t);
+    await t.ensureVisible(find.byKey(const Key('grupo-u2')));
+    await _asentar(t);
+    expect(find.text('Ahora está con Óscar Lara'), findsOneWidget);
+    await captura(t, 'grupo');
+    await t.tap(find.byKey(const Key('grupo-u2')));
+    await _asentar(t);
+    await t.tap(find.text('Guardar datos'));
+    await _asentar(t);
+    expect(linea.pedidos.single.$1, 'usuario u3');
+    expect(linea.pedidos.single.$2['tecnicos'], unorderedEquals(['u1', 'u2']));
+  });
+
   probar('catálogo sin señal: cambia un intervalo, agrega una tarea y una clase de pieza', (t) async {
     final base = await abrir(t, sesion: _admin);
     await t.tap(find.text('Perfil'));
@@ -1673,8 +2087,11 @@ void main() {
     await t.tap(find.text('Perfil'));
     await _asentar(t);
     expect(find.text('1 por enviar, 1 por corregir'), findsOneWidget);
-    expect(t.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Cerrar sesión')).onPressed, isNull);
     await captura(t, 'perfil');
+    await t.scrollUntilVisible(find.text('Cerrar sesión'), 200, scrollable: find.byType(Scrollable).last);
+    expect(t.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Cerrar sesión')).onPressed, isNull);
+    await t.scrollUntilVisible(find.text('Por enviar'), -200, scrollable: find.byType(Scrollable).last);
+    await _asentar(t);
     await t.tap(find.text('Por enviar'));
     await _asentar(t);
     expect(find.text('El servidor no lo aceptó: el vehículo está inactivo'), findsOneWidget);

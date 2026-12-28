@@ -18,9 +18,10 @@ class Sesion {
     this.vencida = false,
     this.individual = false,
     this.conGoogle = false,
+    this.politica,
   });
 
-  factory Sesion.deRespuesta(Map<String, dynamic> r, String dispositivoId, {bool conGoogle = false}) {
+  factory Sesion.deRespuesta(Map<String, dynamic> r, String dispositivoId, {bool conGoogle = false, String? politica}) {
     final u = r['usuario'] as Map<String, dynamic>;
     return Sesion(
       usuarioId: u['id'] as String,
@@ -32,6 +33,7 @@ class Sesion {
       refreshToken: r['refresh_token'] as String,
       individual: u['plan'] == 'individual',
       conGoogle: conGoogle,
+      politica: politica,
     );
   }
 
@@ -47,6 +49,7 @@ class Sesion {
     individual: j['individual'] as bool? ?? false,
     // Las sesiones personales anteriores a este dato solo podían ser de Google.
     conGoogle: j['conGoogle'] as bool? ?? j['individual'] as bool? ?? false,
+    politica: j['politica'] as String?,
   );
 
   final String usuarioId;
@@ -65,6 +68,9 @@ class Sesion {
 
   /// Entró con Google: puede no tener una contraseña de Tractotag.
   final bool conGoogle;
+
+  /// Qué versión de la política aceptó. null en las sesiones anteriores a este dato.
+  final String? politica;
 
   bool get esConductor => rol == 'conductor';
 
@@ -87,6 +93,8 @@ class Sesion {
 
   Sesion comoVencida() => Sesion.deJson({..._json, 'vencida': true});
 
+  Sesion conPolitica(String version) => Sesion.deJson({..._json, 'politica': version});
+
   Map<String, dynamic> get _json => {
     'usuarioId': usuarioId,
     'nombre': nombre,
@@ -98,6 +106,7 @@ class Sesion {
     'vencida': vencida,
     'individual': individual,
     'conGoogle': conGoogle,
+    'politica': politica,
   };
 }
 

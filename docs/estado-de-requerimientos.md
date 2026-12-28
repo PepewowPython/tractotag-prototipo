@@ -1,6 +1,6 @@
 # Tractotag — Estado de los requerimientos
 
-27 de diciembre de 2026. Compara `docs/matriz-de-requerimientos.md` con lo que existe en el código. Actualizar en cada PR que cambie un estado.
+28 de diciembre de 2026. Compara `docs/matriz-de-requerimientos.md` con lo que existe en el código. Actualizar en cada PR que cambie un estado.
 
 - **Cumple:** se puede hacer desde la app y hay pruebas. Falta comprobarlo en un celular.
 - **Parcial:** falta una parte del criterio de aceptación.
@@ -43,7 +43,7 @@ De los 31 requerimientos funcionales del MVP (los 18 iniciales, RF-21 y 12 agreg
 | RF-38 Ficha técnica | Parcial | Torque del modelo al requintar, intervalos de 5 motores, repuestos compatibles y duración esperada (`app-pruebas`). Faltan torques importantes: las grapas de Kenworth, Volvo e International y todo lo de Hino, JAC, Foton, Scania y Mercedes-Benz ([lista](repuestos-y-modelos.md)) |
 | RF-39 Luces y códigos | Cumple | 11 luces y 34 códigos con fuente ([lista](repuestos-y-modelos.md)), sin señal (`app-pruebas`). La persona los escribe: la app no se conecta al motor. Vienen de Cummins y Freightliner; otras marcas pueden cambiar |
 
-RF-29 (datos de desgaste) está en exploración: la base guarda la duración y el administrador da o retira el permiso, pero no se vende nada ni hay a quién (análisis).
+RF-29 (datos de desgaste) está en exploración: la base guarda la duración y el administrador da o retira el permiso, pero no se vende nada ni hay a quién.
 
 También hay un plan individual (RF-34) para quien maneja su propio camión, con registro por Google (`api-google`, `app-pruebas`, ADR 017). Está apagado hasta configurar `GOOGLE_CLIENT_ID` y falta probarlo con una cuenta real.
 
@@ -62,6 +62,8 @@ La base guarda cuándo estuvo activo cada vehículo y cuántos hubo cada día, p
 El usuario puede conectar su propio Claude y pedirle que registre la flota desde un Excel (RF-45, `api-conector`, ADR 027). Falta el servidor en internet y probarlo con un Claude real.
 
 La prueba gratis, el pago mensual o anual y el límite a quien no paga ya están (RF-44, `verificar-db`, `api-cobros`, `app-pruebas`), apagados hasta poner `COBROS=1`. El dueño anota cada pago con `make pago`; el pago automático por PSE necesita una cuenta en una pasarela. Falta probarlo en un celular y que el contador confirme el IVA (CAM-03).
+
+El administrador tiene papeles que vencen, resumen del mes, compras por aprobar, mínimos en bodega, gastos, quién cambió qué y un grupo de técnicos para cada jefe (RF-55 a RF-61, `verificar-db`, `api-servidor`, `app-pruebas`, `app-api`, CAM-19). Todo funciona sin señal, menos la bitácora y el valor de aprobación. Falta verlo en un celular y con una empresa real.
 
 RF-21 entró al MVP después de la propuesta. De RF-06 ya están los remolques de 3 ejes (3S3); falta el tractocamión de 2 ejes (2S2). RF-17, el checklist de RF-18, el resto de RF-20, RF-24 y RF-25 son de la fase Crecimiento y no se han empezado.
 
@@ -82,6 +84,10 @@ RF-21 entró al MVP después de la propuesta. De RF-06 ya están los remolques d
 | RN-12 | Cumple | La app no envía la intervención; sin ella no hay tarea derivada |
 | RN-13 | Cumple | `desgaste_agregado` |
 | RN-14 | Cumple | `validar_acople` e `instanciar_posiciones` |
+| RN-20 | Cumple | `GastoDelMes`, en la app |
+| RN-21 | Cumple | `validar_solicitud` |
+| RN-22 | Cumple | Una restricción de `documentos` y `quitar_datos` |
+| RN-23 | Cumple | `bitacora.controller.ts` (`api-servidor`) |
 | RN-15 | Cumple | `ficha_test.dart` exige la fuente de cada torque |
 
 ## No funcionales
@@ -98,4 +104,4 @@ RF-21 entró al MVP después de la propuesta. De RF-06 ya están los remolques d
 | RNF-08 Seguridad | Parcial | Contraseñas con Argon2id; HTTPS llega con el despliegue. Límite de intentos y sesiones que se pueden cerrar (`api-servidor`). Pentest sin hallazgos de alto riesgo; un 500 de bajo riesgo corregido ([pentest](pentest.md)) |
 | RNF-09 Trazabilidad | Cumple | Bitácora con usuario, fecha y valor anterior |
 | RNF-10, RNF-11 | Sin medir | Requieren despliegue y prueba de carga |
-| RNF-12 Datos personales | Parcial | La política se lee antes de aceptarla y desde Perfil, y el servidor guarda qué versión aceptó cada usuario (`app-pruebas`, `api-servidor`). El texto es un borrador: falta el abogado, los datos del responsable y poder suprimir los datos de una persona (`docs/revision-legal.md`) |
+| RNF-12 Datos personales | Parcial | La política y los términos se leen antes de aceptarlos, en la app y en una página web, y el servidor guarda qué versión se aceptó. Si la política cambia, la app lo avisa. El administrador descarga todos los datos y borra los de quien ya no está (`verificar-db`, `api-servidor`, `api-correo`, `app-pruebas`). Faltan los datos de la empresa y el abogado ([revisión legal](revision-legal.md)) |

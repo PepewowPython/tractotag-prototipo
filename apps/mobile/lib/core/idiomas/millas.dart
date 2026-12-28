@@ -10,6 +10,8 @@ const textosEnMillas = {
   'Escriba el kilometraje que marca el tablero. Desde ahí se programan las tareas.':
       'Escriba el millaje que marca el tablero. Desde ahí se programan las tareas.',
   'Kilometraje': 'Millaje',
+  'Anotó el kilometraje': 'Anotó el millaje',
+  'Anuló un kilometraje': 'Anuló un millaje',
   'Kilometraje (opcional)': 'Millaje (opcional)',
   'Escriba el kilometraje que marca el tablero.': 'Escriba el millaje que marca el tablero.',
   'La pieza que sale se instaló a los {0} km. El kilometraje no puede ser menor.':

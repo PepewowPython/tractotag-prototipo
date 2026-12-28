@@ -66,7 +66,7 @@ Los dibujos salen de `assets/plantillas/`, copia de `plantillas/`; CI comprueba 
 | `lib/core/idioma.dart`, `lib/core/idiomas` | El idioma elegido, `tr` y las cuatro listas de traducción (RF-41, ADR 025) |
 | `lib/core/network` | `ClienteApi`: peticiones y renovación de la sesión |
 | `lib/core/domain` | Vencimientos y colores (RN-06), tipos de vehículo, plantillas y ficha técnica, en Dart puro |
-| `lib/features` | Una carpeta por función: `auth`, `flota`, `tareas`, `registros`, `vehiculo`, `piezas`, `admin`, `cuenta` |
+| `lib/features` | Una carpeta por función: `auth`, `flota`, `tareas`, `registros`, `vehiculo`, `piezas`, `admin`, `administracion`, `cuenta` |
 | `lib/demo` | La versión sin servidor |
 
 ## Reglas para seguir construyendo

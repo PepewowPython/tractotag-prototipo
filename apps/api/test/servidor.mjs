@@ -3,6 +3,7 @@
 // Uso:  API_URL=http://127.0.0.1:3000 node test/servidor.mjs   (requiere make db)
 
 import { randomUUID, randomInt } from 'node:crypto';
+import { inflateRawSync } from 'node:zlib';
 
 const API = (process.env.API_URL ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
 const CLAVE = process.env.CLAVE_DEV ?? 'tractotag-dev';
@@ -75,6 +76,7 @@ ok((await llamar('POST', '/v1/auth/politica', c.token, { version: 'v1' })).statu
 ok((await llamar('POST', '/v1/auth/politica', c.token, { version: 'v2' })).status === 204, 'acepta un texto nuevo');
 ok((await llamar('POST', '/v1/auth/politica', c.token)).status === 204, 'una app vieja no envía la versión');
 ok((await llamar('POST', '/v1/auth/politica', c.token, { version: 'a b' })).status === 400, 'rechaza una versión mal escrita');
+ok((await llamar('POST', '/v1/auth/politica', c.token, { version: 'v2', terminos: 'a b' })).status === 400, 'y unos términos mal escritos');
 const r1 = await renovar(c.refresh);
 const repetido = await renovar(c.refresh);
 ok(r1.status === 200 && repetido.status === 200, 'un reintento inmediato con el mismo refresh token funciona (respuesta perdida)');
@@ -208,6 +210,96 @@ console.log('Desactivar un usuario');
 ok((await llamar('PATCH', `/v1/usuarios/${uid}`, s.admin.token, { activo: false })).json.activo === false
    && (await renovar(c.refresh)).status === 401 && (await entrar(telefono, 'clave-nueva-123')).status === 401, 'pierde la sesión y no vuelve a entrar');
 ok((await llamar('GET', `/v1/vehiculos/${tracto.id}`, s.jefe.token)).json.conductor_id === null, 'y su vehículo queda sin conductor');
+
+console.log('Datos personales (CAM-18)');
+for (const [ruta, texto] of [['/privacidad', 'Quién responde por sus datos'], ['/terminos', 'Con quién es el acuerdo']]) {
+  const p = await fetch(API.replace(/\/v1$/, '') + ruta);
+  const html = await p.text();
+  ok(p.status === 200 && html.includes(texto) && html.includes('https://www.sic.gov.co') && p.headers.get('content-security-policy')?.includes("default-src 'none'"),
+     `${ruta} se lee sin cuenta`);
+}
+const admin = s.admin;
+ok((await llamar('POST', '/v1/auth/politica', admin.token, { version: 'v2', terminos: 't1' })).status === 204, 'quien crea la cuenta acepta los términos');
+ok((await llamar('POST', '/v1/empresa/exportacion', s.jefe.token)).status === 403, 'el jefe no descarga los datos de la empresa');
+// Un .xlsx es un zip de archivos XML: se leen todos, sin depender de una biblioteca.
+const abrirXlsx = (b) => {
+  const partes = {};
+  let p = b.readUInt32LE(b.lastIndexOf(Buffer.from('PK\x05\x06')) + 16);
+  while (b.readUInt32LE(p) === 0x02014b50) {
+    const [metodo, bytes, nombre, extra, nota, inicio] = [b.readUInt16LE(p + 10), b.readUInt32LE(p + 20), b.readUInt16LE(p + 28), b.readUInt16LE(p + 30), b.readUInt16LE(p + 32), b.readUInt32LE(p + 42)];
+    const d = inicio + 30 + b.readUInt16LE(inicio + 26) + b.readUInt16LE(inicio + 28);
+    const datos = b.subarray(d, d + bytes);
+    partes[b.toString('utf8', p + 46, p + 46 + nombre)] = (metodo ? inflateRawSync(datos) : datos).toString('utf8');
+    p += 46 + nombre + extra + nota;
+  }
+  return partes;
+};
+const exportar = async () => {
+  const r = await llamar('POST', '/v1/empresa/exportacion', admin.token);
+  if (r.status !== 200) return null;
+  const partes = abrirXlsx(Buffer.from(await (await fetch(r.json.url)).arrayBuffer()));
+  return { url: r.json.url, hojas: partes['xl/workbook.xml'], texto: Object.values(partes).join('') };
+};
+const paraSuprimir = await llamar('POST', '/v1/usuarios', admin.token, { nombre: 'Persona Que Se Fue', correo: `sefue${Date.now()}@demo.test`, rol: 'tecnico', clave: 'clave-de-prueba' });
+const descarga = await exportar();
+ok(['Vehículos', 'Trabajos', 'Repuestos', 'Kilometraje'].every((h) => descarga?.hojas.includes(h)) && descarga.texto.includes('Persona Que Se Fue') && descarga.texto.includes('t1'), 'el administrador descarga todo en Excel');
+ok(!descarga.texto.includes('Carga de Prueba') && !descarga.texto.includes('argon2'), 'sin datos de otra empresa ni contraseñas');
+ok((await llamar('POST', `/v1/usuarios/${paraSuprimir.json.id}/suprimir`, s.jefe.token)).status === 403, 'el jefe no borra los datos de nadie');
+ok((await llamar('POST', `/v1/usuarios/${admin.id}/suprimir`, admin.token)).status === 400, 'el administrador no se borra por esta vía');
+ok((await llamar('POST', `/v1/usuarios/${paraSuprimir.json.id}/suprimir`, admin.token)).status === 204, 'borra los datos de quien se fue');
+ok((await fetch(descarga.url)).status === 404, 'la descarga vieja, que tenía su nombre, desaparece');
+ok(!(await exportar()).texto.includes('Persona Que Se Fue'), 'y no vuelve a salir');
+ok((await llamar('POST', `/v1/usuarios/${paraSuprimir.json.id}/suprimir`, admin.token)).status === 409, 'no hay nada que borrar dos veces');
+
+console.log('Herramientas del administrador (CAM-19)');
+ok((await llamar('PATCH', '/v1/empresa', s.jefe.token, { aprobar_desde: 100000 })).status === 403, 'el jefe no cambia el valor de aprobación');
+ok((await llamar('PATCH', '/v1/empresa', admin.token, { aprobar_desde: -1 })).status === 400, 'un valor negativo no sirve');
+ok((await llamar('PATCH', '/v1/empresa', admin.token, { aprobar_desde: 100000 })).json.aprobar_desde === 100000, 'el administrador sí');
+const compra = randomUUID();
+const papel = randomUUID();
+ok((await enviar(s.jefe, ['solicitudes', 'insert', compra, { descripcion: `Compresor ${sufijo}`, valor_cop: 900000 }],
+  ['documentos', 'insert', papel, { vehiculo_id: tracto.id, tipo: 'soat', numero: 'P-1', vence: '2027-03-01' }])).rechazados.length === 0, 'el jefe pide una compra y anota un SOAT');
+ok((await enviar(s.admin, ['solicitudes', 'update', compra, { estado: 'aprobada' }], ['documentos', 'update', papel, { vence: '2028-03-01' }])).rechazados.length === 0,
+  'el administrador aprueba y renueva');
+ok((await enviar(s.tecnico, ['solicitudes', 'insert', randomUUID(), { descripcion: `Bombillos ${sufijo}` }])).rechazados.length === 0, 'el técnico pide otra');
+ok((await llamar('GET', '/v1/bitacora', s.tecnico.token)).status === 403, 'el técnico no ve la bitácora');
+const deTecnicos = [];
+for (let p = ''; p !== null;) {
+  const r = (await llamar('GET', `/v1/bitacora${p && `?pagina=${p}`}`, s.jefe.token)).json;
+  deTecnicos.push(...r.datos);
+  p = r.siguiente;
+}
+const tecnicos = (await llamar('GET', '/v1/usuarios?rol=tecnico', s.jefe.token)).json.datos.map((u) => u.nombre);
+ok(deTecnicos.some((x) => x.que === `Bombillos ${sufijo}`) && deTecnicos.every((x) => tecnicos.includes(x.quien) && x.tabla !== 'usuarios'),
+  'el jefe ve solo lo que cambian sus técnicos');
+// RF-61: grupos. Otro jefe se lleva al técnico y el primero deja de ver lo suyo.
+const jefe2 = (await llamar('POST', '/v1/usuarios', admin.token, { nombre: `Jefe dos ${sufijo}`, correo: `jefe2${sufijo}@demo.test`, rol: 'jefe_taller', clave: 'clave-de-prueba' })).json;
+const s2 = await entrar(`jefe2${sufijo}@demo.test`, 'clave-de-prueba');
+const vePedido = async (t) => (await llamar('GET', `/v1/bitacora?usuario=${s.tecnico.id}`, t)).json.datos.some((x) => x.que === `Bombillos ${sufijo}`);
+const grupo = (jefe, tecnicos, t = admin.token) => llamar('PATCH', `/v1/usuarios/${jefe}`, t, { tecnicos });
+ok(await vePedido(s2.token) && await vePedido(s.jefe.token), 'a un técnico sin grupo lo ven todos los jefes');
+ok((await grupo(jefe2.id, [s.tecnico.id], s.jefe.token)).status === 403, 'el jefe no arma grupos');
+ok((await grupo(jefe2.id, [s.jefe.id])).status === 400 && (await grupo(s.tecnico.id, [])).status === 400, 'un grupo es de un jefe y tiene técnicos');
+ok((await grupo(jefe2.id, [s.otra.id])).status === 400, 'no entra nadie de otra empresa');
+ok((await grupo(jefe2.id, [s.tecnico.id])).status === 200 && await vePedido(s2.token) && !(await vePedido(s.jefe.token)), 'con grupo, solo lo ve su jefe');
+ok((await grupo(s.jefe.id, [s.tecnico.id])).status === 200 && !(await vePedido(s2.token)) && await vePedido(s.jefe.token), 'al pasar a otro grupo cambia quién lo ve');
+await grupo(jefe2.id, [s.tecnico.id]);
+await llamar('PATCH', `/v1/usuarios/${jefe2.id}`, admin.token, { activo: false });
+ok(await vePedido(s.jefe.token), 'si el jefe se desactiva, sus técnicos quedan sin grupo');
+ok((await llamar('GET', `/v1/bitacora?usuario=${s.admin.id}`, s.jefe.token)).json.datos.length === 0, 'ni pidiéndolo ve lo del administrador');
+const hechos = (await llamar('GET', '/v1/bitacora', admin.token)).json;
+const renovo = hechos.datos.find((x) => x.tabla === 'documentos' && x.operacion === 'UPDATE');
+ok(renovo?.placa === tracto.placa && JSON.stringify(renovo.cambios) === JSON.stringify([{ campo: 'vence', antes: '2027-03-01', despues: '2028-03-01' }]),
+  'la bitácora dice qué decía antes y qué dice ahora');
+ok(hechos.datos.some((x) => x.que === `Compresor ${sufijo}` && x.quien), 'con quién lo hizo');
+const aprobo = hechos.datos.find((x) => x.tabla === 'solicitudes' && x.operacion === 'UPDATE');
+ok(aprobo.cambios.find((x) => x.campo === 'respondida_por')?.despues === aprobo.quien, 'y nombres en vez de identificadores');
+ok(!JSON.stringify(hechos).includes('hash_clave') && !JSON.stringify(hechos).includes('Carga de Prueba'), 'sin contraseñas ni datos de otra empresa');
+const mas = hechos.siguiente && (await llamar('GET', `/v1/bitacora?pagina=${hechos.siguiente}`, admin.token)).json;
+ok(mas?.datos.length > 0 && mas.datos[0].en <= hechos.datos.at(-1).en, 'sigue en otra página');
+ok((await llamar('GET', '/v1/bitacora?pagina=eA', admin.token)).status === 400, 'una página inventada responde 400');
+ok((await exportar()).texto.includes(`Compresor ${sufijo}`), 'las compras salen en el Excel');
+await llamar('PATCH', '/v1/empresa', admin.token, { aprobar_desde: null });
 
 console.log(fallas === 0 ? '\nSERVIDOR OK' : `\n${fallas} prueba(s) fallaron`);
 process.exit(fallas === 0 ? 0 : 1);

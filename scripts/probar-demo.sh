@@ -52,6 +52,9 @@ ver '412.500 km'; foto 4-guardado
 sleep 1
 abrir
 ver '412.500 km'; foto 5-otra-vez
+# Lo que ve quien administra (CAM-19).
+tocar 'content-desc="Resumen'
+ver 'Gasto de'; ver 'Papeles'; foto 5b-resumen
 # Lo que solo tiene la demostración (CAM-11): el aviso de ejemplo, trabajar sin señal, el reporte en pantalla y los pagos.
 tocar 'Perfil'
 tocar 'Ver un aviso de ejemplo'

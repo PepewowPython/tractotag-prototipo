@@ -14,6 +14,7 @@ App móvil (Android, APK) para controlar las piezas reemplazables y las tareas d
 | `db/` | Migraciones dbmate (la fuente del esquema), `schema.sql` de referencia, semillas ficticias y pruebas |
 | `contracts/openapi.yaml` | Contrato de la API REST (OpenAPI 3.1) |
 | `plantillas/` | Un diagrama por configuración de ejes, con posiciones y coordenadas |
+| `legal/` | Los textos de la política y los términos; `python3 tools/gen_legal.py` los reparte |
 | `scripts/`, `tools/` | Verificación de la base, llave de la demo y generadores de archivos |
 | `diseno/` | Logo, muestra del manual, capturas de la app y página de descarga de la demo |
 
@@ -34,7 +35,7 @@ App móvil (Android, APK) para controlar las piezas reemplazables y las tareas d
 | `docs/s0.md` | Mediciones y lecciones del prototipo |
 | `docs/ejemplo-de-reporte.pdf`, `docs/ejemplo-de-reporte.xlsx` | El reporte para auditoría de un vehículo ficticio |
 | `docs/kit-de-validacion-comercial.md`, `docs/plan-del-piloto.md` | Entrevistas, carta de intención y piloto |
-| `docs/revision-legal.md`, `docs/borrador-de-politica-de-datos-y-terminos-de-uso.md` | Puntos legales abiertos y borrador para el abogado |
+| `docs/revision-legal.md`, `docs/legal/` | Puntos legales abiertos; política, términos, contrato de encargo, autorización y manual, en borrador |
 
 ## Stack
 

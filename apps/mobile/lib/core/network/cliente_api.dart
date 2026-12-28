@@ -3,7 +3,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../../features/auth/sesion.dart';
-import '../../features/cuenta/pantalla_politica.dart';
+import '../domain/administracion.dart';
+import '../legal.dart';
 import '../platform/cuenta_google.dart';
 import '../idioma.dart';
 
@@ -64,21 +65,23 @@ class ClienteApi implements ApiSync {
   Future<void> ingresarConGoogle(IdentidadGoogle quien) => _google('/auth/google', quien);
 
   /// Crea la cuenta de quien maneja su propio camión, con su documento.
-  Future<void> registrarConGoogle(IdentidadGoogle quien, Map<String, Object?> cuenta) => _google('/auth/google/registro', quien, cuenta);
+  Future<void> registrarConGoogle(IdentidadGoogle quien, Map<String, Object?> cuenta) =>
+      _google('/auth/google/registro', quien, cuenta, true);
 
-  Future<void> _google(String ruta, IdentidadGoogle quien, [Map<String, Object?> datos = const {}]) async {
+  Future<void> _google(String ruta, IdentidadGoogle quien, [Map<String, Object?> datos = const {}, bool nueva = false]) async {
     final dispositivo = await _sesion.dispositivoPara(quien.correo);
     await _abrir(
       await _pedir('POST', ruta, cuerpo: {...datos, 'id_token': quien.token, 'dispositivo_id': dispositivo}),
       dispositivo,
       conGoogle: true,
+      cuentaNueva: nueva,
     );
   }
 
   /// Crea la cuenta y deja abierta su sesión.
   Future<void> registrar(Map<String, Object?> datos) async {
     final dispositivo = await _sesion.dispositivoPara(datos['correo']! as String);
-    await _abrir(await _pedir('POST', '/auth/registro', cuerpo: {...datos, 'dispositivo_id': dispositivo}), dispositivo);
+    await _abrir(await _pedir('POST', '/auth/registro', cuerpo: {...datos, 'dispositivo_id': dispositivo}), dispositivo, cuentaNueva: true);
   }
 
   /// Envía un código al correo, en el idioma de la app. [motivo]: 'clave' o 'registro'. No dice si el correo tiene cuenta.
@@ -88,11 +91,22 @@ class ClienteApi implements ApiSync {
   Future<void> recuperar(String correo, String codigo, String nueva) =>
       _pedir('POST', '/auth/recuperar', cuerpo: {'correo': correo.trim(), 'codigo': codigo, 'nueva': nueva});
 
-  Future<void> _abrir(Map<String, dynamic> r, String dispositivo, {bool conGoogle = false}) async {
-    final nueva = Sesion.deRespuesta(r, dispositivo, conGoogle: conGoogle);
-    // La casilla de la política es obligatoria para llegar aquí. El servidor guarda qué versión aceptó.
-    await _pedir('POST', '/auth/politica', token: nueva.tokenAcceso, cuerpo: {'version': versionPolitica});
+  Future<void> _abrir(Map<String, dynamic> r, String dispositivo, {bool conGoogle = false, bool cuentaNueva = false}) async {
+    final nueva = Sesion.deRespuesta(r, dispositivo, conGoogle: conGoogle, politica: versionPolitica);
+    // La casilla de la política es obligatoria para llegar aquí, y la de los términos para crear la cuenta. El servidor guarda qué aceptó.
+    await _pedir(
+      'POST',
+      '/auth/politica',
+      token: nueva.tokenAcceso,
+      cuerpo: {'version': versionPolitica, 'terminos': ?(cuentaNueva ? versionTerminos : null)},
+    );
     await _sesion.guardar(nueva);
+  }
+
+  /// Acepta el texto nuevo quien ya tenía la sesión abierta.
+  Future<void> aceptarPolitica() async {
+    await _conSesion('POST', '/auth/politica', cuerpo: {'version': versionPolitica});
+    if (_sesion.actual case final s?) await _sesion.guardar(s.conPolitica(versionPolitica));
   }
 
   Future<void> cerrarSesion() => _conSesion('POST', '/auth/logout');
@@ -129,12 +143,29 @@ class ClienteApi implements ApiSync {
 
   Future<void> compartirDesgaste(bool comparte) => _conSesion('PATCH', '/empresa', cuerpo: {'comparte_desgaste': comparte});
 
+  /// Las compras de menos de este valor se aprueban solas. null: todas esperan al administrador.
+  Future<void> aprobarDesde(int? valor) => _conSesion('PATCH', '/empresa', cuerpo: {'aprobar_desde': valor});
+
+  Future<PaginaDeHechos> bitacora({String? pagina}) async {
+    final r = await _conSesion('GET', '/bitacora${pagina == null ? '' : '?pagina=$pagina'}');
+    return (
+      hechos: [for (final h in (r['datos'] as List).cast<Map<String, dynamic>>()) Hecho.deJson(h)],
+      siguiente: r['siguiente'] as String?,
+    );
+  }
+
   Future<Map<String, dynamic>> cuenta() => _conSesion('GET', '/cuenta');
 
   Future<Map<String, dynamic>> version() => _pedir('GET', '/version');
 
   Future<void> crearUsuario(Map<String, Object?> datos) => _conSesion('POST', '/usuarios', cuerpo: datos);
   Future<void> editarUsuario(String id, Map<String, Object?> datos) => _conSesion('PATCH', '/usuarios/$id', cuerpo: datos);
+
+  /// Quita los datos de alguien que ya no trabaja en la empresa. No se puede deshacer.
+  Future<void> suprimirUsuario(String id) => _conSesion('POST', '/usuarios/$id/suprimir');
+
+  /// Dirección temporal del Excel con todo lo de la empresa.
+  Future<String> exportar() async => (await _conSesion('POST', '/empresa/exportacion'))['url'] as String;
 
   /// Qué se borraría si la persona borra su cuenta (RF-42).
   Future<LoQueSeBorra> loQueSeBorra() async => LoQueSeBorra.deJson(await _conSesion('GET', '/auth/borrado'));
@@ -190,7 +221,7 @@ class ClienteApi implements ApiSync {
     bool sigueAbierta() => identical(_sesion.actual, s);
     try {
       final r = await _pedir('POST', '/auth/refresh', cuerpo: {'refresh_token': s.refreshToken});
-      if (sigueAbierta()) await _sesion.guardar(Sesion.deRespuesta(r, s.dispositivoId, conGoogle: s.conGoogle));
+      if (sigueAbierta()) await _sesion.guardar(Sesion.deRespuesta(r, s.dispositivoId, conGoogle: s.conGoogle, politica: s.politica));
     } on ErrorApi catch (e) {
       if (e.estado != 401) rethrow;
       if (sigueAbierta()) await _sesion.guardar(s.comoVencida());

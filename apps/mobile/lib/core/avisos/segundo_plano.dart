@@ -49,7 +49,7 @@ Future<void> _mostrar(List<Noticia> noticias) async {
         android: AndroidNotificationDetails(
           'taller',
           tr('Tareas y novedades'),
-          channelDescription: tr('Tareas asignadas, próximas o vencidas, y novedades de los conductores'),
+          channelDescription: tr('Tareas, novedades, papeles que vencen y compras'),
           importance: Importance.high,
           priority: Priority.high,
           styleInformation: BigTextStyleInformation(n.texto),
@@ -162,7 +162,6 @@ class AtenderSegundoPlano {
   bool _cerrado = false;
 
   Future<void> _pedirPermiso() async {
-    if (_sesion.rol != 'tecnico' && _sesion.rol != 'jefe_taller') return;
     try {
       await _iniciarNotificaciones();
       await _notificaciones

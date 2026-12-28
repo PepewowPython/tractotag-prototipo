@@ -135,11 +135,25 @@ export class AuthController {
   @Post('politica')
   @HttpCode(204)
   async politica(@SesionActual() sesion: Sesion, @Body() body: unknown) {
-    const v = esObjeto(body) ? body.version : undefined;
-    if (v !== undefined && (typeof v !== 'string' || !/^[\w.-]{1,40}$/.test(v))) throw new BadRequestException('version no es válida');
-    await this.db.escribir(sesion, (c) => c.query(
+    const b = esObjeto(body) ? body : {};
+    const version = (x: unknown, campo: string) => {
+      if (x === undefined) return null;
+      if (typeof x !== 'string' || !/^[\w.-]{1,40}$/.test(x)) throw new BadRequestException(`${campo} no es válida`);
+      return x;
+    };
+    const v = version(b.version, 'version');
+    // Los términos los acepta quien crea la cuenta, no cada empleado (CAM-18).
+    const terminos = version(b.terminos, 'terminos');
+    await this.db.escribir(sesion, async (c) => {
+      if (terminos) {
+        await c.query(
+          `UPDATE tt.usuarios SET acepto_terminos = now(), terminos_version = $2::text WHERE id = $1 AND terminos_version IS DISTINCT FROM $2::text`,
+          [sesion.usuarioId, terminos]);
+      }
+      await c.query(
       `UPDATE tt.usuarios SET acepto_politica = now(), politica_version = $2::text
        WHERE id = $1 AND (acepto_politica IS NULL OR ($2::text IS NOT NULL AND politica_version IS DISTINCT FROM $2::text))`,
-      [sesion.usuarioId, v ?? null]));
+      [sesion.usuarioId, v]);
+    });
   }
 }

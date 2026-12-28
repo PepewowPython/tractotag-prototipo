@@ -20,11 +20,13 @@ import { TareasController } from './mantenimiento/tareas.controller';
 import { VehiculosController } from './vehiculos/vehiculos.controller';
 import { PiezasController } from './piezas/piezas.controller';
 import { CatalogoController } from './catalogo/catalogo.controller';
+import { PaginasLegalesController } from './legal/paginas.controller';
 import { UsuariosController } from './usuarios/usuarios.controller';
 import { AlmacenService } from './archivos/almacen.service';
 import { ArchivosController } from './archivos/archivos.controller';
 import { FotosController } from './archivos/fotos.controller';
 import { HistorialController } from './historial/historial.controller';
+import { BitacoraController } from './historial/bitacora.controller';
 import { ReportesController } from './reportes/reportes.controller';
 import { ReportesService } from './reportes/reportes.service';
 import { DispositivosController } from './dispositivos/dispositivos.controller';
@@ -49,8 +51,8 @@ class HealthController {
 
 @Module({
   imports: [JwtModule.register({ secret: config.jwtSecret, signOptions: { algorithm: 'HS256' }, verifyOptions: { algorithms: ['HS256'] } })],
-  controllers: [HealthController, AuthController, PaginaBorrarController, SyncController, TareasController, VehiculosController, PiezasController, CatalogoController,
-    UsuariosController, ArchivosController, FotosController, HistorialController, ReportesController, DispositivosController, EmpresaController, CuentaController, PermisoController, McpController],
+  controllers: [HealthController, AuthController, PaginaBorrarController, PaginasLegalesController, SyncController, TareasController, VehiculosController, PiezasController, CatalogoController,
+    UsuariosController, ArchivosController, FotosController, HistorialController, BitacoraController, ReportesController, DispositivosController, EmpresaController, CuentaController, PermisoController, McpController],
   providers: [
     { provide: CONFIG, useValue: config },
     DbService,

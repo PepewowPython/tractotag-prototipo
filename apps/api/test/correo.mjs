@@ -100,6 +100,8 @@ try {
   ok((await pedir(correo, 'clave', {}, 3106)).status === 503, 'sin correo configurado, lo dice');
   const arranca = (extra) => spawnSync('node', ['dist/main.js'], { env: { ...entorno, PORT: '3107', ...extra }, timeout: 8000 });
   ok(arranca({ NODE_ENV: 'production', SMTP_URL: '' }).stderr.toString().includes('SMTP_URL'), 'en producción no abre el registro sin correo');
+  const { BORRADOR } = await import('../dist/legal/textos.js');
+  if (BORRADOR) ok(arranca({ NODE_ENV: 'production' }).stderr.toString().includes('legal/datos.json'), 'ni con la política y los términos en borrador');
   ok(arranca({ CORREO_DE: '' }).stderr.toString().includes('CORREO_DE'), 'ni arranca sin remitente');
 
   console.log('Registro');

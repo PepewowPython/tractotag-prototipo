@@ -48,6 +48,7 @@ erDiagram
 | Mantenimiento | `tareas_programadas` | Lo que hay que hacer, con vencimiento por km, fecha u horas; si se canceló, por qué |
 | | `intervenciones` | Lo que se hizo y cuántos segundos tomó registrarlo. Es un hecho: no se edita, se anula |
 | | `novedades`, `fotos` | Reportes y evidencias (la foto guarda solo la ruta) |
+| Administración | `documentos`, `solicitudes`, `gastos` | Lo que vence de un vehículo o una persona, las compras por aprobar y lo que se paga además de los repuestos |
 | Cobro | `periodos_vehiculo` | Cuándo estuvo activo cada vehículo. La escribe solo la base; `vehiculos_por_dia` cuenta los de cada día |
 | | `precios` | Precio mensual y desde qué mes vale. Global, sin empresa. `cobro_del_mes` calcula el pago del día 1 |
 | | `suscripciones`, `anos_pagados` | Hasta cuándo es la prueba gratis y qué años pagó por adelantado (RF-44) |
@@ -65,6 +66,8 @@ La vista `estado_posiciones` calcula el color de cada posición (RN-06). La vist
 | Función | Cuándo corre | Efecto |
 | --- | --- | --- |
 | `aplicar_lectura_km` | Nueva lectura | Sube el kilometraje vigente; si es menor, la deja `por_revisar` (RN-03) |
+| `validar_jefe`, `soltar_grupo` | Se arma un grupo, o un jefe se va | Un técnico solo entra al grupo de un jefe activo; si el jefe se desactiva o cambia de rol, quedan sin grupo (RF-61) |
+| `validar_solicitud` | Se pide o se responde una compra | Aprueba sola la de poco valor, exige al administrador para las demás y no deja cambiar lo respondido (RN-21) |
 | `validar_acople` | Se engancha un remolque | Exige un tractocamión y un remolque (RN-14) |
 | `ajustar_posiciones` | Cambian los ejes, la suspensión, los frenos o el combustible | Crea las posiciones que faltan, apaga las que sobran y cierra lo que tenían abierto (RN-11) |
 | `validar_tarea` | Se crea o cambia una tarea | Exige vencimiento, motivo al cancelar y que la posición sea del vehículo (RN-10) |

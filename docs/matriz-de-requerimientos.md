@@ -1,12 +1,12 @@
 # Tractotag — Matriz de requerimientos
 
-28 de noviembre de 2026. Última revisión: 27 de diciembre de 2026 (se agregaron RF-26 a RF-49 y RN-10 a RN-16).
+28 de noviembre de 2026. Última revisión: 28 de diciembre de 2026 (se agregaron RF-26 a RF-49, RF-55 a RF-61, RN-10 a RN-16 y RN-20 a RN-23; los números de en medio se reservan para lo que está en otra rama).
 
 Esta matriz traduce la propuesta de la app móvil Tractotag en requerimientos verificables, con prioridad y fase de entrega.
 
 ## Requerimientos funcionales
 
-Son 49 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-49 los pidió el dueño del proyecto entre el 24 y el 27 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
+Son 56 requerimientos en 14 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-49 y RF-55 a RF-61 los pidió el dueño del proyecto entre el 24 y el 28 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
 
 | ID | Módulo | Requerimiento | Prioridad | Fase | Criterio de aceptación |
 | --- | --- | --- | --- | --- | --- |
@@ -59,8 +59,15 @@ Son 49 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 1
 | RF-47 | Usuarios | Comprobar el correo antes de crear una cuenta con contraseña | Debe | Crecimiento | Sin el código correcto no se crea la cuenta |
 | RF-48 | Usuarios | Elegir el tema (claro, oscuro o el del celular) y el tamaño de la letra | Debería | Crecimiento | El cambio se ve de inmediato y sigue al reabrir la app; el contraste es AA en los dos temas y ningún texto se corta con la letra más grande |
 | RF-49 | Usuarios | Usar la app en millas | Debería | Crecimiento | Todo lo que se ve y se escribe en la app va en millas; la base guarda kilómetros y dos personas con unidades distintas ven el mismo dato |
+| RF-55 | Administración | Papeles que vencen: SOAT, técnico-mecánica, pólizas, tarjeta de operación y licencias | Debe | Crecimiento | La app avisa 30 días antes y al vencer; el conductor ve los de su vehículo y los suyos |
+| RF-56 | Administración | Resumen de la flota: gasto del mes, vehículos parados y lo que hay por revisar | Debería | Crecimiento | El administrador ve en una pantalla el gasto del mes y del anterior, y abre cada pendiente desde ahí |
+| RF-57 | Administración | Pedir compras y aprobarlas | Debería | Crecimiento | El técnico pide; solo el administrador aprueba o rechaza con un motivo; las de menos de un valor se aprueban solas |
+| RF-58 | Administración | Existencias en bodega con un mínimo por clase | Debería | Crecimiento | Cuando hay menos del mínimo aparece en el resumen; se registran varios repuestos iguales de una vez |
+| RF-59 | Administración | Gastos que no son repuestos: mano de obra, talleres, grúas y trámites | Debería | Crecimiento | Cada gasto suma en su mes y su vehículo; no se borra, se anula con motivo |
+| RF-60 | Administración | Ver quién cambió qué | Podría | Crecimiento | El administrador ve quién, cuándo, qué campo, qué decía antes y qué dice ahora; el jefe de taller ve lo mismo, solo de los técnicos de su grupo |
+| RF-61 | Usuarios | Asignar un grupo de técnicos a cada jefe de taller | Debería | Crecimiento | El administrador elige los técnicos de cada jefe; un técnico tiene un solo jefe y al pasarlo de grupo cambia quién ve lo que hace |
 
-Nota: el backlog (`planeacion/`) ajustó el alcance: el reporte PDF para auditoría PESV (RF-21) entró al MVP, el reporte de novedad del conductor también, y la multiempresa visible (RF-23) pasó a Crecimiento (la base de datos ya es multiempresa).
+Nota: el backlog ajustó el alcance: el reporte PDF para auditoría PESV (RF-21) entró al MVP, el reporte de novedad del conductor también, y la multiempresa visible (RF-23) pasó a Crecimiento (la base de datos ya es multiempresa).
 
 ## Requerimientos no funcionales
 
@@ -77,7 +84,7 @@ Nota: el backlog (`planeacion/`) ajustó el alcance: el reporte PDF para auditor
 | RNF-09 | Trazabilidad | Ningún registro se borra; las correcciones quedan en una bitácora | Cada cambio guarda usuario, fecha y valor anterior |
 | RNF-10 | Disponibilidad | El servidor está disponible la mayor parte del tiempo | Disponibilidad mensual de al menos 99,5% |
 | RNF-11 | Escalabilidad | Soportar flotas medianas sin perder rendimiento | Pruebas con 500 vehículos y 50 usuarios simultáneos |
-| RNF-12 | Datos personales | Cumplir la ley colombiana de protección de datos (Ley 1581 de 2012) | Política de tratamiento aceptada por cada usuario al registrarse |
+| RNF-12 | Datos personales | Cumplir la ley colombiana de protección de datos (Ley 1581 de 2012) | Cada usuario acepta la política antes de entrar, y otra vez si cambia; quien crea la cuenta acepta los términos; el administrador descarga los datos y suprime los de una persona |
 
 Las cifras de esta tabla son metas iniciales para discutir con el equipo, no compromisos cerrados.
 
@@ -98,6 +105,13 @@ Las cifras de esta tabla son metas iniciales para discutir con el equipo, no com
 | Inspeccionar una posición | — | ✓ | ✓ | — |
 | Marcar atendida una novedad | — | ✓ | ✓ | — |
 | Ver precios y costos | — | — | ✓ | ✓ |
+| Ver los papeles del vehículo | ✓ | ✓ | ✓ | ✓ |
+| Agregar y renovar papeles, sacar un vehículo de servicio | — | — | ✓ | ✓ |
+| Pedir una compra | — | ✓ | ✓ | ✓ |
+| Aprobar o rechazar compras | — | — | — | ✓ |
+| Anotar gastos y ver el resumen | — | — | ✓ | ✓ |
+| Poner el mínimo en bodega | — | — | — | ✓ |
+| Ver quién cambió qué | — | — | Solo de su grupo | ✓ |
 | Autorizar que se compartan los datos de desgaste | — | — | — | ✓ |
 | Ver el panel y exportar reportes | — | — | ✓ | ✓ |
 | Registrar vehículos y piezas | — | Solo la pieza que instala | ✓ | ✓ |
@@ -124,6 +138,10 @@ Las cifras de esta tabla son metas iniciales para discutir con el equipo, no com
 | RN-14 | Solo un tractocamión lleva remolque, y cada configuración de ejes es para su tipo de vehículo |
 | RN-15 | Un torque o una compatibilidad sin fuente no se muestra |
 | RN-16 | Al borrar la cuenta de una persona se quitan sus datos y se conservan sus trabajos. Una empresa nunca queda sin administrador: si el único borra su cuenta, se borra la empresa completa |
+| RN-20 | El gasto de un mes suma los repuestos que se instalaron por primera vez en él, a su precio, y los gastos sin anular. Un repuesto no se anota también como gasto |
+| RN-21 | Solo el administrador aprueba o rechaza una compra, rechazar exige un motivo y lo respondido no se cambia. Una compra sin valor siempre espera |
+| RN-22 | De la licencia de una persona solo se guarda cuándo vence, y se retira al borrar sus datos |
+| RN-23 | En la bitácora, el jefe de taller ve solo lo que cambian los técnicos de su grupo y los que no tienen grupo: no lo del administrador, los conductores ni otros jefes, ni los datos de los usuarios. Si el jefe se desactiva o cambia de rol, sus técnicos quedan sin grupo |
 
 ## Datos principales
 

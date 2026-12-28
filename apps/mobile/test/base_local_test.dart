@@ -51,6 +51,14 @@ void main() {
     );
     for (final sql in [
       'DROP TABLE avisados',
+      'DROP TABLE documentos',
+      'DROP TABLE solicitudes',
+      'DROP TABLE gastos',
+      'ALTER TABLE empresas DROP COLUMN aprobar_desde',
+      'ALTER TABLE vehiculos DROP COLUMN parado_desde',
+      'ALTER TABLE vehiculos DROP COLUMN parado_motivo',
+      'ALTER TABLE tipos_pieza DROP COLUMN minimo_bodega',
+      'ALTER TABLE usuarios DROP COLUMN jefe_id',
       'ALTER TABLE vehiculos DROP COLUMN suspension',
       'ALTER TABLE vehiculos DROP COLUMN combustible',
       'ALTER TABLE vehiculos DROP COLUMN frenos',

@@ -74,6 +74,22 @@ void main() {
       }
     });
 
+    test('el grupo de un jefe: entran unos y salen otros', () async {
+      final linea = EnLineaDemo(() async => e, haySenal: () => true, administra: true);
+      final jefa = personasDemo[0].$1.usuarioId;
+      final tecnicos = [for (final t in await e.base.tecnicos().get()) t.id];
+      Future<Set<String>> grupo() async => {
+        for (final u in await e.base.todosLosUsuarios().get())
+          if (u.jefeId == jefa) u.id,
+      };
+      await linea.editarUsuario(jefa, {'tecnicos': tecnicos});
+      expect(await grupo(), tecnicos.toSet());
+      await linea.editarUsuario(jefa, {
+        'tecnicos': [tecnicos.first],
+      });
+      expect(await grupo(), {tecnicos.first});
+    });
+
     test('todas las personas existen y tienen con qué trabajar', () async {
       final usuarios = {for (final u in await e.base.select(e.base.usuarios).get()) u.id: u};
       for (final (s, _, _) in personasDemo) {

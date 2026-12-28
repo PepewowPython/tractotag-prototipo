@@ -39,6 +39,7 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
   String? _enviadoA;
   bool _ver = false;
   bool _acepta = false;
+  bool _terminos = false;
   bool _guardando = false;
   String? _error;
 
@@ -61,6 +62,7 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
     if (widget.google == null) {
       if (_datosPropios() case final e?) return e;
     }
+    if (!_terminos) return tr('Para registrarse debe aceptar los términos de uso.');
     return _acepta ? null : tr('Para registrarse debe aceptar la política de tratamiento de datos.');
   }
 
@@ -207,6 +209,18 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
             title: Text(tr('Mostrar la contraseña'), style: textos.titleSmall),
           ),
         ],
+        CheckboxListTile(
+          key: const Key('terminos'),
+          value: _terminos,
+          onChanged: (v) => setState(() {
+            _terminos = v!;
+            _error = null;
+          }),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(tr('Acepto los términos de uso'), style: textos.bodyMedium),
+        ),
+        TextButton(onPressed: () => context.push('/terminos'), child: Text(tr('Leer los términos'))),
         CheckboxListTile(
           key: const Key('politica'),
           value: _acepta,

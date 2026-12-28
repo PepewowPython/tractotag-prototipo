@@ -48,7 +48,7 @@ flowchart LR
   U07 -.->|si se rechaza, incluye| U10
 ```
 
-El jefe de taller también hace todo lo que hace el técnico. El administrador entra, ve la flota, actualiza el kilometraje y engancha remolques, pero no registra trabajos.
+El técnico también pide compras (CU-26). El jefe de taller hace todo lo que hace el técnico. El administrador entra, ve la flota, actualiza el kilometraje y engancha remolques, pero no registra trabajos.
 
 ### Administración
 
@@ -73,9 +73,15 @@ flowchart LR
     U22([CU-22 Conectar Claude])
     U23([CU-23 Registrar la flota desde Excel])
     U24([CU-24 Anotar pagos])
+    U25([CU-25 Llevar los papeles])
+    U26([CU-26 Pedir una compra])
+    U27([CU-27 Aprobar compras])
+    U28([CU-28 Anotar gastos y ver el resumen])
+    U29([CU-29 Ver quién cambió qué])
   end
-  J --- U12 & U13 & U14 & U15 & U16 & U22
-  U12 & U13 & U14 & U15 & U16 & U17 & U18 & U19 & U20 & U22 --- A
+  J --- U12 & U13 & U14 & U15 & U16 & U22 & U25 & U26 & U28
+  U12 & U13 & U14 & U15 & U16 & U17 & U18 & U19 & U20 & U22 & U25 & U26 & U27 & U28 & U29 --- A
+  U27 -.->|responde| U26
   N --- U21
   U22 -.->|permite| U23
   U23 --- K
@@ -114,6 +120,10 @@ El detalle de cada requerimiento está en su [estado](estado-de-requerimientos.m
 | CU-21 Crear cuenta | RF-34, RF-40, RF-47 | No | Hecho, apagado hasta publicar |
 | CU-22 Conectar Claude y CU-23 Registrar la flota desde Excel | RF-45 | No | Hecho. Falta el servidor en internet |
 | CU-24 Anotar pagos | RF-44 | No | Hecho, desde la base |
+| CU-25 Llevar los papeles | RF-55 | Sí | Hecho |
+| CU-26 Pedir una compra y CU-27 Aprobar compras | RF-57 | Sí | Hecho |
+| CU-28 Anotar gastos y ver el resumen | RF-56, RF-58, RF-59 | Sí | Hecho |
+| CU-29 Ver quién cambió qué | RF-60 | No | Hecho |
 
 Sin caso de uso propio, porque son de toda la app: RF-30 (aviso de versión), RF-36 (demostración), RF-41 (idiomas), RF-48 (tema y letra) y RF-49 (millas). Sin empezar: RF-17, RF-18, RF-24 y RF-25.
 

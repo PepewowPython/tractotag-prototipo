@@ -1,7 +1,7 @@
 name: tractotag
 description: Mantenimiento de piezas y tareas de tractocamiones, camiones y buses, sin señal (offline).
 publish_to: "none"
-version: 0.3.0+1
+version: 0.4.0+1
 
 environment:
   sdk: ^3.10.0
@@ -44,7 +44,7 @@ flutter:
     - assets/demo/datos.json.gz
     - assets/plantillas/
     - assets/catalogo/
-    - assets/politica.txt
+    - assets/legal/
     - assets/SQLCipher-LICENSE.txt
     - assets/fonts/Inter-OFL.txt
     - assets/fonts/SpaceGrotesk-OFL.txt

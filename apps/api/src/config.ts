@@ -1,6 +1,8 @@
 // Configuración por variables de entorno. Falla al arrancar si falta algo, en vez de usar valores
 // inventados: un JWT_SECRET por defecto o una empresa por defecto son agujeros de seguridad.
 
+import { BORRADOR } from './legal/textos';
+
 export interface Config {
   databaseUrl: string;
   jwtSecret: string;
@@ -42,9 +44,18 @@ function leerCorreo(): Config['correo'] {
   return null;
 }
 
+// En producción no se crean cuentas con una política incompleta o sin revisar (artículos 9 y 12 de la Ley 1581 de 2012).
+function exigirTextosLegales() {
+  if (BORRADOR && process.env.NODE_ENV === 'production' && process.env.REGISTRO_ABIERTO === '1') {
+    throw new Error('REGISTRO_ABIERTO=1 necesita la política y los términos completos y revisados: llene legal/datos.json');
+  }
+}
+
 export function leerConfig(): Config {
   const jwtSecret = requerida('JWT_SECRET');
   if (jwtSecret.length < 32) throw new Error('JWT_SECRET debe tener al menos 32 caracteres');
+  const correo = leerCorreo();
+  exigirTextosLegales();
   return {
     databaseUrl: requerida('DATABASE_URL'),
     jwtSecret,
@@ -56,7 +67,7 @@ export function leerConfig(): Config {
     urlPublica: requerida('URL_PUBLICA').replace(/\/$/, ''),
     googleClientId: process.env.GOOGLE_CLIENT_ID || null,
     registroAbierto: process.env.REGISTRO_ABIERTO === '1',
-    correo: leerCorreo(),
+    correo,
     cobros: process.env.COBROS === '1',
     app: {
       minima: Number(process.env.APP_CONSTRUCCION_MINIMA ?? 0),

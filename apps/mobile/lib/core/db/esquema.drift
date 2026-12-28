@@ -2,16 +2,16 @@
 -- Las fechas con hora se guardan en UTC (ISO 8601), para poder ordenarlas como texto.
 -- No hay llaves foráneas: las páginas del pull pueden traer un hijo antes que su padre.
 
-CREATE TABLE empresas (id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, comparte_desgaste BOOLEAN NOT NULL DEFAULT 0);
+CREATE TABLE empresas (id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, comparte_desgaste BOOLEAN NOT NULL DEFAULT 0, aprobar_desde INTEGER);
 CREATE TABLE usuarios (
   id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, rol TEXT NOT NULL, activo BOOLEAN NOT NULL DEFAULT 1,
-  correo TEXT, telefono TEXT
+  correo TEXT, telefono TEXT, jefe_id TEXT
 );
 CREATE TABLE vehiculos (
   id TEXT NOT NULL PRIMARY KEY, tipo TEXT NOT NULL, placa TEXT NOT NULL, marca TEXT, modelo TEXT, anio INTEGER, vin TEXT,
   configuracion TEXT, km_actual INTEGER NOT NULL DEFAULT 0, activo BOOLEAN NOT NULL DEFAULT 1, conductor_id TEXT,
   horas_actual INTEGER, suspension TEXT NOT NULL DEFAULT 'ballesta', combustible TEXT NOT NULL DEFAULT 'diesel',
-  frenos TEXT NOT NULL DEFAULT 'aire', motor TEXT
+  frenos TEXT NOT NULL DEFAULT 'aire', motor TEXT, parado_desde TEXT, parado_motivo TEXT
 );
 CREATE TABLE acoples (
   id TEXT NOT NULL PRIMARY KEY, tracto_id TEXT NOT NULL, remolque_id TEXT NOT NULL, desde TEXT NOT NULL, hasta TEXT
@@ -29,7 +29,7 @@ CREATE TABLE lecturas_km (
 CREATE INDEX lecturas_vehiculo ON lecturas_km (vehiculo_id, km);
 CREATE TABLE tipos_pieza (
   id TEXT NOT NULL PRIMARY KEY, codigo TEXT NOT NULL, nombre TEXT NOT NULL, sistema TEXT NOT NULL, tipo_posicion TEXT,
-  vida_util_km INTEGER, vida_util_dias INTEGER, activo BOOLEAN NOT NULL DEFAULT 1
+  vida_util_km INTEGER, vida_util_dias INTEGER, activo BOOLEAN NOT NULL DEFAULT 1, minimo_bodega INTEGER
 );
 CREATE TABLE plantillas_tarea (
   id TEXT NOT NULL PRIMARY KEY, codigo TEXT NOT NULL, nombre TEXT NOT NULL, sistema TEXT NOT NULL, tipo_posicion TEXT,
@@ -71,6 +71,21 @@ CREATE TABLE fotos (
   subida BOOLEAN NOT NULL DEFAULT 0, tomada_en TEXT NOT NULL
 );
 
+-- Herramientas del administrador (CAM-19).
+CREATE TABLE documentos (
+  id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT, usuario_id TEXT, tipo TEXT NOT NULL, nombre TEXT, numero TEXT, entidad TEXT,
+  vence TEXT NOT NULL, activo BOOLEAN NOT NULL DEFAULT 1
+);
+CREATE TABLE solicitudes (
+  id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT, descripcion TEXT NOT NULL, cantidad INTEGER NOT NULL DEFAULT 1, valor_cop INTEGER,
+  estado TEXT NOT NULL DEFAULT 'pendiente', pedido_por TEXT NOT NULL, respondida_por TEXT, respondida_en TEXT, respuesta TEXT,
+  creado_en TEXT NOT NULL
+);
+CREATE TABLE gastos (
+  id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT, categoria TEXT NOT NULL, descripcion TEXT, valor_cop INTEGER NOT NULL, fecha TEXT NOT NULL,
+  proveedor TEXT, factura TEXT, anulado_por TEXT, motivo_anulacion TEXT
+);
+
 -- Cola de envío. Los cambios con el mismo grupo se guardaron juntos y viajan en el mismo lote (RN-08).
 CREATE TABLE outbox (
   n INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, fila_id TEXT NOT NULL, tabla TEXT NOT NULL, operacion TEXT NOT NULL,
@@ -88,7 +103,7 @@ CREATE TABLE estado_sync (id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1), cursor
 
 -- El kilometraje vigente incluye las lecturas que este celular todavía no ha enviado (RN-03).
 flota: SELECT v.id, v.tipo, v.placa, v.marca, v.modelo, v.anio, v.vin, v.configuracion, v.conductor_id, v.suspension, v.combustible, v.frenos, v.motor,
-    (SELECT u.nombre FROM usuarios u WHERE u.id = v.conductor_id) AS conductor,
+    v.parado_desde, v.parado_motivo, (SELECT u.nombre FROM usuarios u WHERE u.id = v.conductor_id) AS conductor,
     coalesce(max(v.km_actual, (SELECT max(l.km) FROM lecturas_km l
       WHERE l.vehiculo_id = v.id AND NOT l.por_revisar AND l.anulado_por IS NULL)), v.km_actual) AS km,
     nullif(max(coalesce(v.horas_actual, 0), coalesce((SELECT max(l.horas) FROM lecturas_km l
@@ -204,6 +219,30 @@ novedadesDe: SELECT n.id, n.descripcion, n.reportado_en, u.nombre AS quien, (SEL
 -- Las fotos de un trabajo o de una novedad. jpeg viene solo si todavía están en este celular.
 fotosDe: SELECT f.id, f.subida, f.tomada_en, p.jpeg FROM fotos f LEFT JOIN fotos_pendientes p ON p.id = f.id
   WHERE f.intervencion_id = :registro OR f.novedad_id = :registro ORDER BY f.tomada_en;
+
+papeles: SELECT d.id, d.vehiculo_id, d.usuario_id, d.tipo, d.nombre, d.numero, d.entidad, d.vence, v.placa, u.nombre AS persona
+  FROM documentos d LEFT JOIN vehiculos v ON v.id = d.vehiculo_id LEFT JOIN usuarios u ON u.id = d.usuario_id
+  WHERE d.activo AND coalesce(v.activo, u.activo, 0) ORDER BY d.vence;
+
+compras: SELECT s.id, s.descripcion, s.cantidad, s.valor_cop, s.estado, s.pedido_por, s.respuesta, s.creado_en, s.respondida_en,
+    s.respondida_por, v.placa, p.nombre AS pidio, r.nombre AS respondio
+  FROM solicitudes s LEFT JOIN vehiculos v ON v.id = s.vehiculo_id LEFT JOIN usuarios p ON p.id = s.pedido_por
+    LEFT JOIN usuarios r ON r.id = s.respondida_por ORDER BY s.creado_en DESC;
+
+pagos: SELECT g.id, g.vehiculo_id, g.categoria, g.descripcion, g.valor_cop, g.fecha, g.proveedor, g.factura, g.anulado_por,
+    g.motivo_anulacion, v.placa FROM gastos g LEFT JOIN vehiculos v ON v.id = g.vehiculo_id ORDER BY g.fecha DESC, g.id DESC;
+
+-- Cada repuesto cuenta una vez, el día en que se puso por primera vez y en ese vehículo (RN-20). Con min(), SQLite toma las demás
+-- columnas de esa misma fila.
+repuestosPuestos: SELECT p.id, p.costo_cop, min(i.desde) AS desde, pos.vehiculo_id, v.placa
+  FROM instalaciones i INNER JOIN piezas p ON p.id = i.pieza_id INNER JOIN posiciones pos ON pos.id = i.posicion_id
+    INNER JOIN vehiculos v ON v.id = pos.vehiculo_id WHERE NOT i.por_revisar GROUP BY p.id;
+
+-- Lo que hay en bodega de cada clase. Una clase sin mínimo y sin existencias no se muestra.
+inventario: SELECT tp.id, tp.nombre, tp.minimo_bodega, count(p.id) AS hay, coalesce(sum(p.costo_cop), 0) AS costo
+  FROM tipos_pieza tp LEFT JOIN piezas p ON p.tipo_pieza_id = tp.id AND p.estado = 'en_bodega'
+    AND NOT EXISTS (SELECT 1 FROM instalaciones i WHERE i.pieza_id = p.id AND i.hasta IS NULL)
+  WHERE tp.activo GROUP BY tp.id HAVING hay > 0 OR tp.minimo_bodega IS NOT NULL ORDER BY tp.nombre;
 
 fotosPorSubir: SELECT id, error FROM fotos_pendientes;
 -- La fila va primero: mientras siga en la cola, el servidor no conoce la foto.

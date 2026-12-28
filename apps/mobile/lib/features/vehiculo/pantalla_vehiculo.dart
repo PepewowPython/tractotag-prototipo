@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/domain/administracion.dart';
+import '../administracion/papeles.dart';
 import '../../core/distancia.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
@@ -320,6 +322,12 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
         if (!sesion.individual) dato(tr('Conductor'), d.conductor ?? tr('Sin conductor')),
       ],
       dato(
+        d.paradoDesde == null ? tr('En servicio') : tr('Fuera de servicio'),
+        d.paradoDesde == null ? tr('Trabajando') : textoParado(d, DateTime.now()),
+        alTocar: sesion.editaFlota ? () => cambiarServicio(context, ref, d) : null,
+      ),
+      dato(tr('Papeles'), _papeles(d.id), alTocar: () => context.push('/papeles?vehiculo=${d.id}')),
+      dato(
         tr('Datos del vehículo'),
         [
           ?d.marca,
@@ -345,6 +353,13 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
         dato(tr('Reporte para auditoría'), tr('Historial en PDF o Excel'), alTocar: () => context.push('/reporte/${d.id}'), linea: false),
       ],
     ];
+  }
+
+  String _papeles(String vehiculo) {
+    final hoy = DateTime.now();
+    final suyos = (ref.watch(papelesProvider).value ?? const <PapelesResult>[]).where((p) => p.vehiculoId == vehiculo).toList();
+    if (suyos.isEmpty) return tr('Ninguno registrado');
+    return '${nombrePapel(suyos.first)}: ${enFrase(cuandoVence(suyos.first.vence, hoy))}';
   }
 
   String _costo(PiezaInstaladaResult p, int km) {
@@ -753,12 +768,7 @@ class _Selector extends StatelessWidget {
 
 Future<void> registrarKm(BuildContext context, FlotaResult vehiculo) async {
   if (!puedeRegistrar(context)) return;
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (_) => _FormularioKm(vehiculo),
-  );
+  await showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => _FormularioKm(vehiculo));
 }
 
 class _FormularioKm extends ConsumerStatefulWidget {

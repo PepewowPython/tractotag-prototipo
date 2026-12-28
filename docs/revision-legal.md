@@ -1,78 +1,106 @@
-# Tractotag — Revisión legal previa
+# Tractotag — Revisión legal
 
-22 de diciembre de 2026. Compara lo que la app hace con la Ley 1581 de 2012 y las reglas de Google Play. **No es asesoría legal**: sirve para llegar al abogado con el trabajo adelantado.
+28 de diciembre de 2026. Compara lo que hace la app con las normas colombianas y las reglas de Google Play. **No es asesoría legal**: sirve para llegar al abogado con el trabajo adelantado.
 
 ## Conclusión
 
-Se puede mostrar con datos ficticios. **No se deben cargar datos de personas reales** hasta cerrar los puntos marcados como bloqueantes.
+Se puede mostrar con datos ficticios. **No se deben cargar datos de personas reales ni cobrar** hasta cerrar lo que está en "Falta". El servidor ayuda a cumplirlo: en producción no abre el registro mientras los textos sean un borrador.
 
-## Corregido en el código
+## Documentos
 
-| Problema | Norma | Qué se hizo |
+| Documento | Quién lo acepta | Dónde |
 | --- | --- | --- |
-| Se exigía aceptar la política sin mostrarla | Artículos 9 y 12: la autorización debe ser previa e informada | Se lee antes de entrar y desde Perfil |
-| Solo se guardaba la fecha de aceptación, no qué texto se aceptó | Artículo 12, parágrafo: conservar prueba de lo informado | `usuarios.politica_version`; las aceptaciones anteriores quedan en la bitácora |
-| El borrador dejaba sin confirmar el plazo de los reclamos | Artículo 15 | 15 días hábiles, y 8 más si se explica la demora |
-| Faltaba el aviso de licencia de SQLCipher | Su licencia lo exige al distribuir la app | Está en Perfil, Versión y licencias |
+| [Política de datos](legal/politica-de-datos.md) | Todos, al entrar. Si cambia, la app la vuelve a pedir | App y página `/privacidad` |
+| [Términos de uso](legal/terminos-de-uso.md) | Quien crea la cuenta | App y página `/terminos` |
+| [Contrato de encargo](legal/contrato-de-encargo.md) | Cada empresa cliente | Se firma aparte |
+| [Autorización de empleados](legal/autorizacion-de-empleados.md) | Conductores y técnicos, ante su empresa | La guarda la empresa |
+| [Manual interno](legal/manual-de-datos-personales.md) | Quien opere Tractotag | Este repositorio |
 
-## Bloqueante antes del primer cliente
+La política y los términos salen de `legal/`. Los datos que faltan se escriben una sola vez en `legal/datos.json` y `python3 tools/gen_legal.py` los lleva a la app, las páginas y los documentos.
 
-| Punto | Quién |
+## Falta
+
+| Qué | Quién |
 | --- | --- |
-| Identificar al responsable: razón social, NIT, dirección, correo y teléfono (artículo 12, literal d). Hoy dice "por definir" | Dueño |
-| Revisar la política, los términos y el contrato de encargo con cada empresa cliente | Abogado |
-| Elegir el país de los servidores. El artículo 26 prohíbe transferir a países sin nivel adecuado de protección, con excepciones | Abogado y dueño |
-| El servicio de correo (Resend, CAM-12) guarda en Estados Unidos el correo de la persona y el mensaje. Decirlo en la política de la app y confirmar el sustento para enviarlo allá | Abogado |
-| Definir cuánto se conservan los datos después de terminar el contrato | Abogado |
-| **Suprimir los datos de una persona.** Cada quien ya puede borrar su cuenta: se quitan sus datos y se conservan sus trabajos sin nombre (ADR 026). Confirmar que basta, cuánto duran las copias de seguridad y si la empresa debe conservar algo por el PESV. Falta que el administrador pueda suprimir los datos de quien ya no puede entrar | Abogado, luego código |
-| Manual interno para atender consultas y reclamos (artículo 18, literal f) | Dueño |
+| Razón social, NIT, dirección, correo y teléfono | Dueño |
+| País de los servidores y cuántos días duran las copias de seguridad | Dueño, con el abogado |
+| Revisar los cinco documentos y poner `revisado_por_abogado` en `true` | Abogado |
+| Tope de responsabilidad en los términos y en el contrato | Abogado |
+| IVA, facturación electrónica y cuánto se guardan las facturas | Contador |
+| Nombrar a la persona encargada de datos personales | Dueño |
+| Publicar el servidor, para que las páginas `/privacidad`, `/terminos` y `/borrar-cuenta` tengan dirección | Dueño |
 
-## Datos de desgaste (RF-29)
+## Lo que ya cumple la app
 
-La app guarda cuánto dura cada repuesto y el administrador puede autorizar promedios. Está apagado para todas las empresas y no se vende nada. Antes de vender el primero:
+| Tema | Cómo |
+| --- | --- |
+| Autorización previa, informada y con prueba | Se lee antes de aceptar, la casilla empieza vacía y el servidor guarda la versión y la fecha |
+| Cambios en la política | Avisa a quien ya había entrado y le pide aceptarla, sin impedirle trabajar |
+| Conocer y llevarse los datos | El administrador descarga todo en Excel, también con un pago atrasado |
+| Corregir | El administrador, en Usuarios |
+| Borrar | Cada quien su cuenta; el administrador, los datos de quien ya no puede entrar. Los trabajos quedan sin nombre |
+| Pedir lo mínimo | Sin ubicación, contactos ni datos bancarios. A las fotos se les quita la ubicación |
+| Seguridad | Base cifrada en el celular, contraseñas con Argon2id, empresas separadas ([pentest](pentest.md)) |
+| Licencias | Perfil, Versión y licencias |
 
-- El contrato con cada empresa debe decir qué se comparte, para qué y cómo se retira. La política actual no lo menciona.
-- Preguntar si un promedio de 5 empresas y 30 repuestos basta para considerarlo anónimo, y si la duración de los repuestos puede ser secreto empresarial del cliente.
-- Preguntar si publicar cuánto dura una marca expone a reclamos del fabricante.
+## Preguntas para el abogado
 
+**Datos personales**
 
-## El borrador promete cosas que hoy no existen
+1. ¿Es correcto que Tractotag sea encargado de los datos de los empleados del cliente y responsable en las cuentas personales?
+2. ¿Basta quitar el nombre y conservar los trabajos, o la empresa debe guardar algo más por el plan de seguridad vial? No encontramos un plazo en la Resolución 40595 de 2022.
+3. ¿El contrato de encargo alcanza para tener servidores y correo en Estados Unidos, sin otro permiso?
+4. ¿Cómo y ante quién se reporta un incidente si no hay obligación de inscribirse en el Registro Nacional de Bases de Datos?
+5. Al borrar una cuenta se borra también la prueba de que aceptó. ¿Hay que conservarla?
+6. ¿Un promedio de 5 empresas y 30 repuestos es anónimo? ¿La duración de los repuestos puede ser secreto empresarial? ¿Publicar la de una marca expone a reclamos?
+7. ¿Conviene adelantarse al proyecto de ley estatutaria 282 de 2026, que cambia la Ley 1581? No encontramos que se haya aprobado.
 
-`docs/borrador-de-politica-de-datos-y-terminos-de-uso.md` no se debe firmar mientras falten:
+**Contrato y consumidor**
 
-- Copias de seguridad diarias y tráfico cifrado: llegan con el despliegue.
-- Exportar todos los datos de la empresa "en cualquier momento": solo existe el reporte por vehículo.
-- Disponibilidad de 99,5%: nadie la mide.
+8. ¿Quien maneja su propio camión es consumidor? La ley excluye lo ligado intrínsecamente a la actividad económica. Por prudencia los términos le reconocen el retracto.
+9. ¿La prueba gratis de 30 días cambia desde cuándo corre el retracto?
+10. ¿Qué tope de responsabilidad sirve, sobre todo si hay un accidente con una tarea que la app mostraba al día o con un torque que la app sugirió?
+11. ¿Basta aceptar los términos con una casilla? ¿Qué más hay que mostrar antes de contratar por la app?
+12. ¿Conviene la cláusula de no usar los registros como única prueba para sancionar?
+
+**Otros**
+
+13. ¿El nombre Tractotag está libre como marca? No se ha consultado.
+14. ¿Se pueden nombrar marcas de camiones y repuestos como referencia de compatibilidad?
+15. Revisar la carta de intención del [kit de validación](kit-de-validacion-comercial.md).
+
+## Qué tan seguros estamos de cada norma
+
+No se pudieron abrir las normas completas desde este ambiente. Lo de la primera tabla salió en el texto que mostró el buscador; lo de la segunda, no.
+
+| Punto | Fuente |
+| --- | --- |
+| Si cambian el responsable o las finalidades, se comunica antes; si cambia la finalidad, se pide otra autorización | [Decreto 1377 de 2013](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=53646), artículo 5 |
+| Con un contrato de transmisión no hace falta informar al titular ni pedirle permiso para enviar los datos a un encargado | [Decreto 1377 de 2013](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=53646), artículos 24 y 25 |
+| Estados Unidos está en la lista de países con nivel adecuado. Falta confirmar que la lista siga igual | [Circular 008 de 2017](https://cancilleria.gov.co/sites/default/files/Normograma/docs/circular_superindustria_0008_2017.htm) |
+| Un incidente se reporta en 15 días hábiles | [Instructivo de la SIC](https://sigi.sic.gov.co/SIGI/files/mod_documentos/documentos/PD01-I01/versiones//PD01-I01_V2_copia_no_controlada.pdf) |
+| Retracto: 5 días hábiles; en servicios, desde que se contrata | [Artículo 47, Ley 1480 de 2011](https://leyes.co/el_estatuto_del_consumidor/47.htm) |
+| La devolución por retracto es en máximo 15 días calendario | [Sentencia C-192 de 2026](https://www.corteconstitucional.gov.co/relatoria/2026/C-192-26.htm) |
+| Qué es un consumidor | [Ley 1480 de 2011](https://cancilleria.gov.co/sites/default/files/Normograma/docs/ley_1480_2011.htm), artículo 5 |
+| Horarios para cobrar | [Ley 2300 de 2023](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=213990), artículo 3 |
+| La política de privacidad va en una página pública, que no sea PDF, y dentro de la app; con contacto, seguridad, conservación y borrado | [Google Play](https://support.google.com/googleplay/android-developer/answer/10144311) |
+
+| Por confirmar en el texto oficial | Norma |
+| --- | --- |
+| Qué debe informar quien vende por medios electrónicos, incluido el enlace a la SIC | Ley 1480 de 2011, artículo 50, cambiado por la Ley 2439 de 2024 |
+| Casos en que se reversa un pago | Ley 1480 de 2011, artículo 51 |
+| Qué cláusulas son abusivas al limitar la responsabilidad | Ley 1480 de 2011, artículos 42 y 43 |
+| Contenido mínimo de la política y formas de autorizar | Decreto 1377 de 2013, artículos 7 y 13 |
+| Validez de aceptar con una casilla | Ley 527 de 1999 |
+| Quién debe inscribir sus bases de datos | Decreto 1074 de 2015: sociedades con activos de más de 100.000 UVT |
 
 ## Google Play
 
 | Regla | Estado |
 | --- | --- |
-| Apuntar a Android 16 (API 36), obligatorio desde el 31 de agosto de 2026 | Cumple |
-| Política de privacidad en una página web pública y dentro de la app | Falta la página web |
-| Borrado de cuenta desde la app y desde una página web, si la app permite crear cuentas. Aplica: el plan individual y el registro de empresas crean cuentas desde la app | Hecho (ADR 026); la página necesita el servidor publicado |
-| Firma propia. Hoy se usa la de prueba | Falta |
-| Prueba cerrada con 12 personas durante 14 días para cuentas personales creadas después del 13 de noviembre de 2023 | Falta la cuenta |
-
-## Sin riesgo encontrado
-
-- **Permisos de Android:** solo internet, estado de la red y notificaciones. No pide ubicación ni contactos.
-- **Ubicación en fotos:** se quita antes de enviarlas.
-- **Copia en el celular:** cifrada, fuera de las copias de seguridad de Android y borrada al cerrar sesión.
-- **Licencias de la API:** permisivas. `buffers`, que no declaraba licencia, salió al actualizar las dependencias el 24 de diciembre; las licencias de las versiones nuevas no se han vuelto a revisar.
-
-## Para preguntar al abogado, además de lo que ya está en el borrador
-
-- La inscripción en el Registro Nacional de Bases de Datos aplica a sociedades con activos de más de 100.000 UVT, según el Decreto 1074 de 2015. ¿Las empresas cliente deben inscribir la suya?
-- Hay un proyecto de ley estatutaria en la Cámara (282 de 2026) que cambia la Ley 1581. ¿Qué convendría prever?
-- En el plan individual no hay empresa cliente: ¿Tractotag es el responsable directo? ¿Cambian los términos por ser un consumidor?
-- ¿El nombre Tractotag está libre como marca? No se ha consultado en la Superintendencia de Industria y Comercio.
-
-## Fuentes
-
-- [Ley 1581 de 2012](https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=49981)
-- [Decreto 1074 de 2015 y su modificación sobre el registro](https://www.funcionpublica.gov.co/eva/gestornormativo/norma_pdf.php?i=85039)
-- [Proyecto de Ley Estatutaria 282 de 2026](https://vlex.com.co/vid/proyecto-ley-estatutaria-numero-1134555141)
-- [Google Play: nivel de API](https://support.google.com/googleplay/android-developer/answer/11926878)
-- [Google Play: borrado de cuentas](https://support.google.com/googleplay/android-developer/answer/13327111)
-- [Google Play: prueba cerrada](https://support.google.com/googleplay/android-developer/answer/14151465)
+| Apuntar a Android 16 (API 36) | Cumple |
+| Política en una página pública y dentro de la app | Hecho; la página necesita el servidor publicado |
+| Borrar la cuenta desde la app y desde una página | Hecho (ADR 026); igual |
+| Declarar los datos en "Seguridad de los datos" | Falta: se llena con la política |
+| Firma propia | Falta la de la app definitiva; la demo ya la tiene |
+| Prueba cerrada con 12 personas durante 14 días | Falta la cuenta |

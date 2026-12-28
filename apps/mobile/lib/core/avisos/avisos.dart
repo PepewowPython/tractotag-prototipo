@@ -1,5 +1,6 @@
 import '../../features/flota/resumen.dart';
 import '../db/base_local.dart';
+import '../domain/administracion.dart';
 import '../domain/tablero.dart';
 import '../domain/vencimientos.dart';
 import '../idioma.dart';
@@ -14,16 +15,18 @@ class Noticia {
 /// Compara cómo están las tareas con la última revisión y devuelve lo que cambió. Una sola vez por cambio (HU-16).
 ///
 /// Al técnico, lo que tiene asignado: cuando se lo asignan y cuando pasa a próximo o vencido. Al jefe, lo de toda la flota y las
-/// novedades que reportan los conductores. A los demás no se les avisa.
+/// novedades que reportan los conductores. A todos, los papeles que van a vencer y ven en la app; al administrador, las compras por
+/// aprobar, y a quien pidió una, la respuesta.
 Future<List<Noticia>> revisarNoticias(BaseLocal base, {required String usuarioId, required String rol, DateTime? ahora}) =>
     base.transaction(() async {
-      if (rol != 'tecnico' && rol != 'jefe_taller') return const [];
       final previos = {for (final a in await base.select(base.avisados).get()) a.id: a.estado};
-      final flota = resumirFlota(await base.flota().get(), await base.tareasAbiertas().get(), const [], ahora ?? DateTime.now());
+      final dia = ahora ?? DateTime.now();
+      final flota = resumirFlota(await base.flota().get(), await base.tareasAbiertas().get(), const [], dia);
       final actuales = <String, String>{'': ''};
       final noticias = <Noticia>[];
 
       for (final v in flota) {
+        if (rol != 'tecnico' && rol != 'jefe_taller') break;
         for (final p in v.pendientes) {
           if (rol == 'tecnico' && p.asignadaA != usuarioId) continue;
           actuales[p.tareaId!] = p.estado.name;
@@ -42,6 +45,28 @@ Future<List<Noticia>> revisarNoticias(BaseLocal base, {required String usuarioId
           if (!previos.containsKey('n:${n.id}') && n.reportadoPor != usuarioId) {
             noticias.add(Noticia(tr('Novedad en {0}', [placa(n.placa)]), mostrarNovedad(n.descripcion)));
           }
+        }
+      }
+
+      if (rol != 'tecnico') {
+        for (final p in await base.papeles().get()) {
+          final e = estadoPapel(p.vence, dia);
+          final clave = 'p:${p.id}';
+          actuales[clave] = e.name;
+          if (e.index > Estado.values.byName(previos[clave] ?? 'verde').index) {
+            noticias.add(Noticia(nombrePapel(p), '${p.persona ?? placa(p.placa!)}. ${cuandoVence(p.vence, dia)}'));
+          }
+        }
+      }
+      for (final c in await base.compras().get()) {
+        final clave = 's:${c.id}';
+        actuales[clave] = c.estado;
+        if (previos[clave] == c.estado) continue;
+        if (rol == 'administrador' && c.estado == 'pendiente' && c.pedidoPor != usuarioId) {
+          noticias.add(Noticia(tr('Compra por aprobar'), [c.descripcion, ?quienFue(c.pidio)].join(', ')));
+        } else if (c.pedidoPor == usuarioId && previos[clave] == 'pendiente' && c.respondidaPor != usuarioId) {
+          if (c.estado == 'aprobada') noticias.add(Noticia(tr('Compra aprobada'), c.descripcion));
+          if (c.estado == 'rechazada') noticias.add(Noticia(tr('Compra rechazada'), [c.descripcion, ?c.respuesta].join('. ')));
         }
       }
 
