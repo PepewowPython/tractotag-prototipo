@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/distancia.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
@@ -101,7 +102,7 @@ class PantallaFicha extends ConsumerWidget {
               if (motor.aceite case (final a, final b))
                 dato(
                   tr('Cambio de aceite'),
-                  a == b ? tr('Cada {0} km', [miles(a)]) : tr('Cada {0} a {1} km', [miles(a), miles(b)]),
+                  a == b ? tr('Cada {0} km', [delFabricante(a)]) : tr('Cada {0} a {1} km', [delFabricante(a), delFabricante(b)]),
                   nota: tr('Lo menor, para trabajo pesado o mucho ralentí.'),
                 ),
               if (motor.valvulas != null) dato(tr('Calibración de válvulas'), tr(motor.valvulas!)),

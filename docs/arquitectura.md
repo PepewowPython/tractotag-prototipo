@@ -1,6 +1,6 @@
 # Tractotag — Arquitectura
 
-24 de diciembre de 2026. Describe lo que está construido. Lo que falta para producción está al final. Las razones de cada decisión están en el [registro de decisiones](registro-de-decisiones-de-arquitectura-adr.md).
+27 de diciembre de 2026. Describe lo que está construido. Lo que falta para producción está al final. Las razones de cada decisión están en el [registro de decisiones](registro-de-decisiones-de-arquitectura-adr.md).
 
 ## En una mirada
 
@@ -49,12 +49,16 @@ Los modelos, repuestos, torques y motores van dentro de la app, en `assets/catal
 | --- | --- |
 | Una empresa ve datos de otra | RLS, empresa solo desde el token, 50 peticiones simultáneas en CI |
 | Robo de token | Acceso de 15 minutos; refresh rotativo guardado como hash; reutilizar uno viejo cierra la sesión |
-| Contraseñas | Argon2id y límite de intentos |
+| Contraseñas | Argon2id y límite de intentos. Se recuperan con un código al correo que vence, se bloquea a los 5 fallos y se guarda solo como huella (ADR 029) |
 | Celular perdido | Base cifrada, llave en el Keystore y sesiones que el administrador puede cerrar |
 | Fotos y reportes | Solo con dirección firmada que vence |
 | Permisos | Los exige la base; la app solo esconde botones |
 
 Las pruebas de seguridad y sus resultados están en [pentest](pentest.md).
+
+## Ajustes de cada celular
+
+Idioma, tema, tamaño de letra y unidad de distancia se guardan en el celular y no se envían. **La base y la API solo conocen kilómetros enteros:** la app convierte a millas al mostrar y al escribir, en un solo lugar, `lib/core/distancia.dart` (ADR 029). Los colores se piden por nombre en `lib/app/theme.dart`, que da el del tema elegido.
 
 ## Cómo se prueba
 

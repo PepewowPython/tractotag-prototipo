@@ -86,6 +86,9 @@ services:
       GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
       # 1: se pueden crear cuentas desde la app, con NIT o documento (RF-40).
       REGISTRO_ABIERTO: "${REGISTRO_ABIERTO:-0}"
+      # Vacío: no se envían correos y la app no ofrece recuperar la contraseña (RF-46).
+      SMTP_URL: "${SMTP_URL:-}"
+      CORREO_DE: "${CORREO_DE:-}"
       # 1: muestra los cobros y limita la cuenta que se atrasa en un pago (RF-44).
       COBROS: "${COBROS:-0}"
       APP_CONSTRUCCION_MINIMA: "${APP_CONSTRUCCION_MINIMA:-0}"

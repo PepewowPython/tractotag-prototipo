@@ -1,12 +1,12 @@
 # Tractotag — Matriz de requerimientos
 
-28 de noviembre de 2026. Última revisión: 25 de diciembre de 2026 (se agregaron RF-26 a RF-45 y RN-10 a RN-16).
+28 de noviembre de 2026. Última revisión: 27 de diciembre de 2026 (se agregaron RF-26 a RF-49 y RN-10 a RN-16).
 
 Esta matriz traduce la propuesta de la app móvil Tractotag en requerimientos verificables, con prioridad y fase de entrega.
 
 ## Requerimientos funcionales
 
-Son 45 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-45 los pidió el dueño del proyecto el 24 y el 25 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
+Son 49 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-49 los pidió el dueño del proyecto entre el 24 y el 27 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
 
 | ID | Módulo | Requerimiento | Prioridad | Fase | Criterio de aceptación |
 | --- | --- | --- | --- | --- | --- |
@@ -55,6 +55,10 @@ Son 45 requerimientos en 13 módulos. Los primeros 25 vienen de la propuesta y 1
 | RF-43 | Usuarios | Guardar cuántos vehículos activos tiene cada cuenta cada día, para saber qué cobrar | Debe | Crecimiento | Un vehículo agregado el día 10 cuenta desde el 10; uno dado de baja deja de contar ese día; la aplicación no puede cambiar el registro |
 | RF-44 | Usuarios | Prueba gratis de 30 días, pago mensual o anual, y límite a la cuenta que no paga | Debe | Crecimiento | Desde el día 11 con un pago pendiente se puede ver y descargar todo, pero no registrar; lo guardado en un celular se envía al pagar. La app no pide datos bancarios |
 | RF-45 | Flota | Conectar Tractotag con el Claude del usuario para registrar la flota desde un Excel | Podría | Crecimiento | El usuario da permiso en una página de Tractotag, sin darle su contraseña a Claude; los vehículos quedan registrados con las mismas reglas de la app y una placa no se repite |
+| RF-46 | Usuarios | Recuperar la contraseña con un código que llega al correo | Debe | Crecimiento | Con el código, la persona pone una nueva y se cierran sus demás sesiones; vence a los 15 minutos y se bloquea a los 5 fallos; la respuesta no dice si el correo tiene cuenta |
+| RF-47 | Usuarios | Comprobar el correo antes de crear una cuenta con contraseña | Debe | Crecimiento | Sin el código correcto no se crea la cuenta |
+| RF-48 | Usuarios | Elegir el tema (claro, oscuro o el del celular) y el tamaño de la letra | Debería | Crecimiento | El cambio se ve de inmediato y sigue al reabrir la app; el contraste es AA en los dos temas y ningún texto se corta con la letra más grande |
+| RF-49 | Usuarios | Usar la app en millas | Debería | Crecimiento | Todo lo que se ve y se escribe en la app va en millas; la base guarda kilómetros y dos personas con unidades distintas ven el mismo dato |
 
 Nota: el backlog (`planeacion/`) ajustó el alcance: el reporte PDF para auditoría PESV (RF-21) entró al MVP, el reporte de novedad del conductor también, y la multiempresa visible (RF-23) pasó a Crecimiento (la base de datos ya es multiempresa).
 

@@ -18,7 +18,6 @@ Future<void> cambiarRemolque(BuildContext context, FlotaResult tracto) async {
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: Colores.superficie,
     builder: (_) => _ElegirRemolque(tracto),
   );
 }

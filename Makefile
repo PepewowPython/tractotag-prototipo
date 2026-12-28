@@ -103,6 +103,16 @@ api-google:
 api-registro:
 	docker compose run --rm -T --no-deps -v "$(CURDIR)/apps/api/test:/app/test:ro" api node test/registro.mjs
 
+## Códigos por correo para recuperar la contraseña y registrarse, con un servidor de correo simulado
+.PHONY: api-correo probar-correo
+api-correo:
+	docker compose run --rm -T --no-deps -e DUENO_URL='postgres://postgres:$(TT_DB_PASSWORD)@db:5432/tractotag' \
+	  -v "$(CURDIR)/apps/api/test:/app/test:ro" api node test/correo.mjs
+
+## Manda un correo de verdad con SMTP_URL de .env:  make probar-correo PARA=alguien@correo.com
+probar-correo:
+	docker compose run --rm -T --no-deps --build api node dist/correo/probar.js '$(PARA)'
+
 ## Prueba gratis, pagos y cuenta limitada (RF-44). Usa el usuario dueño de la base solo para mover fechas y anotar pagos
 .PHONY: api-cobros
 api-cobros:
@@ -115,7 +125,7 @@ api-conector:
 	docker compose run --rm -T --no-deps -v "$(CURDIR)/apps/api/test:/app/test:ro" -v "$(CURDIR)/apps/api/node_modules:/node_modules:ro" api node test/conector.mjs
 
 ## Todas las pruebas de la API, una tras otra
-api-pruebas: api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-registro api-cobros api-conector
+api-pruebas: api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-registro api-correo api-cobros api-conector
 
 # --- App Android (apps/mobile) ---
 export PATH := $(PATH):$(HOME)/development/flutter/bin:$(HOME)/development/android-sdk/platform-tools

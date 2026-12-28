@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/distancia.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
@@ -32,6 +33,9 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
   String? _plantilla;
   String? _tecnico;
   DateTime? _fecha;
+
+  /// Los kilómetros exactos que se propusieron.
+  int? _propuesto;
   TareasAbiertasResult? _antes;
   bool _guardando = false;
   String? _error;
@@ -46,7 +50,8 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
   /// El vencimiento que tendría si se repitiera desde hoy. Se puede cambiar.
   void _proponer(PlantillasTareaData p, FlotaResult v) {
     final km = p.intervaloKm ?? p.kmTrasDisparo;
-    _km.text = km == null ? '' : '${v.km + km}';
+    _propuesto = km == null ? null : v.km + km;
+    _km.text = km == null ? '' : '${aUnidad(v.km + km)}';
     _fecha = p.intervaloDias == null ? null : DateTime.now().add(Duration(days: p.intervaloDias!));
     _horas.text = p.intervaloHoras == null || v.horas == null ? '' : '${v.horas! + p.intervaloHoras!}';
   }
@@ -55,7 +60,7 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
 
   Future<void> _guardar(FlotaResult v, List<Posicione> lugares) async {
     final a = _antes;
-    final km = int.tryParse(_km.text);
+    final km = leerKm(_km.text, antes: a?.venceKm ?? _propuesto);
     final horas = int.tryParse(_horas.text);
     final abiertas = ref.read(tareasProvider).value ?? const <TareasAbiertasResult>[];
     final error = a == null && _plantilla == null
@@ -224,11 +229,11 @@ class _FormularioTareaState extends ConsumerState<FormularioTarea> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
               onChanged: (_) => limpiar(),
-              decoration: const InputDecoration(suffixText: 'km'),
+              decoration: InputDecoration(suffixText: siglaDistancia),
             ),
           ),
           const SizedBox(height: 6),
-          Text(tr('Va en {0} km.', [miles(v!.km)]), style: Theme.of(context).textTheme.bodySmall),
+          Text(tr('Va en {0} km.', [distancia(v!.km)]), style: Theme.of(context).textTheme.bodySmall),
           if (v.horas != null)
             Campo(
               tr('O a las'),

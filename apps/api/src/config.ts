@@ -18,6 +18,8 @@ export interface Config {
   googleLlaves: string;
   // Deja crear cuentas con contraseña desde la app. Apagado, las crea Tractotag.
   registroAbierto: boolean;
+  // Por dónde salen los correos con códigos (RF-46, RF-47). Sin esto no se envía ninguno y la app no ofrece recuperar la contraseña.
+  correo: { url: string; de: string } | null;
   // Cobra: muestra en la app cómo va la cuenta y no deja registrar a la que se atrasa en un pago (RF-44).
   cobros: boolean;
   // Qué versión de la app hay publicada. Son números de construcción (versionCode de Android). Con menos de minima, la app avisa
@@ -29,6 +31,15 @@ function requerida(nombre: string): string {
   const valor = process.env[nombre];
   if (!valor) throw new Error(`Falta la variable de entorno ${nombre}`);
   return valor;
+}
+
+function leerCorreo(): Config['correo'] {
+  const url = process.env.SMTP_URL;
+  if (url) return { url, de: requerida('CORREO_DE') };
+  if (process.env.NODE_ENV === 'production' && process.env.REGISTRO_ABIERTO === '1') {
+    throw new Error('REGISTRO_ABIERTO=1 necesita SMTP_URL: sin correo no se comprueba de quién es la cuenta');
+  }
+  return null;
 }
 
 export function leerConfig(): Config {
@@ -45,6 +56,7 @@ export function leerConfig(): Config {
     urlPublica: requerida('URL_PUBLICA').replace(/\/$/, ''),
     googleClientId: process.env.GOOGLE_CLIENT_ID || null,
     registroAbierto: process.env.REGISTRO_ABIERTO === '1',
+    correo: leerCorreo(),
     cobros: process.env.COBROS === '1',
     app: {
       minima: Number(process.env.APP_CONSTRUCCION_MINIMA ?? 0),

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/distancia.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
@@ -104,7 +105,7 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
       mediciones[d.clave] = valor;
     }
     if (_tornillo != null) mediciones['tornillo'] = _tornillo;
-    final km = int.tryParse(_km.text);
+    final km = leerKm(_km.text, antes: v.km);
     if (km == null || km <= 0) error ??= tr('Escriba el kilometraje que marca el tablero.');
     final notas = _notas.text.trim();
     error ??= faltaEnResultado(_resultado, notas, _fotos);
@@ -217,7 +218,7 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
             : Padding(padding: EdgeInsets.all(Medidas.margen), child: Aviso(tr('Esta tarea ya se registró o se canceló.'))),
       );
     }
-    if (_km.text.isEmpty && !_guardando && _error == null) _km.text = '${v.km}';
+    if (_km.text.isEmpty && !_guardando && _error == null) _km.text = '${aUnidad(v.km)}';
 
     return Formulario(
       titulo: trDato(t.tarea),
@@ -252,7 +253,7 @@ class _PantallaTareaState extends ConsumerState<PantallaTarea> {
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
             onChanged: (_) => setState(() => _error = _km.text.isEmpty ? tr('Escriba el kilometraje que marca el tablero.') : null),
-            decoration: const InputDecoration(suffixText: 'km'),
+            decoration: InputDecoration(suffixText: siglaDistancia),
           ),
         ),
         ...camposResultado(

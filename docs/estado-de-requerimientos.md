@@ -1,6 +1,6 @@
 # Tractotag — Estado de los requerimientos
 
-24 de diciembre de 2026. Compara `docs/matriz-de-requerimientos.md` con lo que existe en el código. Actualizar en cada PR que cambie un estado.
+27 de diciembre de 2026. Compara `docs/matriz-de-requerimientos.md` con lo que existe en el código. Actualizar en cada PR que cambie un estado.
 
 - **Cumple:** se puede hacer desde la app y hay pruebas. Falta comprobarlo en un celular.
 - **Parcial:** falta una parte del criterio de aceptación.
@@ -49,7 +49,11 @@ También hay un plan individual (RF-34) para quien maneja su propio camión, con
 
 La app está en español, inglés, portugués, alemán y francés (RF-41, `app-pruebas`, ADR 025). Las traducciones las hizo Claude: falta que las lea alguien que hable cada idioma y conozca de camiones, empezando por las luces y las tareas. Los mensajes del servidor, los reportes y la política siguen en español (CAM-01).
 
-Las cuentas se crean desde la app: la de empresa con NIT y la personal con documento (RF-40, `api-registro`, `api-google`, `app-pruebas`, ADR 024). El registro con contraseña está apagado salvo con `REGISTRO_ABIERTO=1`: falta comprobar el correo y cerrar los puntos legales antes de encenderlo en público.
+Las cuentas se crean desde la app: la de empresa con NIT y la personal con documento (RF-40, `api-registro`, `api-google`, `app-pruebas`, ADR 024). El registro con contraseña está apagado salvo con `REGISTRO_ABIERTO=1`: falta conectar el servicio de correo y cerrar los puntos legales antes de encenderlo en público.
+
+Quien olvida la contraseña la cambia con un código que llega a su correo, y las cuentas con contraseña se crean solo después de comprobar el correo (RF-46, RF-47, `verificar-db`, `api-correo`, `app-pruebas`, ADR 029). Está apagado hasta poner `SMTP_URL`: falta el dominio, la cuenta en Resend y enviar un correo real (CAM-12).
+
+En Perfil, Configuración se eligen idioma, tema, tamaño de letra y kilómetros o millas (RF-48, RF-49, `app-pruebas`). Los reportes en PDF y Excel siguen en kilómetros. Falta verlo en un celular.
 
 Cada quien puede borrar su cuenta desde Perfil o desde la página `/borrar-cuenta` del servidor (RF-42, `verificar-db`, `api-registro`, `api-google`, `app-pruebas`, `app-api`, ADR 026). A quien trabaja en una empresa se le quitan los datos y quedan sus trabajos; un plan personal o el único administrador borran todo. Falta que lo revise un abogado (CAM-02).
 

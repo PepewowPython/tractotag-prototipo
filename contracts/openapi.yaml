@@ -116,7 +116,7 @@ paths:
     post:
       tags: [auth]
       summary: Crear una cuenta (RF-40)
-      description: Con nit y empresa crea una empresa y su primer administrador; con documento, una cuenta de plan individual. Responde con la sesión abierta. Apagado salvo con REGISTRO_ABIERTO=1.
+      description: Con nit y empresa crea una empresa y su primer administrador; con documento, una cuenta de plan individual. Responde con la sesión abierta. Apagado salvo con REGISTRO_ABIERTO=1. Si el servidor tiene correo (GET /version), exige el código de POST /auth/codigo (RF-47).
       security: []
       requestBody:
         required: true
@@ -135,6 +135,7 @@ paths:
                 nombre: { type: string, maxLength: 120, description: De la persona }
                 correo: { type: string, format: email }
                 clave: { type: string, minLength: 10, maxLength: 200 }
+                codigo: { type: string, pattern: '^\d{6}$', description: El que llegó al correo }
                 dispositivo_id: { $ref: '#/components/schemas/Uuid' }
       responses:
         '201':
@@ -146,6 +147,52 @@ paths:
         '409': { $ref: '#/components/responses/Conflicto' }
         '429': { $ref: '#/components/responses/DemasiadasSolicitudes' }
         '503': { description: El registro no está activado }
+
+  /auth/codigo:
+    post:
+      tags: [auth]
+      summary: Enviar un código de 6 números al correo (RF-46, RF-47)
+      description: Responde igual exista o no la cuenta. El código vale 15 minutos y sirve una vez; pedir otro anula el anterior.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correo, motivo]
+              properties:
+                correo: { type: string, format: email }
+                motivo: { type: string, enum: [clave, registro] }
+                idioma: { type: string, enum: [es, en, pt, de, fr], default: es }
+      responses:
+        '202': { description: Recibido }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '429': { $ref: '#/components/responses/DemasiadasSolicitudes' }
+        '503': { description: El servidor no tiene correo }
+
+  /auth/recuperar:
+    post:
+      tags: [auth]
+      summary: Poner una contraseña nueva con el código (RF-46)
+      description: Cierra todas las sesiones de esa persona. A los 5 fallos el código se bloquea.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correo, codigo, nueva]
+              properties:
+                correo: { type: string, format: email }
+                codigo: { type: string, pattern: '^\d{6}$' }
+                nueva: { type: string, minLength: 10, maxLength: 200 }
+      responses:
+        '204': { description: Contraseña cambiada }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+        '429': { $ref: '#/components/responses/DemasiadasSolicitudes' }
+        '503': { description: El servidor no tiene correo }
 
   /auth/refresh:
     post:
@@ -412,6 +459,7 @@ paths:
                   ultima: { type: integer }
                   url: { type: [string, 'null'], format: uri }
                   registro_abierto: { type: boolean, description: Si la app puede ofrecer crear una cuenta }
+                  correo: { type: boolean, description: Si el servidor envía códigos por correo }
 
   /cuenta:
     get:

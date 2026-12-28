@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/distancia.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
@@ -149,9 +150,9 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                   snap: true,
                   snapSizes: const [panel],
                   builder: (context, control) => DecoratedBox(
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: Colores.superficie,
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
                       boxShadow: Medidas.sombraFlotante,
                     ),
                     child: Material(
@@ -208,7 +209,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                 spacing: 12,
                 children: [
                   Text(placa(d.placa), style: textos.headlineLarge),
-                  Text('${miles(d.km)} km', style: textos.titleLarge),
+                  Text(conUnidad(d.km), style: textos.titleLarge),
                 ],
               ),
             ),
@@ -349,7 +350,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
   String _costo(PiezaInstaladaResult p, int km) {
     if (p.costoCop == null) return tr('Sin precio');
     final rodo = km - p.kmDesde;
-    return rodo < 1000 ? pesos(p.costoCop!) : tr('{0}, {1} cada 1.000 km', [pesos(p.costoCop!), pesos(p.costoCop! * 1000 / rodo)]);
+    return rodo < 1000 ? pesos(p.costoCop!) : tr('{0}, {1} cada 1.000 km', [pesos(p.costoCop!), pesos(cadaMil(p.costoCop! * 1000 / rodo))]);
   }
 
   String _resumenRepuestos(String vehiculo) {
@@ -573,7 +574,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                 children: [
                   Text([trDato(pieza.tipo), ?pieza.marca, ?pieza.referencia].join(' '), style: textos.titleSmall),
                   if (pieza.codigo != null) Text(tr('Código {0}', [pieza.codigo]), style: textos.bodyMedium),
-                  Text(tr('Instalada a los {0} km, {1}.', [miles(pieza.kmDesde), _fecha(pieza.desde)]), style: textos.bodySmall),
+                  Text(tr('Instalada a los {0} km, {1}.', [distancia(pieza.kmDesde), _fecha(pieza.desde)]), style: textos.bodySmall),
                   Rodado((v.datos.km - pieza.kmDesde).clamp(0, 1 << 31), pieza.vidaUtilKm),
                   if (ref.watch(sesionProvider)?.editaFlota ?? false) Text(_costo(pieza, v.datos.km), style: textos.titleSmall),
                 ],
@@ -628,7 +629,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
             if (t.tarea case final x?) trDato(x) else _tipos[t.tipo] ?? tr('Trabajo'),
             if (t.resultado == 'rechazado') tr('rechazado'),
           ].join(', '),
-          [_fecha(t.realizadoEn), '${miles(t.km)} km', ?quienFue(t.quien)].join(', '),
+          [_fecha(t.realizadoEn), conUnidad(t.km), ?quienFue(t.quien)].join(', '),
           t.fotos,
           linea: t != trabajos.last,
           notas: t.observaciones,
@@ -710,7 +711,7 @@ class _Flotante extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const ShapeDecoration(color: Colores.superficie, shape: StadiumBorder(), shadows: Medidas.sombraFlotante),
+    decoration: ShapeDecoration(color: Colores.superficie, shape: const StadiumBorder(), shadows: Medidas.sombraFlotante),
     child: Material(type: MaterialType.transparency, shape: const StadiumBorder(), clipBehavior: Clip.antiAlias, child: child),
   );
 }
@@ -740,7 +741,7 @@ class _Selector extends StatelessWidget {
                 child: Text(
                   nombre,
                   textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: id == elegida ? Colors.white : Colores.tinta),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: id == elegida ? Colores.sobreTinta : Colores.tinta),
                 ),
               ),
             ),
@@ -756,7 +757,6 @@ Future<void> registrarKm(BuildContext context, FlotaResult vehiculo) async {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colores.superficie,
     builder: (_) => _FormularioKm(vehiculo),
   );
 }
@@ -812,20 +812,20 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
         () => _error = _recorrido ? tr('Escriba los kilómetros que recorrió.') : tr('Escriba el kilometraje que marca el tablero.'),
       );
     }
-    if (_recorrido && escrito > 5000 && !_confirmarMucho) {
+    if (_recorrido && aKm(escrito) > 5000 && !_confirmarMucho) {
       return setState(() {
         _confirmarMucho = true;
         _error = tr('Son muchos kilómetros para un recorrido. Si es el total del tablero, elija esa opción. Si está bien, guárdelo.');
       });
     }
-    final km = _recorrido ? v.km + escrito : escrito;
+    final km = _recorrido ? aKm(aUnidad(v.km) + escrito) : leerKm(_texto.text, antes: v.km)!;
     final horas = int.tryParse(_horas.text);
     final menosHoras = horas != null && horas < (v.horas ?? 0);
     final menor = km < v.km || menosHoras;
     if (menor && !_confirmarMenor) {
       return setState(() {
         _confirmarMenor = true;
-        final actual = km < v.km ? '${miles(v.km)} km' : tr('{0} horas de motor', [miles(v.horas!)]);
+        final actual = km < v.km ? conUnidad(v.km) : tr('{0} horas de motor', [miles(v.horas!)]);
         _error = tr('Es menor que el actual, {0}. Revise el número. Si está bien, guárdelo y el taller lo revisará.', [actual]);
       });
     }
@@ -842,7 +842,7 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
           soloLocal: {'por_revisar': menor, 'creado_por': usuario.usuarioId},
         ),
       ],
-      titulo: tr('Kilometraje {0}', [miles(km)]),
+      titulo: tr('Kilometraje {0}', [conUnidad(km)]),
       detalle: placa(v.placa),
     );
     espacio.motor.sincronizar().ignore();
@@ -867,7 +867,7 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
         children: [
           Text(tr('Kilometraje de {0}', [placa(widget.vehiculo.placa)]), style: textos.titleLarge),
           const SizedBox(height: 4),
-          Text(tr('El último es {0} km.', [miles(widget.vehiculo.km)]), style: textos.bodySmall),
+          Text(tr('El último es {0} km.', [distancia(widget.vehiculo.km)]), style: textos.bodySmall),
           const SizedBox(height: 16),
           Opciones(opciones: {false: tr('Total del tablero'), true: tr('Solo lo recorrido')}, elegida: _recorrido, alElegir: _elegir),
           const SizedBox(height: 16),
@@ -880,12 +880,12 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
             onChanged: _alEscribir,
-            decoration: InputDecoration(prefixText: _recorrido ? '+ ' : null, suffixText: 'km'),
+            decoration: InputDecoration(prefixText: _recorrido ? '+ ' : null, suffixText: siglaDistancia),
           ),
           if (_recorrido) ...[
             const SizedBox(height: 8),
             Text(
-              tr('Queda en {0} km.', [miles(widget.vehiculo.km + (int.tryParse(_texto.text) ?? 0))]),
+              tr('Queda en {0} km.', [miles(aUnidad(widget.vehiculo.km) + (int.tryParse(_texto.text) ?? 0))]),
               key: const Key('total'),
               style: textos.titleMedium,
             ),

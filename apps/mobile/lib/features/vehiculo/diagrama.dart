@@ -142,12 +142,12 @@ class _Pintor extends CustomPainter {
   final Rect? resaltada;
   final String? pieza;
 
-  static final _carroceria = Paint()..color = Colores.superficie;
-  static final _contorno = Paint()
+  final _carroceria = Paint()..color = Colores.superficie;
+  final _contorno = Paint()
     ..color = Colores.lineaDibujo
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.5;
-  static final _estructura = Paint()..color = Colores.lineaDibujo;
+  final _estructura = Paint()..color = Colores.lineaDibujo;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -293,7 +293,7 @@ class _Pintor extends CustomPainter {
     }
     if (llanta) {
       final labrado = Paint()
-        ..color = e == Estado.verde ? const Color(0xFF6FCF87) : Colors.white.withValues(alpha: .35)
+        ..color = e == Estado.verde ? Colores.labrado : Colors.white.withValues(alpha: .35)
         ..strokeWidth = 2;
       for (final dx in const [9.0, 19.0]) {
         canvas.drawLine(Offset(r.left + dx, r.top + 5), Offset(r.left + dx, r.bottom - 5), labrado);
@@ -326,9 +326,17 @@ class _Pintor extends CustomPainter {
     }
   }
 
+  final _oscuro = temaOscuro;
+
   @override
   bool shouldRepaint(_Pintor o) =>
-      o.escala != escala || o.origen != origen || o.resaltada != resaltada || o.pieza != pieza || o.tipo != tipo || !_iguales(o.estados);
+      o._oscuro != _oscuro ||
+      o.escala != escala ||
+      o.origen != origen ||
+      o.resaltada != resaltada ||
+      o.pieza != pieza ||
+      o.tipo != tipo ||
+      !_iguales(o.estados);
 
   bool _iguales(Map<String, Estado> o) => o.length == estados.length && o.entries.every((x) => estados[x.key] == x.value);
 }

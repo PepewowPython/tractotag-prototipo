@@ -1,34 +1,54 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/idioma.dart';
 
+/// Lo pone la app antes de dibujar, según el ajuste de la persona (RF-48).
+bool temaOscuro = false;
+
 /// Colores, letras y medidas de docs/identidad-visual.md. Las pantallas usan estos nombres, no valores sueltos.
 abstract final class Colores {
-  static const tinta = Color(0xFF1B1F1D);
-  static const tintaSuave = Color(0xFF3A423E);
-  static const textoSecundario = Color(0xFF56605B);
-  static const bordeCampo = Color(0xFF7A837D);
-  static const borde = Color(0xFFD7DBD8);
-  static const seleccion = Color(0xFFE3E6E3);
-  static const lineaDibujo = Color(0xFFB4BBB6);
-  static const fondo = Color(0xFFF4F5F2);
-  static const superficie = Color(0xFFFFFFFF);
-  static const marca = Color(0xFF1F4FD1);
+  static Color _segun(int claro, int oscuro) => Color(temaOscuro ? oscuro : claro);
+
+  static Color get tinta => _segun(0xFF1B1F1D, 0xFFF1F3F1);
+
+  /// Lo que se escribe encima de [tinta].
+  static Color get sobreTinta => _segun(0xFFFFFFFF, 0xFF1B1F1D);
+  static Color get tintaSuave => _segun(0xFF3A423E, 0xFFC9D0CC);
+  static Color get textoSecundario => _segun(0xFF56605B, 0xFFAAB4AE);
+  static Color get bordeCampo => _segun(0xFF7A837D, 0xFF8A948E);
+  static Color get borde => _segun(0xFFD7DBD8, 0xFF363D39);
+  static Color get seleccion => _segun(0xFFE3E6E3, 0xFF2D332F);
+  static Color get lineaDibujo => _segun(0xFFB4BBB6, 0xFF59625D);
+  static Color get fondo => _segun(0xFFF4F5F2, 0xFF1F2421);
+  static Color get superficie => _segun(0xFFFFFFFF, 0xFF161917);
+  static Color get marca => _segun(0xFF1F4FD1, 0xFF8FB0FF);
+  static Color get error => _segun(0xFF9A3412, 0xFFFFB4A2);
+
+  /// El labrado de una llanta al día, sobre [tinta].
+  static Color get labrado => _segun(0xFF6FCF87, 0xFF2F7D43);
+
+  // Iguales en los dos temas: el encabezado del ingreso y el logo sobre él.
+  static const noche = Color(0xFF1B1F1D);
+  static const nocheSuave = Color(0xFF3A423E);
   static const marcaClara = Color(0xFF8FB0FF);
 }
 
 /// Estado de mantenimiento (RN-06). El color siempre va con [icono] y [texto].
 enum EstadoMantenimiento {
-  verde('Al día', Icons.check, Color(0xFFE6F4EA), Color(0xFF1F5C30), Color(0xFF2F7D43)),
-  amarillo('Próxima', Icons.schedule, Color(0xFFFFF4CC), Color(0xFF7A4F0A), Color(0xFFB7791F)),
-  rojo('Vencida', Icons.warning_amber_rounded, Color(0xFFFDE2DD), Color(0xFF9A3412), Color(0xFFC2410C));
+  verde('Al día', Icons.check, (0xFFE6F4EA, 0xFF1B3523), (0xFF1F5C30, 0xFF9BDCAE), Color(0xFF2F7D43)),
+  amarillo('Próxima', Icons.schedule, (0xFFFFF4CC, 0xFF3D3010), (0xFF7A4F0A, 0xFFF5D27A), Color(0xFFB7791F)),
+  rojo('Vencida', Icons.warning_amber_rounded, (0xFFFDE2DD, 0xFF46211A), (0xFF9A3412, 0xFFFFB4A2), Color(0xFFC2410C));
 
-  const EstadoMantenimiento(this._texto, this.icono, this.fondo, this.sobreFondo, this.borde);
+  const EstadoMantenimiento(this._texto, this.icono, this._fondo, this._sobreFondo, this.borde);
 
   final String _texto;
   String get texto => tr(_texto);
   final IconData icono;
-  final Color fondo;
-  final Color sobreFondo;
+  final (int, int) _fondo;
+  final (int, int) _sobreFondo;
+  Color get fondo => Colores._segun(_fondo.$1, _fondo.$2);
+  Color get sobreFondo => Colores._segun(_sobreFondo.$1, _sobreFondo.$2);
+
+  /// El mismo en los dos temas: lleva encima marcas blancas.
   final Color borde;
 }
 
@@ -48,18 +68,20 @@ abstract final class Medidas {
 }
 
 /// El dato que se está escribiendo, cuando la pantalla pide uno solo.
-const cifraGrande = TextStyle(fontFamily: 'SpaceGrotesk', fontSize: 30, fontWeight: FontWeight.w700, color: Colores.tinta);
+TextStyle get cifraGrande => TextStyle(fontFamily: 'SpaceGrotesk', fontSize: 30, fontWeight: FontWeight.w700, color: Colores.tinta);
 
 ThemeData temaTractotag() {
   const titulos = 'SpaceGrotesk';
-  const esquema = ColorScheme.light(
+  final esquema = (temaOscuro ? const ColorScheme.dark() : const ColorScheme.light()).copyWith(
     primary: Colores.tinta,
+    onPrimary: Colores.sobreTinta,
     secondary: Colores.marca,
+    surface: Colores.superficie,
     onSurface: Colores.tinta,
     onSurfaceVariant: Colores.textoSecundario,
     outline: Colores.bordeCampo,
     outlineVariant: Colores.borde,
-    error: Color(0xFF9A3412),
+    error: Colores.error,
   );
   final formaBoton = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Medidas.radioTarjeta));
   const textoBoton = TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600);
@@ -139,6 +161,7 @@ ThemeData temaTractotag() {
         ),
       ),
     ),
-    dividerTheme: const DividerThemeData(color: Colores.borde, space: 1, thickness: 1),
+    dividerTheme: DividerThemeData(color: Colores.borde, space: 1, thickness: 1),
+    bottomSheetTheme: BottomSheetThemeData(backgroundColor: Colores.superficie),
   );
 }

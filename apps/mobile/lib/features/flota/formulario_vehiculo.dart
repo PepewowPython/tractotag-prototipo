@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/distancia.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
@@ -70,7 +71,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
     FocusManager.instance.primaryFocus?.unfocus();
     final p = _placa.text.trim();
     final anio = int.tryParse(_anio.text);
-    final km = int.tryParse(_km.text);
+    final km = leerKm(_km.text);
     final nuevo = widget.id == null;
     final error = !RegExp(r'^[A-Z0-9]{5,7}$').hasMatch(p)
         ? tr('La placa tiene entre 5 y 7 letras o números.')
@@ -333,7 +334,7 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
               onChanged: limpiar,
-              decoration: const InputDecoration(suffixText: 'km'),
+              decoration: InputDecoration(suffixText: siglaDistancia),
             ),
           ),
         if (!nuevo && _tipo != 'remolque' && !(ref.watch(sesionProvider)?.individual ?? false))

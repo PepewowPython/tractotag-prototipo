@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/distancia.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
@@ -65,7 +66,7 @@ class _PantallaNovedadState extends ConsumerState<PantallaNovedad> {
     final usuario = ref.read(sesionProvider)!.usuarioId;
     final espacio = await ref.read(espacioProvider.future);
     final ahora = DateTime.now().toUtc().toIso8601String();
-    final km = int.tryParse(_km.text);
+    final km = leerKm(_km.text, antes: v.km);
     final id = nuevoId();
     await espacio.base.guardar(
       [
@@ -210,7 +211,7 @@ class _PantallaNovedadState extends ConsumerState<PantallaNovedad> {
             controller: _km,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
-            decoration: InputDecoration(suffixText: 'km', hintText: tr('El último es {0}', [miles(v.km)])),
+            decoration: InputDecoration(suffixText: siglaDistancia, hintText: tr('El último es {0}', [distancia(v.km)])),
           ),
         ),
       ],

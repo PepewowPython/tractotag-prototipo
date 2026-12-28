@@ -64,6 +64,7 @@ make api            # API en localhost:3000 (después de make db)
 make demo           # más vehículos, historial y vencimientos ficticios
 make piloto         # tiempo de registro y errores de sincronización, por empresa
 make cuentas        # prueba, pagos y quién debe; make pago y make anual anotan lo que pagan
+make probar-correo PARA=alguien@correo.com   # manda un correo de verdad con SMTP_URL de .env
 make psql           # consola como la API (usuario tt_api, pasa por Row Level Security)
 make db-reiniciar   # borra todo y vuelve a empezar
 make verificar-db   # la misma verificación de la base que corre CI

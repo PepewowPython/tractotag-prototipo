@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/distancia.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
@@ -73,10 +74,10 @@ Map<String, (String, String)> get lugares => {
 String cadaCuanto(PlantillasTareaData p) {
   if (p.disparador?.startsWith('cambio:') ?? false) {
     final lugar = enFrase(lugares[p.disparador!.substring(7)]?.$1 ?? tr('la pieza'));
-    return tr('A los {0} km de cambiar: {1}', [miles(p.kmTrasDisparo ?? 0), lugar]);
+    return tr('A los {0} km de cambiar: {1}', [distancia(p.kmTrasDisparo ?? 0), lugar]);
   }
   final partes = [
-    if (p.intervaloKm != null) '${miles(p.intervaloKm!)} km',
+    if (p.intervaloKm != null) conUnidad(p.intervaloKm!),
     if (p.intervaloDias != null) tr('{0} días', [p.intervaloDias]),
     if (p.intervaloHoras != null) tr('{0} horas', [p.intervaloHoras]),
   ];
@@ -222,7 +223,7 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
   Future<void> _guardar() async {
     final a = _antes;
     final porCambio = a?.disparador != null;
-    final km = int.tryParse(_km.text);
+    final km = leerKm(_km.text, antes: porCambio ? a?.kmTrasDisparo : a?.intervaloKm);
     final dias = int.tryParse(_dias.text);
     final horas = int.tryParse(_horas.text);
     final aviso = int.tryParse(_aviso.text);
@@ -270,7 +271,8 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
       }
       _antes = p;
       _nombre.text = p.nombre;
-      _km.text = '${(p.disparador == null ? p.intervaloKm : p.kmTrasDisparo) ?? ''}';
+      final km = p.disparador == null ? p.intervaloKm : p.kmTrasDisparo;
+      _km.text = km == null ? '' : '${aUnidad(km)}';
       _dias.text = '${p.intervaloDias ?? ''}';
       _horas.text = '${p.intervaloHoras ?? ''}';
       _aviso.text = '${p.avisoPct}';
@@ -338,7 +340,7 @@ class _FormularioPlantillaState extends ConsumerState<FormularioPlantilla> {
             ],
           ),
         ),
-        numero(porCambio ? tr('Kilómetros después del cambio') : tr('Cada cuántos kilómetros'), 'intervalo-km', _km, 'km'),
+        numero(porCambio ? tr('Kilómetros después del cambio') : tr('Cada cuántos kilómetros'), 'intervalo-km', _km, siglaDistancia),
         if (!porCambio) numero(tr('O cada cuántos días'), 'intervalo-dias', _dias, tr('días')),
         if (!porCambio) numero(tr('O cada cuántas horas de motor'), 'intervalo-horas', _horas, tr('horas')),
         numero(tr('Avisar cuando falte'), 'aviso', _aviso, '%'),
@@ -381,6 +383,7 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
 
   Future<void> _guardar() async {
     final a = _antes;
+    final dura = leerKm(_dura.text, antes: a?.vidaUtilKm);
     final nombre = _nombre.text.trim();
     final error = nombre.isEmpty
         ? tr('Escriba el nombre.')
@@ -394,7 +397,7 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
     if (error != null) return;
     final datos = <String, Object?>{
       if (nombre != a?.nombre) 'nombre': nombre,
-      if (int.tryParse(_dura.text) != a?.vidaUtilKm) 'vida_util_km': int.tryParse(_dura.text),
+      if (dura != a?.vidaUtilKm) 'vida_util_km': dura,
       if (a != null && _activo != a.activo) 'activo': _activo,
       if (a == null) ...{'codigo': _codigo(nombre, 20), 'sistema': lugares[_lugar]!.$2, 'tipo_posicion': _lugar},
     };
@@ -412,7 +415,7 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
       _antes = t;
       _nombre.text = t.nombre;
       _activo = t.activo;
-      _dura.text = '${t.vidaUtilKm ?? ''}';
+      _dura.text = t.vidaUtilKm == null ? '' : '${aUnidad(t.vidaUtilKm!)}';
     }
     final a = _antes;
     return Formulario(
@@ -443,7 +446,7 @@ class _FormularioTipoState extends ConsumerState<FormularioTipo> {
               FilteringTextInputFormatter.deny(RegExp('^0')),
               LengthLimitingTextInputFormatter(7),
             ],
-            decoration: InputDecoration(suffixText: 'km', helperText: tr('Con esto se comparan las marcas y se avisa')),
+            decoration: InputDecoration(suffixText: siglaDistancia, helperText: tr('Con esto se comparan las marcas y se avisa')),
           ),
         ),
         if (a == null)

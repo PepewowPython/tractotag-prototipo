@@ -1,6 +1,6 @@
 # Tractotag — Diagrama entidad-relación
 
-Generado desde la base con `make diagrama-er`: no se edita a mano. Son 28 tablas del esquema `tt`. Qué guarda cada una y sus reglas están en el [modelo de datos](modelo-de-datos.md); los demás diagramas, en [diagramas](diagramas.md).
+Generado desde la base con `make diagrama-er`: no se edita a mano. Son 29 tablas del esquema `tt`. Qué guarda cada una y sus reglas están en el [modelo de datos](modelo-de-datos.md); los demás diagramas, en [diagramas](diagramas.md).
 
 - **PK** es llave primaria y **FK**, llave foránea. "Opcional" es que puede quedar vacío.
 - Una tabla dibujada sin campos tiene los suyos en otro grupo.
@@ -14,6 +14,7 @@ La empresa es la raíz: todo lo demás le pertenece.
 erDiagram
   dispositivos |o--o{ refresh_tokens : "dispositivo_id"
   empresas ||--o{ usuarios : "empresa_id"
+  usuarios |o--o{ codigos_correo : "usuario_id"
   usuarios ||--o{ dispositivos : "usuario_id"
   usuarios |o--o{ empresas : "comparte_desgaste_por"
   usuarios ||--o{ refresh_tokens : "usuario_id"
@@ -73,6 +74,17 @@ erDiagram
     timestamptz usado_en "opcional"
     timestamptz revocado_en "opcional"
     timestamptz creado_en
+  }
+  codigos_correo {
+    uuid id PK
+    uuid pedido
+    text correo
+    text motivo
+    uuid usuario_id FK "opcional"
+    text codigo "opcional"
+    int4 fallos
+    timestamptz creado_en
+    timestamptz cerrado_en "opcional"
   }
 ```
 

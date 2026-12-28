@@ -15,6 +15,7 @@ import '../../core/platform/cuenta_google.dart';
 import '../cuenta/pantalla_por_enviar.dart';
 import '../../core/idioma.dart';
 import '../cuenta/elegir_idioma.dart';
+import 'campo_codigo.dart' show pareceCorreo;
 
 class PantallaIngreso extends ConsumerStatefulWidget {
   const PantallaIngreso({super.key});
@@ -67,6 +68,14 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
     }
   });
 
+  Future<void> _recuperar() async {
+    final correo = _usuario.text.trim();
+    final cambiada = await context.push<String>('/recuperar', extra: pareceCorreo(correo) ? correo : null);
+    if (cambiada == null || !mounted) return;
+    _usuario.text = cambiada;
+    _clave.clear();
+  }
+
   Future<void> _entrar(String? incompleto, Future<void> Function() abrir) async {
     final falta = incompleto ?? (_acepta ? null : tr('Para entrar debe aceptar la política de tratamiento de datos.'));
     setState(() {
@@ -95,6 +104,7 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
+    final ofrece = ref.watch(ofreceProvider).value;
     return Scaffold(
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
@@ -148,8 +158,12 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Text(tr('Si la olvidó, pida una nueva al administrador de su empresa.'), style: textos.bodySmall),
+                          if (ofrece?.correo ?? false)
+                            TextButton(onPressed: _enviando ? null : _recuperar, child: Text(tr('Olvidé mi contraseña')))
+                          else ...[
+                            const SizedBox(height: 8),
+                            Text(tr('Si la olvidó, pida una nueva al administrador de su empresa.'), style: textos.bodySmall),
+                          ],
                           const SizedBox(height: 8),
                           CheckboxListTile(
                             key: const Key('politica'),
@@ -182,7 +196,7 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                               ),
                             ),
                           ],
-                          if (ref.watch(sesionProvider) == null && (ref.watch(registroAbiertoProvider).value ?? false)) ...[
+                          if (ref.watch(sesionProvider) == null && (ofrece?.registro ?? false)) ...[
                             const SizedBox(height: 12),
                             SizedBox(
                               width: double.infinity,
@@ -216,7 +230,7 @@ class Portada extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     height: 176 + MediaQuery.paddingOf(context).top,
     width: double.infinity,
-    color: Colores.tinta,
+    color: Colores.noche,
     child: Stack(
       children: [
         const Positioned(
@@ -224,7 +238,7 @@ class Portada extends StatelessWidget {
           top: 12,
           child: CustomPaint(
             size: Size.square(300),
-            painter: Simbolo(negativo: true, cuerpo: Colores.tintaSuave),
+            painter: Simbolo(negativo: true, cuerpo: Colores.nocheSuave),
           ),
         ),
         // Solo hay a dónde volver si la sesión venció y el usuario vino desde otra pantalla.

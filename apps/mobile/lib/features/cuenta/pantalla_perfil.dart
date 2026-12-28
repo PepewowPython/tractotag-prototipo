@@ -13,7 +13,6 @@ import '../../core/domain/vencimientos.dart' show placa;
 import 'actualizacion.dart';
 import 'pantalla_por_enviar.dart';
 import '../../core/idioma.dart';
-import 'elegir_idioma.dart';
 
 Map<String, String> get _roles => {
   'conductor': tr('Conductor'),
@@ -100,7 +99,7 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
                 ],
               ),
             ),
-            const Divider(thickness: 8, height: 8, color: Colores.fondo),
+            Divider(thickness: 8, height: 8, color: Colores.fondo),
             if (ref.watch(actualizacionProvider).value != null)
               const Padding(padding: EdgeInsets.fromLTRB(Medidas.margen, Medidas.margen, Medidas.margen, 0), child: AvisoActualizacion()),
             if (demo) ...[
@@ -160,11 +159,7 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
                 alTocar: () => context.push('/datos-desgaste'),
                 child: _Enlace(tr('Datos de desgaste'), tr('Decidir si se comparten promedios')),
               ),
-            Fila(
-              key: const Key('idioma'),
-              alTocar: () => elegirIdioma(context, ref),
-              child: _Enlace(tr('Idioma'), ref.watch(idiomaProvider).nombre),
-            ),
+            Fila(alTocar: () => context.push('/configuracion'), child: _Enlace(tr('Configuración'), tr('Idioma, tema, letra y distancia'))),
             // Quien se registró con Google no tiene una contraseña de Tractotag.
             if (!(s.individual && s.conGoogle))
               Fila(alTocar: () => context.push('/clave'), child: _Enlace(tr('Contraseña'), tr('Cambiarla'))),

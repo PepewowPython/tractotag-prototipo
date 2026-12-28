@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app/proveedores.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
+import 'core/ajustes.dart';
 import 'core/avisos/segundo_plano.dart';
 import 'core/idioma.dart';
 import 'core/network/cliente_api.dart';
@@ -30,6 +33,7 @@ Future<void> iniciar({Camara? camara}) async {
   });
   final boveda = BovedaSegura();
   await cargarIdioma(boveda, abierta: true);
+  ajustes = await Ajustes.leer(boveda);
   final almacen = await AlmacenSesion.abrir(boveda);
   if (!modoDemo) await prepararSegundoPlano();
   runApp(
@@ -44,28 +48,76 @@ Future<void> iniciar({Camara? camara}) async {
   );
 }
 
-class AppTractotag extends ConsumerWidget {
+class AppTractotag extends ConsumerStatefulWidget {
   const AppTractotag({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Los textos no dependen del contexto: al cambiar de idioma se vuelve a dibujar todo, sin perder lo que se estaba escribiendo.
-    ref.listen(idiomaProvider, (_, _) {
+  ConsumerState<AppTractotag> createState() => _AppTractotagState();
+}
+
+class _AppTractotagState extends ConsumerState<AppTractotag> {
+  Object? _dibujado;
+
+  @override
+  Widget build(BuildContext context) {
+    final idioma = ref.watch(idiomaProvider);
+    final a = ref.watch(ajustesProvider);
+    temaOscuro = switch (a.tema) {
+      Tema.claro => false,
+      Tema.oscuro => true,
+      Tema.celular => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+    };
+    // Los textos, los colores y las distancias no dependen del contexto: al cambiar un ajuste se vuelve a dibujar todo, sin perder lo
+    // que se estaba escribiendo.
+    final ahora = (idioma, a, temaOscuro);
+    if (_dibujado != null && _dibujado != ahora) {
       void redibujar(Element e) {
         e.markNeedsBuild();
         e.visitChildren(redibujar);
       }
 
       (context as Element).visitChildren(redibujar);
-    });
+    }
+    _dibujado = ahora;
     return MaterialApp.router(
       title: 'Tractotag',
       debugShowCheckedModeBanner: false,
       theme: temaTractotag(),
-      locale: ref.watch(idiomaProvider).region,
+      themeAnimationDuration: Duration.zero,
+      locale: idioma.region,
       supportedLocales: [for (final i in Idioma.values) i.region],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: ref.watch(routerProvider),
+      builder: (context, pantalla) => _ConLetra(a.letra, child: pantalla!),
+    );
+  }
+}
+
+/// Aplica el tamaño de letra elegido, y los íconos de la barra del celular según el tema.
+class _ConLetra extends StatelessWidget {
+  const _ConLetra(this.letra, {required this.child});
+  final Letra letra;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final medios = MediaQuery.of(context);
+    final delCelular = medios.textScaler.scale(16) / 16;
+    final iconos = temaOscuro ? Brightness.light : Brightness.dark;
+    return MediaQuery(
+      data: letra == Letra.normal
+          ? medios
+          : medios.copyWith(textScaler: TextScaler.linear(max(delCelular, min(Letra.maximo, delCelular * letra.factor)))),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: iconos,
+          statusBarBrightness: temaOscuro ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: Colores.superficie,
+          systemNavigationBarIconBrightness: iconos,
+        ),
+        child: child,
+      ),
     );
   }
 }

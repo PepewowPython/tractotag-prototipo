@@ -51,7 +51,7 @@ class BotonIdioma extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => TextButton.icon(
     key: const Key('idioma'),
-    style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colores.tinta, minimumSize: const Size(48, 48)),
+    style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colores.noche, minimumSize: const Size(48, 48)),
     onPressed: () => elegirIdioma(context, ref),
     icon: const Icon(Icons.language),
     label: Text(ref.watch(idiomaProvider).nombre),

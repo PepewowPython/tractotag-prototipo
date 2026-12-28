@@ -8,9 +8,11 @@ import '../demo/pantalla_reporte_demo.dart';
 import '../features/admin/catalogo.dart';
 import '../features/admin/usuarios.dart';
 import '../features/auth/pantalla_ingreso.dart';
+import '../features/auth/pantalla_recuperar.dart';
 import '../features/auth/pantalla_registro.dart';
 import '../features/cuenta/pantalla_borrar.dart';
 import '../features/cuenta/pantalla_clave.dart';
+import '../features/cuenta/pantalla_configuracion.dart';
 import '../features/cuenta/pantalla_datos_desgaste.dart';
 import '../features/cuenta/pantalla_plan.dart';
 import '../features/cuenta/pantalla_perfil.dart';
@@ -42,7 +44,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: almacen,
     redirect: (context, estado) {
       final s = almacen.actual;
-      final enIngreso = estado.matchedLocation == '/login' || estado.matchedLocation == '/registro';
+      final enIngreso = const {'/login', '/registro', '/recuperar'}.contains(estado.matchedLocation);
       if (estado.matchedLocation == '/politica') return null;
       if (s == null) return enIngreso ? null : '/login';
       if (enIngreso && !s.vencida) return '/flota';
@@ -53,6 +55,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/registro',
         builder: (_, s) => PantallaRegistro(google: s.extra as IdentidadGoogle?),
+      ),
+      GoRoute(
+        path: '/recuperar',
+        builder: (_, s) => PantallaRecuperar(correo: s.extra as String?),
       ),
       GoRoute(path: '/politica', builder: (_, _) => const PantallaPolitica()),
       StatefulShellRoute.indexedStack(
@@ -107,6 +113,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => PantallaReporteDemo(s.pathParameters['vehiculo']!, desde: s.uri.queryParameters['desde']),
       ),
       GoRoute(path: '/borrar-cuenta', builder: (_, _) => const PantallaBorrarCuenta()),
+      GoRoute(path: '/configuracion', builder: (_, _) => const PantallaConfiguracion()),
       GoRoute(path: '/clave', builder: (_, _) => const PantallaClave()),
       GoRoute(path: '/usuarios', builder: (_, _) => const PantallaUsuarios()),
       GoRoute(path: '/usuarios/nuevo', builder: (_, _) => const FormularioUsuario()),
@@ -156,7 +163,7 @@ class _Marco extends ConsumerWidget {
     return Scaffold(
       body: marco,
       bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(top: BorderSide(color: Colores.borde)),
         ),
         child: NavigationBar(

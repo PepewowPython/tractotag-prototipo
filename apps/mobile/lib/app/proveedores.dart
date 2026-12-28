@@ -26,6 +26,7 @@ import '../demo/demo.dart';
 import '../features/auth/sesion.dart';
 import '../features/cuenta/actualizacion.dart';
 import '../features/flota/resumen.dart';
+import '../core/ajustes.dart';
 import '../core/idioma.dart';
 
 export '../core/sync/espacio.dart';
@@ -59,6 +60,19 @@ class IdiomaElegido extends Notifier<Idioma> {
     idiomaActual = idioma;
     state = idioma;
     await ref.read(bovedaProvider).escribir('idioma', idioma.name);
+  }
+}
+
+/// Tema, letra y distancia (RF-48, RF-49). Quien arme textos con distancias fuera de una pantalla debe mirarlo para rehacerlos.
+final ajustesProvider = NotifierProvider<AjustesElegidos, Ajustes>(AjustesElegidos.new);
+
+class AjustesElegidos extends Notifier<Ajustes> {
+  @override
+  Ajustes build() => ajustes;
+
+  Future<void> cambiar(Ajustes a) async {
+    state = ajustes = a;
+    await a.guardar(ref.read(bovedaProvider));
   }
 }
 
@@ -175,6 +189,8 @@ final cuentaGoogleProvider = Provider<CuentaGoogle>((ref) => CuentaGoogleDelCelu
 final conductoresProvider = _consulta((b) => b.conductores().watch());
 final enganchesProvider = _consulta((b) => b.enganches().watch());
 
+typedef Ofrece = ({bool registro, bool correo});
+
 /// Lo que solo puede hacer el servidor y por eso necesita señal. Las pruebas lo reemplazan completo.
 class EnLinea {
   EnLinea(this._api);
@@ -194,12 +210,16 @@ class EnLinea {
   Future<void> registrar(Map<String, Object?> datos) => _api.registrar(datos);
   Future<void> registrarConGoogle(IdentidadGoogle quien, Map<String, Object?> cuenta) => _api.registrarConGoogle(quien, cuenta);
 
-  /// Si el servidor deja crear cuentas con contraseña. Sin señal no se ofrece.
-  Future<bool> registroAbierto() async {
+  Future<void> pedirCodigo(String correo, String motivo) => _api.pedirCodigo(correo, motivo);
+  Future<void> recuperar(String correo, String codigo, String nueva) => _api.recuperar(correo, codigo, nueva);
+
+  /// Si el servidor deja crear cuentas con contraseña y si envía códigos por correo. Sin señal no se ofrece nada.
+  Future<Ofrece> ofrece() async {
     try {
-      return (await _api.version())['registro_abierto'] == true;
+      final v = await _api.version();
+      return (registro: v['registro_abierto'] == true, correo: v['correo'] == true);
     } on Exception {
-      return false;
+      return (registro: false, correo: false);
     }
   }
 
@@ -246,10 +266,7 @@ final loQueSeBorraProvider = FutureProvider.autoDispose<LoQueSeBorra>(
   retry: (_, _) => null,
 );
 
-final registroAbiertoProvider = FutureProvider.autoDispose<bool>(
-  (ref) => ref.watch(enLineaProvider).registroAbierto(),
-  retry: (_, _) => null,
-);
+final ofreceProvider = FutureProvider.autoDispose<Ofrece>((ref) => ref.watch(enLineaProvider).ofrece(), retry: (_, _) => null);
 
 /// Qué decirle a la persona cuando algo en línea falla. null si no falló.
 Future<String?> intentar(Future<void> Function() accion) async {
@@ -366,6 +383,7 @@ final plantillaProvider = FutureProvider.family<Plantilla?, String?>((ref, confi
 /// La flota con su estado, lo más urgente primero.
 final flotaProvider = Provider<AsyncValue<List<VehiculoConEstado>>>((ref) {
   ref.watch(idiomaProvider);
+  ref.watch(ajustesProvider);
   final v = ref.watch(_vehiculosProvider);
   final t = ref.watch(_tareasProvider);
   final i = ref.watch(_inspeccionesProvider);

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/distancia.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
@@ -174,7 +175,7 @@ class FichaPieza extends ConsumerWidget {
                 if (ref.watch(sesionProvider)?.editaFlota ?? false) ...[
                   Text(p.costoCop == null ? tr('Sin precio') : pesos(p.costoCop!), style: cifraGrande),
                   if (p.costoCop != null && total >= 1000)
-                    Text(tr('{0} cada 1.000 km', [pesos(p.costoCop! * 1000 / total)]), style: textos.bodyMedium),
+                    Text(tr('{0} cada 1.000 km', [pesos(cadaMil(p.costoCop! * 1000 / total))]), style: textos.bodyMedium),
                   const SizedBox(height: 8),
                 ],
                 for (final (nombre, valor) in [
@@ -193,7 +194,7 @@ class FichaPieza extends ConsumerWidget {
                 Text(
                   puestas.isEmpty
                       ? tr('Todavía no se ha instalado.')
-                      : tr('Ha rodado {0} km. El celular guarda los últimos 12 meses.', [miles(total)]),
+                      : tr('Ha rodado {0} km. El celular guarda los últimos 12 meses.', [distancia(total)]),
                   style: textos.bodySmall,
                 ),
               ],
@@ -214,7 +215,7 @@ class FichaPieza extends ConsumerWidget {
                   ),
                   Text(
                     [
-                      '${miles(rodo(i))} km',
+                      conUnidad(rodo(i)),
                       if (i.motivoRetiro != null) tr('se retiró por {0}', [enFrase(tr(i.motivoRetiro!))]),
                     ].join(', '),
                     style: textos.bodySmall,

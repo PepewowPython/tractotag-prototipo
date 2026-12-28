@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/distancia.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
@@ -105,7 +106,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
     _guardando = true;
     final sale = d.sale;
     final existente = d.piezas.where((p) => p.codigo!.toUpperCase() == _escrito).firstOrNull;
-    final km = int.tryParse(_km.text);
+    final km = leerKm(_km.text, antes: v.km);
     final espacio = await ref.read(espacioProvider.future);
     final base = espacio.base;
     final error = sale != null && _motivo == null
@@ -119,9 +120,9 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
         : km == null || km <= 0
         ? tr('Escriba el kilometraje que marca el tablero.')
         : sale != null && km < sale.kmDesde
-        ? tr('La pieza que sale se instaló a los {0} km. El kilometraje no puede ser menor.', [miles(sale.kmDesde)])
+        ? tr('La pieza que sale se instaló a los {0} km. El kilometraje no puede ser menor.', [distancia(sale.kmDesde)])
         : _yaEstaba && km > v.km
-        ? tr('Va en {0} km. Si ya estaba puesto, se instaló antes de ese kilometraje.', [miles(v.km)])
+        ? tr('Va en {0} km. Si ya estaba puesto, se instaló antes de ese kilometraje.', [distancia(v.km)])
         : null;
     if (!mounted) return;
     setState(() {
@@ -219,7 +220,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
     }
     if (!_kmPuesto) {
       _kmPuesto = true;
-      _km.text = '${v.km}';
+      _km.text = '${aUnidad(v.km)}';
     }
     final sale = d.sale;
     final existente = d.piezas.where((p) => p.codigo!.toUpperCase() == _escrito).firstOrNull;
@@ -228,7 +229,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
         for (final p in d.piezas)
           if (p.placa == null && p.id != sale?.piezaId && p.codigo!.toUpperCase().contains(_escrito)) p,
     ];
-    final km = int.tryParse(_km.text);
+    final km = leerKm(_km.text, antes: v.km);
     void limpiar() => setState(() => _error = null);
 
     return Formulario(
@@ -247,7 +248,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
                     sale.codigo ?? tr('Sin código'),
                     ?sale.marca,
                     ?sale.referencia,
-                    tr('desde los {0} km', [miles(sale.kmDesde)]),
+                    tr('desde los {0} km', [distancia(sale.kmDesde)]),
                   ].join(', '),
             style: textos.bodyMedium,
           ),
@@ -404,7 +405,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
             onChanged: (_) => limpiar(),
-            decoration: const InputDecoration(suffixText: 'km'),
+            decoration: InputDecoration(suffixText: siglaDistancia),
           ),
         ),
         if (!_yaEstaba) Campo(tr('Fotos (opcional)'), CampoFotos(fotos: _fotos, alCambiar: (f) => setState(() => _fotos = f))),
@@ -413,7 +414,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: Aviso(
-                tr('Al enviarse se programa: {0}, a los {1} km.', [enFrase(trDato(x.nombre)), miles(km + x.kmTrasDisparo!)]),
+                tr('Al enviarse se programa: {0}, a los {1} km.', [enFrase(trDato(x.nombre)), distancia(km + x.kmTrasDisparo!)]),
                 icono: Icons.event_outlined,
               ),
             ),

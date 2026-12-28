@@ -8,6 +8,7 @@ import { JwtGuard } from './auth/jwt.guard';
 import { Publico } from './auth/sesion';
 import { ErroresFilter } from './comun/errores.filter';
 import { CONFIG, Config, leerConfig } from './config';
+import { CorreoService } from './correo/correo.service';
 import { DbService } from './db/db.service';
 import { ConectorService } from './conector/conector.service';
 import { McpController } from './conector/mcp.controller';
@@ -53,6 +54,7 @@ class HealthController {
   providers: [
     { provide: CONFIG, useValue: config },
     DbService,
+    CorreoService,
     AuthService,
     ConectorService,
     AlmacenService,

@@ -1066,8 +1066,7 @@ const ingles = <String, String>{
   'Entra: {0}': 'In: {0}',
   'atendida': 'resolved',
   'abierta': 'open',
-  '{0} km rodados': '{0} km used',
-  'suele durar {0} km': 'usually lasts {0} km',
+  '{0} rodados': '{0} used',
   'Historial de mantenimiento {0}': 'Maintenance history {0}',
   'Así se ve en la demostración. La app con servidor entrega este reporte en PDF o Excel, con las fotos.':
       'This is how it looks in the demo. The app with a server delivers this report as PDF or Excel, with the photos.',
@@ -1086,4 +1085,85 @@ const ingles = <String, String>{
   'Ver un aviso de ejemplo': 'See a sample notification',
   'Llega en 5 segundos, aunque salga de la app': 'It arrives in 5 seconds, even if you leave the app',
   'En la demostración no se borra ninguna cuenta.': 'The demo does not delete any account.',
+  'Escriba los 6 números que llegaron a su correo.': 'Enter the 6 digits sent to your email.',
+  'En la demostración no se envía nada: escriba 123456.': 'The demo does not send anything: enter 123456.',
+  'Vence en 15 minutos. Si no lo ve, revise el correo no deseado.':
+      'It expires in 15 minutes. If you do not see it, check your spam folder.',
+  'Enviar otro código': 'Send another code',
+  'Enviarme el código': 'Send me the code',
+  'Un momento…': 'One moment…',
+  'Así se cambia en la app real. La demostración no guardó nada.':
+      'This is how it is changed in the real app. The demo did not save anything.',
+  'Contraseña cambiada. Entre con la nueva.': 'Password changed. Sign in with the new one.',
+  'Recuperar la contraseña': 'Recover your password',
+  'Le enviamos un código a su correo. Si entra con su teléfono, pida una nueva al administrador de su empresa.':
+      'We will send a code to your email. If you sign in with your phone number, ask your company\'s administrator for a new password.',
+  'Si {0} tiene una cuenta, le llega un código en un momento. Se cierran sus sesiones en todos los celulares.':
+      'If {0} has an account, a code will arrive shortly. Your sessions on all phones will be closed.',
+  'Contraseña nueva, de {0} caracteres o más': 'New password, {0} characters or more',
+  'Olvidé mi contraseña': 'I forgot my password',
+  'Ver cómo se recupera la contraseña': 'See how the password is recovered',
+  'Enviamos un código a {0}. Escríbalo para crear la cuenta.': 'We sent a code to {0}. Enter it to create the account.',
+  'El código no es correcto o ya venció. Revíselo o pida otro.': 'The code is wrong or has expired. Check it or ask for another.',
+  'Vence en este millaje': 'Due at this mileage',
+  'Escriba cada cuántas millas, días u horas se hace.': 'Enter how often it is done, in miles, days or hours.',
+  'Se programa en toda la flota desde el millaje y la fecha de hoy.':
+      'It is scheduled across the fleet starting from today\'s mileage and date.',
+  'Millas después del cambio': 'Miles after the replacement',
+  'Cada cuántas millas': 'Every how many miles',
+  'Escriba el millaje que marca el tablero. Desde ahí se programan las tareas.':
+      'Enter the mileage shown on the dashboard. Tasks are scheduled from there.',
+  'Millaje': 'Mileage',
+  'Millaje (opcional)': 'Mileage (optional)',
+  'Escriba el millaje que marca el tablero.': 'Enter the mileage shown on the dashboard.',
+  'La pieza que sale se instaló a las {0} mi. El millaje no puede ser menor.':
+      'The old part was installed at {0} mi. The mileage cannot be lower.',
+  'Va en {0} mi. Si ya estaba puesto, se instaló antes de ese millaje.':
+      'It is at {0} mi. If it was already on, it was installed before that mileage.',
+  'Millaje al que se instaló': 'Mileage when it was installed',
+  'Escriba a qué millaje o en qué fecha vence.': 'Enter the mileage or date when it is due.',
+  'Actualizar millaje': 'Update mileage',
+  'Escriba las millas que recorrió.': 'Enter the miles driven.',
+  'Son muchas millas para un recorrido. Si es el total del tablero, elija esa opción. Si está bien, guárdelo.':
+      'That is a lot of miles for one trip. If it is the dashboard total, choose that option. If it is correct, save it.',
+  'Millaje {0}': 'Mileage {0}',
+  'Millaje guardado en el celular': 'Mileage saved on the phone',
+  'Millaje de {0}': 'Mileage of {0}',
+  'Ve solo su camión, anota el millaje y reporta novedades': 'Sees only their truck, notes the mileage and reports issues',
+  'A las {0} mi de cambiar: {1}': '{0} mi after replacing: {1}',
+  'desde las {0} mi': 'since {0} mi',
+  'Instalada a las {0} mi, {1}.': 'Installed at {0} mi, {1}.',
+  'Al enviarse se programa: {0}, a las {1} mi.': 'When sent, this is scheduled: {0}, at {1} mi.',
+  'Lleva {0} % de las {1} mi que suele durar': 'At {0}% of the {1} mi it usually lasts',
+  'Vuelva a apretar entre las 50 y las 100 mi.': 'Tighten again after 50 to 100 mi.',
+  'Con la rosca limpia y seca. Vuelva a apretar entre las 50 y las 100 mi.': 'With clean, dry threads. Tighten again after 50 to 100 mi.',
+  'Algunos tornillos son de rosca izquierda, marcados con L. Vuelva a apretar entre las 50 y las 100 mi.':
+      'Some bolts have left-hand threads, marked with an L. Tighten again after 50 to 100 mi.',
+  'Cada 500.000 mi': 'Every 500,000 mi',
+  'Las millas de aceite son de un tercero; las válvulas, de Cummins. Refrigerante: 250.000 mi o 48 meses.':
+      'The oil miles are from a third party; the valves, from Cummins. Coolant: 250,000 mi or 48 months.',
+  'Las millas de aceite son de un tercero. Desde 2010 usa el filtro LF14000NN.':
+      'The oil miles are from a third party. Since 2010 it uses the LF14000NN filter.',
+  'La primera a las 60.000 mi y luego cada 300.000 mi': 'The first at 60,000 mi and then every 300,000 mi',
+  'El plan de 2025 permite 60.000 mi en carretera; en trabajo pesado, 25.000.':
+      'The 2025 plan allows 60,000 mi on the highway; in heavy work, 25,000.',
+  'La primera a las 150.000 mi y luego cada 310.000 mi': 'The first at 150,000 mi and then every 310,000 mi',
+  'Configuración': 'Settings',
+  'Idioma, tema, letra y distancia': 'Language, theme, text and distance',
+  'Tema': 'Theme',
+  'Claro': 'Light',
+  'Oscuro': 'Dark',
+  'Como el celular': 'Same as phone',
+  'El claro se lee mejor al sol. El oscuro cansa menos de noche.':
+      'Light is easier to read in the sun. Dark is easier on the eyes at night.',
+  'Tamaño de la letra': 'Text size',
+  'Normal': 'Normal',
+  'Grande': 'Large',
+  'Muy grande': 'Extra large',
+  'Se suma al tamaño que ya tiene en su celular.': 'It adds to the size already set on your phone.',
+  'Distancia': 'Distance',
+  'Kilómetros': 'Kilometers',
+  'Millas': 'Miles',
+  'Elija la que marca el tablero. Solo cambia en este celular; los reportes en PDF y Excel siguen en kilómetros.':
+      'Choose the one your dashboard shows. It only changes on this phone; PDF and Excel reports stay in kilometers.',
 };

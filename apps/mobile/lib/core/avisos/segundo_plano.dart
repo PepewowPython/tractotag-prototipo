@@ -14,6 +14,7 @@ import '../platform/boveda.dart';
 import '../sync/espacio.dart';
 import '../sync/motor_sync.dart';
 import 'avisos.dart';
+import '../ajustes.dart';
 import '../idioma.dart';
 
 const _revisar = 'revisar';
@@ -123,6 +124,7 @@ Future<bool> _pedirALaAbierta() async {
 Future<void> _hacerlo() async {
   final boveda = BovedaSegura();
   await cargarIdioma(boveda);
+  ajustes = await Ajustes.leer(boveda);
   final almacen = await AlmacenSesion.abrir(boveda);
   final s = almacen.actual;
   if (s == null) return;

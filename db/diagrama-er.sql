@@ -7,7 +7,7 @@
 
 CREATE TEMP TABLE grupo (orden int, titulo text, detalle text, tablas text[]);
 INSERT INTO grupo VALUES
-  (1, 'Organización y acceso', 'La empresa es la raíz: todo lo demás le pertenece.', '{empresas,usuarios,dispositivos,refresh_tokens}'),
+  (1, 'Organización y acceso', 'La empresa es la raíz: todo lo demás le pertenece.', '{empresas,usuarios,dispositivos,refresh_tokens,codigos_correo}'),
   (2, 'Flota', 'Cada vehículo toma sus posiciones de la configuración de ejes.', '{configuraciones,vehiculos,posiciones,acoples,lecturas_km,reportes}'),
   (3, 'Catálogo y piezas', 'Una pieza se monta en una posición mediante una instalación, que guarda desde y hasta cuándo.', '{tipos_pieza,plantillas_tarea,proveedores,piezas,instalaciones}'),
   (4, 'Mantenimiento', 'La tarea es lo que hay que hacer; la intervención, lo que se hizo.', '{tareas_programadas,intervenciones,novedades,fotos}'),

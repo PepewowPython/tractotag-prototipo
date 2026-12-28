@@ -437,3 +437,20 @@ Cada decisión técnica importante queda aquí con su contexto, lo que se descar
 **Alternativas descartadas.** Calcularlo en la API: un error o un acceso indebido podría cambiar lo cobrado. Cobrar al agregar cada vehículo: muchos pagos pequeños. Bloquear la cuenta completa: deja a la empresa sin su historial de mantenimiento.
 
 **Consecuencias.** Anotar pagos a mano sirve para pocos clientes. El siguiente paso es una pasarela con PSE, que tampoco dejaría datos bancarios en Tractotag. Faltan la facturación y confirmar el IVA con el contador.
+
+## ADR 029 — El correo sale por SMTP y se confirma con un código
+
+**Estado.** El dueño del proyecto pidió elegir la mejor opción el 27 de diciembre de 2026. La propuso Claude y falta que el dueño la confirme al abrir la cuenta.
+
+**Contexto.** El registro no se puede abrir sin comprobar el correo, y quien tiene una cuenta personal no puede recuperar su contraseña.
+
+**Decisión.**
+
+- Resend como servicio, conectado por SMTP con `nodemailer`. El código no sabe qué servicio hay detrás.
+- Códigos de 6 números, de 15 minutos y 5 intentos, con límites por correo guardados en la base.
+- La base guarda huellas (HMAC con una clave del servidor), no correos ni códigos.
+- La cuenta se crea después de comprobar el correo, no antes.
+
+**Alternativas descartadas.** La API propia de Resend: ahorra una librería, pero amarra al proveedor. Enlaces en vez de códigos: necesitan una página web y fallan si el correo se abre en otro aparato. Crear la cuenta y confirmarla después: deja cuentas a nombre de correos ajenos. Enviar desde un servidor propio: los mensajes suelen terminar en correo no deseado.
+
+**Consecuencias.** Hacen falta un dominio y una cuenta. Quien controle el correo de una persona puede entrar a su cuenta, como en cualquier servicio. Alguien puede gastar los 10 códigos diarios de otra persona, y esta tendría que esperar o pedir la contraseña a su administrador. Si el servicio de correo se cae, no se pueden crear cuentas con contraseña ni recuperarla, pero quien ya entró sigue trabajando.

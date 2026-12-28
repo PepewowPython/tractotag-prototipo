@@ -38,7 +38,7 @@ Por eso hay dos piezas: la política de tratamiento (para los datos de los que T
 
 **6. Seguridad.** Tráfico cifrado, contraseñas protegidas con hash, acceso por roles, aislamiento entre empresas y copias de seguridad diarias.
 
-**7. Transferencia y transmisión.** Los datos se alojan en servidores de [proveedor de nube] en [país o región]. [Si es fuera de Colombia, el abogado debe indicar qué se requiere para la transferencia o transmisión internacional.]
+**7. Transferencia y transmisión.** Los datos se alojan en servidores de [proveedor de nube] en [país o región]. [Si es fuera de Colombia, el abogado debe indicar qué se requiere para la transferencia o transmisión internacional.] Los códigos para crear la cuenta o recuperar la contraseña los envía [Resend], que guarda en Estados Unidos el correo de la persona y el texto del mensaje.
 
 **8. Conservación.** Mientras la cuenta esté activa y luego por [plazo] para atender obligaciones legales y contables.
 

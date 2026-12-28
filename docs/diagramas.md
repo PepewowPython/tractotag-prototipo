@@ -1,6 +1,6 @@
 # Tractotag — Diagramas
 
-25 de diciembre de 2026. Muestran lo que está construido; lo previsto se marca así. Las tablas con todos sus campos están en el [diagrama entidad-relación](diagrama-entidad-relacion.md), que se genera desde la base.
+27 de diciembre de 2026. Muestran lo que está construido; lo previsto se marca así. Las tablas con todos sus campos están en el [diagrama entidad-relación](diagrama-entidad-relacion.md), que se genera desde la base.
 
 ## Qué revisar después de un cambio
 
@@ -91,7 +91,7 @@ El detalle de cada requerimiento está en su [estado](estado-de-requerimientos.m
 
 | Caso de uso | Requerimientos | Sin señal | Estado |
 | --- | --- | --- | --- |
-| CU-01 Ingresar, cambiar contraseña, borrar la cuenta | RF-22, RF-23, RF-34, RF-42 | No; ya adentro, sí | Hecho |
+| CU-01 Ingresar, cambiar o recuperar la contraseña, borrar la cuenta | RF-22, RF-23, RF-34, RF-42, RF-46 | No; ya adentro, sí | Hecho. Recuperarla necesita el servicio de correo |
 | CU-02 Ver el vehículo y sus piezas | RF-04, RF-05, RF-06, RF-27, RF-37, RF-38 | Sí | Hecho. Faltan los tractocamiones de 2 ejes |
 | CU-03 Actualizar kilometraje y horas | RF-03, RF-35 | Sí | Hecho |
 | CU-04 Reportar novedad | RF-31, RF-39 | Sí | Hecho |
@@ -111,11 +111,11 @@ El detalle de cada requerimiento está en su [estado](estado-de-requerimientos.m
 | CU-18 Administrar usuarios | RF-22 | No | Hecho |
 | CU-19 Autorizar datos de desgaste | RF-29 | No | En exploración |
 | CU-20 Ver el plan y los pagos | RF-43, RF-44 | No | Hecho, apagado. Falta el pago automático |
-| CU-21 Crear cuenta | RF-34, RF-40 | No | Hecho, apagado hasta publicar |
+| CU-21 Crear cuenta | RF-34, RF-40, RF-47 | No | Hecho, apagado hasta publicar |
 | CU-22 Conectar Claude y CU-23 Registrar la flota desde Excel | RF-45 | No | Hecho. Falta el servidor en internet |
 | CU-24 Anotar pagos | RF-44 | No | Hecho, desde la base |
 
-Sin caso de uso propio, porque son de toda la app: RF-30 (aviso de versión), RF-36 (demostración) y RF-41 (idiomas). Sin empezar: RF-17, RF-18, RF-24 y RF-25.
+Sin caso de uso propio, porque son de toda la app: RF-30 (aviso de versión), RF-36 (demostración), RF-41 (idiomas), RF-48 (tema y letra) y RF-49 (millas). Sin empezar: RF-17, RF-18, RF-24 y RF-25.
 
 ## 2. Clases
 
@@ -181,6 +181,13 @@ classDiagram
     +escribir(clave, valor)
     +borrar(clave)
   }
+  class Ajustes {
+    +Tema tema
+    +Letra letra
+    +Distancia distancia
+    +leer(boveda)
+    +guardar(boveda)
+  }
   class BovedaSegura
   Espacio *-- BaseLocal
   Espacio *-- MotorSync
@@ -194,6 +201,7 @@ classDiagram
   ClienteApi --> AlmacenSesion : token
   AlmacenSesion --> Boveda : guarda cifrado
   Boveda <|.. BovedaSegura
+  Ajustes --> Boveda : guarda
 ```
 
 ### Diagrama y ficha del vehículo
@@ -257,6 +265,11 @@ classDiagram
     +identificar()
     +abrirConector()
     +rotar()
+    +pedirCodigo(correo, motivo)
+    +recuperar(correo, codigo, nueva)
+  }
+  class CorreoService {
+    +enviar(para, mensaje)
   }
   class ConectorService {
     +peticion(q)
@@ -284,6 +297,7 @@ classDiagram
   AuthController --> AuthService
   UsuariosController --> AuthService
   AuthService --> DbService
+  AuthService --> CorreoService : códigos
   SyncController --> DbService
   VehiculosController --> DbService
   TareasController --> DbService
@@ -323,6 +337,30 @@ sequenceDiagram
     A->>S: GET /v1/sync/pull
     S-->>A: página de datos y cursor
   end
+```
+
+### Recuperar la contraseña
+
+Crear una cuenta con contraseña usa el mismo código, con `motivo: registro`, y termina en `POST /v1/auth/registro`.
+
+```mermaid
+sequenceDiagram
+  actor P as Persona
+  participant A as App
+  participant S as API
+  participant B as PostgreSQL
+  participant C as Servicio de correo
+  P->>A: Olvidé mi contraseña, y su correo
+  A->>S: POST /v1/auth/codigo
+  S->>B: tt.pedir_codigo guarda solo la huella y revisa los límites
+  S-->>A: 202, exista o no la cuenta
+  S->>C: código de 6 números, en el idioma de la app
+  C-->>P: correo
+  P->>A: código y contraseña nueva
+  A->>S: POST /v1/auth/recuperar
+  S->>B: prueba el código, cambia la contraseña y cierra las sesiones
+  S-->>A: 204
+  A-->>P: vuelve al ingreso para entrar con la nueva
 ```
 
 ### Registrar un trabajo sin señal y sincronizar
@@ -507,6 +545,7 @@ flowchart LR
   ES -->|push, pull y fotos| API
   EL -->|HTTPS| API
   API -->|valida el ingreso| GO[Google]
+  API -.->|SMTP, apagado hasta configurarlo| CO[Servicio de correo]
 ```
 
 ### Despliegue actual
@@ -540,4 +579,5 @@ flowchart LR
   CR --> SQ[(Cloud SQL: PostgreSQL)]
   CR --> ST[Cloud Storage: fotos y reportes]
   SM[Secret Manager] --> CR
+  CR -->|SMTP| RS[Resend: códigos por correo]
 ```

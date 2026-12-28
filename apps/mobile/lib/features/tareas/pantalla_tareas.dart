@@ -97,7 +97,7 @@ class _PantallaTareasState extends ConsumerState<PantallaTareas> {
                         if (sesion.gestionaTareas)
                           IconButton.filled(
                             tooltip: tr('Crear tarea'),
-                            style: IconButton.styleFrom(backgroundColor: Colores.tinta, foregroundColor: Colors.white),
+                            style: IconButton.styleFrom(backgroundColor: Colores.tinta, foregroundColor: Colores.sobreTinta),
                             constraints: const BoxConstraints.tightFor(width: Medidas.tactil, height: Medidas.tactil),
                             onPressed: () => context.push('/tarea-nueva'),
                             icon: const Icon(Icons.add),

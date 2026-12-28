@@ -60,11 +60,11 @@ class _CampoFotosState extends ConsumerState<CampoFotos> {
                   child: IconButton(
                     tooltip: tr('Quitar foto {0}', [i + 1]),
                     onPressed: () => widget.alCambiar([...widget.fotos]..removeAt(i)),
-                    icon: const DecoratedBox(
+                    icon: DecoratedBox(
                       decoration: BoxDecoration(color: Colores.tinta, shape: BoxShape.circle),
                       child: Padding(
-                        padding: EdgeInsets.all(4),
-                        child: Icon(Icons.close, size: 18, color: Colors.white),
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(Icons.close, size: 18, color: Colores.sobreTinta),
                       ),
                     ),
                   ),

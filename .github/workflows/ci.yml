@@ -137,6 +137,8 @@ jobs:
         run: make api-google
       - name: Registro de cuentas, con NIT o documento
         run: make api-registro
+      - name: Códigos por correo, con un servidor de correo simulado
+        run: make api-correo
       - name: Prueba gratis, pagos y cuenta limitada
         run: make api-cobros
       - name: Conector para Claude, con el cliente oficial del protocolo

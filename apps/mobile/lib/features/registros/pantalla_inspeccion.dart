@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/distancia.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
@@ -46,7 +47,7 @@ class _PantallaInspeccionState extends ConsumerState<PantallaInspeccion> {
   }
 
   Future<void> _guardar(Posicione p, FlotaResult v) async {
-    final km = int.tryParse(_km.text);
+    final km = leerKm(_km.text, antes: v.km);
     final notas = _notas.text.trim();
     final error = km == null || km <= 0 ? tr('Escriba el kilometraje que marca el tablero.') : faltaEnResultado(_resultado, notas, _fotos);
     setState(() {
@@ -100,7 +101,7 @@ class _PantallaInspeccionState extends ConsumerState<PantallaInspeccion> {
       }
       if (!_kmPuesto) {
         _kmPuesto = true;
-        _km.text = '${v.km}';
+        _km.text = '${aUnidad(v.km)}';
       }
       void limpiar() => setState(() => _error = null);
       return Formulario(
@@ -133,7 +134,7 @@ class _PantallaInspeccionState extends ConsumerState<PantallaInspeccion> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(7)],
               onChanged: (_) => limpiar(),
-              decoration: const InputDecoration(suffixText: 'km'),
+              decoration: InputDecoration(suffixText: siglaDistancia),
             ),
           ),
         ],

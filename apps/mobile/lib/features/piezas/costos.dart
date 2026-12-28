@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/distancia.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
@@ -35,8 +36,8 @@ class Rodado extends StatelessWidget {
     if (d == null || km * 10 < d * 8) {
       return Text(
         [
-          tr('Ha rodado {0} km', [miles(km)]),
-          if (d != null) tr('suele durar {0}', [miles(d)]),
+          tr('Ha rodado {0} km', [distancia(km)]),
+          if (d != null) tr('suele durar {0}', [distancia(d)]),
         ].join(', '),
         style: Theme.of(context).textTheme.bodySmall,
       );
@@ -44,8 +45,8 @@ class Rodado extends StatelessWidget {
     return TextoEstado(
       Estado.amarillo,
       texto: km >= d
-          ? tr('Ha rodado {0} km y suele durar {1}', [miles(km), miles(d)])
-          : tr('Lleva {0} % de los {1} km que suele durar', [km * 100 ~/ d, miles(d)]),
+          ? tr('Ha rodado {0} km y suele durar {1}', [distancia(km), distancia(d)])
+          : tr('Lleva {0} % de los {1} km que suele durar', [km * 100 ~/ d, distancia(d)]),
     );
   }
 }
@@ -160,7 +161,7 @@ class PantallaDuracion extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(trDato(f.tipo), style: textos.titleLarge),
-                    if (f.vidaUtilKm != null) Text(tr('Suele durar {0} km', [miles(f.vidaUtilKm!)]), style: textos.bodySmall),
+                    if (f.vidaUtilKm != null) Text(tr('Suele durar {0} km', [distancia(f.vidaUtilKm!)]), style: textos.bodySmall),
                   ],
                 ),
               ),
@@ -182,9 +183,9 @@ class PantallaDuracion extends ConsumerWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text('${miles((f.km ?? 0).round())} km', style: textos.titleSmall),
+                      Text(conUnidad((f.km ?? 0).round()), style: textos.titleSmall),
                       Text(
-                        f.costoMilKm == null ? tr('Sin precio') : tr('{0} cada 1.000 km', [pesos(f.costoMilKm!)]),
+                        f.costoMilKm == null ? tr('Sin precio') : tr('{0} cada 1.000 km', [pesos(cadaMil(f.costoMilKm!))]),
                         style: textos.bodySmall,
                       ),
                     ],

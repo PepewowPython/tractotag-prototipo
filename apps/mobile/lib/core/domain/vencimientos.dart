@@ -1,6 +1,7 @@
 /// Reglas de color RN-06. Son las mismas de la vista `tt.estado_posiciones` del servidor: si cambia una, cambia la otra.
 library;
 
+import '../distancia.dart';
 import '../idioma.dart';
 
 export '../idioma.dart' show miles;
@@ -57,7 +58,7 @@ class Vencimiento {
     final h = horasRestantes(horas);
     String enDias(int d) => d == 1 ? tr('1 día') : tr('{0} días', [d]);
     String enHoras(int x) => x == 1 ? tr('1 hora de motor') : tr('{0} horas de motor', [miles(x)]);
-    if (km != null && km < 0) return tr('Vencida hace {0} km', [miles(-km)]);
+    if (km != null && km < 0) return tr('Vencida hace {0} km', [distancia(-km)]);
     if (dias != null && dias < 0) return tr('Vencida hace {0}', [enDias(-dias)]);
     if (h != null && h < 0) return tr('Vencida hace {0}', [enHoras(-h)]);
     if (dias == 0) return tr('Vence hoy');
@@ -65,7 +66,7 @@ class Vencimiento {
     if (h == 0) return tr('Vence con estas horas de motor');
     // Entre unidades distintas, lo más cercano es lo que menos parte de su intervalo tiene por delante.
     final faltan = [
-      if (km != null) (km, intervaloKm, '${miles(km)} km'),
+      if (km != null) (km, intervaloKm, conUnidad(km)),
       if (dias != null) (dias, intervaloDias, enDias(dias)),
       if (h != null) (h, intervaloHoras, enHoras(h)),
     ];

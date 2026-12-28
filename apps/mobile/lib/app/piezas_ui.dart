@@ -170,7 +170,7 @@ class Pildora extends StatelessWidget {
               widthFactor: 1,
               child: Text(
                 texto,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: elegida ? Colors.white : Colores.tinta),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: elegida ? Colores.sobreTinta : Colores.tinta),
               ),
             ),
           ),

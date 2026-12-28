@@ -1080,8 +1080,7 @@ const frances = <String, String>{
   'Entra: {0}': 'Monté : {0}',
   'atendida': 'traitée',
   'abierta': 'ouverte',
-  '{0} km rodados': '{0} km parcourus',
-  'suele durar {0} km': 'dure en général {0} km',
+  '{0} rodados': '{0} parcourus',
   'Historial de mantenimiento {0}': 'Historique d’entretien {0}',
   'Así se ve en la demostración. La app con servidor entrega este reporte en PDF o Excel, con las fotos.':
       'Voici l’aperçu de la démonstration. L’application avec serveur fournit ce rapport en PDF ou Excel, avec les photos.',
@@ -1100,4 +1099,85 @@ const frances = <String, String>{
   'Ver un aviso de ejemplo': 'Voir une notification d’exemple',
   'Llega en 5 segundos, aunque salga de la app': 'Arrive dans 5 secondes, même si vous quittez l’application',
   'En la demostración no se borra ninguna cuenta.': 'La démonstration ne supprime aucun compte.',
+  'Escriba los 6 números que llegaron a su correo.': 'Saisissez les 6 chiffres reçus par e-mail.',
+  'En la demostración no se envía nada: escriba 123456.': 'La démonstration n’envoie rien : saisissez 123456.',
+  'Vence en 15 minutos. Si no lo ve, revise el correo no deseado.':
+      'Il expire dans 15 minutes. Si vous ne le voyez pas, regardez dans les indésirables.',
+  'Enviar otro código': 'Envoyer un autre code',
+  'Enviarme el código': 'M’envoyer le code',
+  'Un momento…': 'Un instant…',
+  'Así se cambia en la app real. La demostración no guardó nada.':
+      'C’est ainsi qu’on le change dans la vraie application. La démonstration n’a rien enregistré.',
+  'Contraseña cambiada. Entre con la nueva.': 'Mot de passe changé. Connectez-vous avec le nouveau.',
+  'Recuperar la contraseña': 'Récupérer le mot de passe',
+  'Le enviamos un código a su correo. Si entra con su teléfono, pida una nueva al administrador de su empresa.':
+      'Nous envoyons un code à votre adresse e-mail. Si vous vous connectez avec votre téléphone, demandez un nouveau mot de passe à l’administrateur de votre entreprise.',
+  'Si {0} tiene una cuenta, le llega un código en un momento. Se cierran sus sesiones en todos los celulares.':
+      'Si {0} a un compte, un code arrive dans un instant. Vos sessions sur tous les téléphones seront fermées.',
+  'Contraseña nueva, de {0} caracteres o más': 'Nouveau mot de passe, {0} caractères ou plus',
+  'Olvidé mi contraseña': 'Mot de passe oublié',
+  'Ver cómo se recupera la contraseña': 'Voir comment récupérer le mot de passe',
+  'Enviamos un código a {0}. Escríbalo para crear la cuenta.': 'Nous avons envoyé un code à {0}. Saisissez-le pour créer le compte.',
+  'El código no es correcto o ya venció. Revíselo o pida otro.': 'Le code est incorrect ou a expiré. Vérifiez-le ou demandez-en un autre.',
+  'Vence en este millaje': 'À faire à ce millage',
+  'Escriba cada cuántas millas, días u horas se hace.': 'Indiquez tous les combien elle se fait, en milles, jours ou heures.',
+  'Se programa en toda la flota desde el millaje y la fecha de hoy.':
+      'Elle est programmée sur toute la flotte à partir du millage et de la date d’aujourd’hui.',
+  'Millas después del cambio': 'Milles après le remplacement',
+  'Cada cuántas millas': 'Tous les combien de milles',
+  'Escriba el millaje que marca el tablero. Desde ahí se programan las tareas.':
+      'Saisissez le millage du tableau de bord. Les tâches sont programmées à partir de là.',
+  'Millaje': 'Millage',
+  'Millaje (opcional)': 'Millage (facultatif)',
+  'Escriba el millaje que marca el tablero.': 'Saisissez le millage du tableau de bord.',
+  'La pieza que sale se instaló a las {0} mi. El millaje no puede ser menor.':
+      'L’ancienne pièce a été installée à {0} mi. Le millage ne peut pas être inférieur.',
+  'Va en {0} mi. Si ya estaba puesto, se instaló antes de ese millaje.':
+      'Il est à {0} mi. Si elle était déjà montée, c’était avant ce millage.',
+  'Millaje al que se instaló': 'Millage à l’installation',
+  'Escriba a qué millaje o en qué fecha vence.': 'Saisissez le millage ou la date d’échéance.',
+  'Actualizar millaje': 'Mettre à jour le millage',
+  'Escriba las millas que recorrió.': 'Saisissez les milles parcourus.',
+  'Son muchas millas para un recorrido. Si es el total del tablero, elija esa opción. Si está bien, guárdelo.':
+      'C’est beaucoup de milles pour un trajet. Si c’est le total du tableau de bord, choisissez cette option. Si c’est correct, enregistrez.',
+  'Millaje {0}': 'Millage {0}',
+  'Millaje guardado en el celular': 'Millage enregistré sur le téléphone',
+  'Millaje de {0}': 'Millage de {0}',
+  'Ve solo su camión, anota el millaje y reporta novedades': 'Voit seulement son camion, note le millage et signale les problèmes',
+  'A las {0} mi de cambiar: {1}': '{0} mi après le remplacement : {1}',
+  'desde las {0} mi': 'depuis {0} mi',
+  'Instalada a las {0} mi, {1}.': 'Installée à {0} mi, {1}.',
+  'Al enviarse se programa: {0}, a las {1} mi.': 'À l’envoi, sera programmé : {0}, à {1} mi.',
+  'Lleva {0} % de las {1} mi que suele durar': 'À {0} % des {1} mi de durée habituelle',
+  'Vuelva a apretar entre las 50 y las 100 mi.': 'Resserrez entre 50 et 100 mi.',
+  'Con la rosca limpia y seca. Vuelva a apretar entre las 50 y las 100 mi.':
+      'Avec le filetage propre et sec. Resserrez entre 50 et 100 mi.',
+  'Algunos tornillos son de rosca izquierda, marcados con L. Vuelva a apretar entre las 50 y las 100 mi.':
+      'Certains goujons ont un filetage à gauche, marqués L. Resserrez entre 50 et 100 mi.',
+  'Cada 500.000 mi': 'Tous les 500 000 mi',
+  'Las millas de aceite son de un tercero; las válvulas, de Cummins. Refrigerante: 250.000 mi o 48 meses.':
+      'Les milles d’huile viennent d’un tiers ; les soupapes, de Cummins. Liquide de refroidissement : 250 000 mi ou 48 mois.',
+  'Las millas de aceite son de un tercero. Desde 2010 usa el filtro LF14000NN.':
+      'Les milles d’huile viennent d’un tiers. Depuis 2010, il utilise le filtre LF14000NN.',
+  'La primera a las 60.000 mi y luego cada 300.000 mi': 'Le premier à 60 000 mi puis tous les 300 000 mi',
+  'El plan de 2025 permite 60.000 mi en carretera; en trabajo pesado, 25.000.':
+      'Le plan de 2025 permet 60 000 mi sur route ; en travail intensif, 25 000.',
+  'La primera a las 150.000 mi y luego cada 310.000 mi': 'Le premier à 150 000 mi puis tous les 310 000 mi',
+  'Configuración': 'Réglages',
+  'Idioma, tema, letra y distancia': 'Langue, thème, texte et distance',
+  'Tema': 'Thème',
+  'Claro': 'Clair',
+  'Oscuro': 'Sombre',
+  'Como el celular': 'Comme le téléphone',
+  'El claro se lee mejor al sol. El oscuro cansa menos de noche.': 'Le clair se lit mieux au soleil. Le sombre fatigue moins la nuit.',
+  'Tamaño de la letra': 'Taille du texte',
+  'Normal': 'Normale',
+  'Grande': 'Grande',
+  'Muy grande': 'Très grande',
+  'Se suma al tamaño que ya tiene en su celular.': 'S’ajoute à la taille déjà réglée sur votre téléphone.',
+  'Distancia': 'Distance',
+  'Kilómetros': 'Kilomètres',
+  'Millas': 'Milles',
+  'Elija la que marca el tablero. Solo cambia en este celular; los reportes en PDF y Excel siguen en kilómetros.':
+      'Choisissez celle du tableau de bord. Ne change que sur ce téléphone ; les rapports PDF et Excel restent en kilomètres.',
 };

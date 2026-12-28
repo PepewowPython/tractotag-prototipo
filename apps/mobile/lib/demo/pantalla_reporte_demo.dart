@@ -94,8 +94,8 @@ Future<ReporteDemo> armarReporte(BaseLocal base, String vehiculo, String? desde)
           titulo: unir([trDato(r['clase']! as String), trDato(r['posicion']! as String)]),
           detalle: unir([
             r['repuesto'],
-            tr('{0} km rodados', [miles(r['km']! as int)]),
-            if (r['dura'] case final int dura) tr('suele durar {0} km', [miles(dura)]),
+            tr('{0} rodados', ['${miles(r['km']! as int)} km']),
+            if (r['dura'] case final int dura) tr('suele durar {0}', ['${miles(dura)} km']),
           ]),
           nota: null,
         ),
@@ -103,7 +103,7 @@ Future<ReporteDemo> armarReporte(BaseLocal base, String vehiculo, String? desde)
   );
 }
 
-/// En la demostración el reporte se ve en pantalla: el PDF y el Excel los hace el servidor.
+/// En la demostración el reporte se ve en pantalla: el PDF y el Excel los hace el servidor. Como ellos, va siempre en kilómetros.
 class PantallaReporteDemo extends ConsumerStatefulWidget {
   const PantallaReporteDemo(this.vehiculoId, {this.desde, super.key});
   final String vehiculoId;

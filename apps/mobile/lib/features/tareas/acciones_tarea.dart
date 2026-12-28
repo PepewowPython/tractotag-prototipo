@@ -66,7 +66,6 @@ Future<void> _hoja(BuildContext context, Widget hijo) async {
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: Colores.superficie,
     builder: (_) => hijo,
   );
 }

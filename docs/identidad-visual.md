@@ -1,6 +1,6 @@
-# Tractotag — Manual de identidad visual (v1.1)
+# Tractotag — Manual de identidad visual (v1.2)
 
-22 de diciembre de 2026
+27 de diciembre de 2026. Se agregó el tema oscuro.
 
 Reglas para la app, los documentos y el material comercial. La muestra está en `diseno/identidad.html` y se abre en el navegador. Las pantallas de la app están en `diseno/capturas/`. Las 14 de `diseno/index.html` son la primera versión: sirven para saber qué datos lleva cada una, pero su aspecto ya no vale. En Flutter, estos valores ya están en `apps/mobile/lib/app/theme.dart`.
 
@@ -54,6 +54,27 @@ Los archivos salen de `python3 tools/generar_logo.py`. El nombre está dibujado,
 | `marca` | `#1F4FD1` | Llanta marcada del logo, enlaces, eje y pieza elegidos en el diagrama | 6,8:1 con blanco |
 | `marcaClara` | `#8FB0FF` | Llanta marcada sobre fondo oscuro | 7,8:1 sobre `tinta` |
 
+### Tema oscuro (RF-48)
+
+El claro es el normal, porque se lee mejor al sol. Cada nombre tiene su valor en los dos temas y las pantallas solo usan el nombre.
+
+| Nombre | Oscuro | | Nombre | Oscuro |
+| --- | --- | --- | --- | --- |
+| `tinta` | `#F1F3F1` | | `borde` | `#363D39` |
+| `sobreTinta` (blanco en el claro) | `#1B1F1D` | | `bordeCampo` | `#8A948E` |
+| `tintaSuave` | `#C9D0CC` | | `seleccion` | `#2D332F` |
+| `textoSecundario` | `#AAB4AE` | | `lineaDibujo` | `#59625D` |
+| `fondo` | `#1F2421` | | `marca` | `#8FB0FF` |
+| `superficie` | `#161917` | | `error` | `#FFB4A2` |
+
+| Estado | Fondo | Texto | Borde |
+| --- | --- | --- | --- |
+| Al día | `#1B3523` | `#9BDCAE` | El mismo |
+| Próxima | `#3D3010` | `#F5D27A` | El mismo |
+| Vencida | `#46211A` | `#FFB4A2` | El mismo |
+
+El encabezado del ingreso es oscuro en los dos temas (`noche`, `#1B1F1D`), y lleva el logo en negativo. En el diagrama oscuro las llantas al día son claras con el labrado verde. `ajustes_test.dart` revisa el contraste AA de los dos temas.
+
 ### Estado de mantenimiento (RN-06)
 
 | Estado | Fondo | Texto | Borde | Punto | Se escribe |
@@ -80,7 +101,7 @@ El aviso "Sin señal" usa los colores de *Próxima*: no es un error, el registro
 | Apoyo y etiquetas | Inter | 12–13, 400 o 600 |
 | Códigos de posición | Monoespaciada del sistema | 14 |
 
-Nada por debajo de 12. Las dos fuentes tienen licencia libre (SIL OFL) y **van incluidas en el APK**: la app no puede depender de descargarlas.
+Nada por debajo de 12. En Configuración la persona puede agrandar todo 1,15 o 1,3 veces, sobre el tamaño de su celular. Las dos fuentes tienen licencia libre (SIL OFL) y **van incluidas en el APK**: la app no puede depender de descargarlas.
 
 ## Espacio, forma y tamaño
 
@@ -95,7 +116,7 @@ Nada por debajo de 12. Las dos fuentes tienen licencia libre (SIL OFL) y **van i
 - Español de Colombia, trato de usted y palabras del taller: "requinteo", "labrado", "remolque".
 - Primero qué pasa y luego qué hacer: "Requinteo de tuercas · vencido hace 40 km".
 - Los mensajes sin señal tranquilizan: "Se guarda en el celular y se envía después".
-- Kilometraje con punto de miles (`152.140 km`), dinero en pesos (`$ 850.000`), placa con espacio (`TTA 001`) aunque se guarde sin él.
+- Kilometraje con punto de miles (`152.140 km`, o `94.535 mi` si la persona eligió millas), dinero en pesos (`$ 850.000`), placa con espacio (`TTA 001`) aunque se guarde sin él.
 - Los botones dicen lo que hacen: "Guardar requinteo", "Asignar técnico". No "Aceptar" ni "Enviar".
 - Títulos y etiquetas en minúscula normal, sin mayúsculas sostenidas.
 
@@ -111,6 +132,8 @@ Nada por debajo de 12. Las dos fuentes tienen licencia libre (SIL OFL) y **van i
 | Descargar PDF | Jefe, administrador | `POST /reportes/vehiculo/{id}`. Se oculta al técnico |
 | Mi vehículo, Novedad | Conductor (la novedad, todos menos el administrador) | Base local y cola: `lecturas_km`, `novedades`, `fotos` |
 | Tareas (vencimientos) | Jefe, administrador | Base local; asignar, solo el jefe, por la cola |
+| Configuración: idioma, tema, letra y distancia | Todos | Solo el celular |
+| Recuperar la contraseña | Todos, sin sesión | `POST /auth/codigo`, `POST /auth/recuperar` |
 | Perfil, Por enviar | Todos | Cola local, `/auth/clave`, `/auth/logout` |
 
 ### Reglas de interacción

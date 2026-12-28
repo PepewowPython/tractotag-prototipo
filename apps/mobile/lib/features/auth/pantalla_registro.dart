@@ -10,6 +10,7 @@ import '../cuenta/pantalla_clave.dart' show minimoClave;
 import '../cuenta/pantalla_por_enviar.dart' show confirmar;
 import '../registros/formulario.dart';
 import '../../core/idioma.dart';
+import 'campo_codigo.dart';
 
 /// Crea una cuenta (RF-40): de empresa, con NIT, y quien la registra queda de administrador; o personal, con documento.
 class PantallaRegistro extends ConsumerStatefulWidget {
@@ -31,6 +32,11 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
   final _nombre = TextEditingController();
   final _correo = TextEditingController();
   final _clave = TextEditingController();
+  final _codigo = TextEditingController();
+  final _focoCodigo = FocusNode();
+
+  /// A qué correo se envió el código. Si la persona lo cambia, hay que pedir otro.
+  String? _enviadoA;
   bool _ver = false;
   bool _acepta = false;
   bool _guardando = false;
@@ -38,9 +44,10 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
 
   @override
   void dispose() {
-    for (final c in [_empresa, _nit, _documento, _nombre, _correo, _clave]) {
+    for (final c in [_empresa, _nit, _documento, _nombre, _correo, _clave, _codigo]) {
       c.dispose();
     }
+    _focoCodigo.dispose();
     super.dispose();
   }
 
@@ -59,13 +66,39 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
 
   String? _datosPropios() {
     if (_nombre.text.trim().isEmpty) return tr('Escriba su nombre.');
-    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(_correo.text.trim())) return tr('Revise el correo.');
+    if (!pareceCorreo(_correo.text)) return tr('Revise el correo.');
     if (_clave.text.length < minimoClave) return tr('La contraseña debe tener al menos {0} caracteres.', [minimoClave]);
     return null;
   }
 
-  Future<void> _guardar() async {
+  /// El correo se comprueba con un código, si el servidor los envía. Con Google ya está comprobado (RF-47).
+  bool get _conCodigo => widget.google == null && (ref.read(ofreceProvider).value?.correo ?? false);
+  bool get _faltaPedirlo => _conCodigo && _enviadoA != _correo.text.trim();
+
+  Future<void> _pedirCodigo() async {
+    final correo = _correo.text.trim();
     var error = _falta();
+    if (error == null) {
+      setState(() {
+        _guardando = true;
+        _error = null;
+      });
+      error = await intentar(() => ref.read(enLineaProvider).pedirCodigo(correo, 'registro'));
+    }
+    if (!mounted) return;
+    setState(() {
+      _guardando = false;
+      _error = error;
+      if (error == null) _enviadoA = correo;
+    });
+    if (error != null) return;
+    _codigo.clear();
+    _focoCodigo.requestFocus();
+  }
+
+  Future<void> _guardar() async {
+    if (_faltaPedirlo) return _pedirCodigo();
+    var error = _falta() ?? (_conCodigo ? errorDeCodigo(_codigo.text) : null);
     if (error == null) {
       setState(() {
         _guardando = true;
@@ -81,7 +114,13 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
       error = await intentar(
         () => switch (widget.google) {
           final quien? => enLinea.registrarConGoogle(quien, cuenta),
-          null => enLinea.registrar({...cuenta, 'nombre': _nombre.text.trim(), 'correo': _correo.text.trim(), 'clave': _clave.text}),
+          null => enLinea.registrar({
+            ...cuenta,
+            'nombre': _nombre.text.trim(),
+            'correo': _correo.text.trim(),
+            'clave': _clave.text,
+            if (_conCodigo) 'codigo': _codigo.text,
+          }),
         },
       );
     }
@@ -105,6 +144,7 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
+    ref.watch(ofreceProvider);
     Widget campo(String nombre, String clave, TextEditingController c, {TextInputType? teclado, bool oculto = false}) => Campo(
       nombre,
       TextField(
@@ -123,7 +163,11 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
       detalle: _personal
           ? tr('Para quien maneja su propio vehículo: uno con motor y hasta 5 remolques. Necesita señal.')
           : tr('Usted queda de administrador y después agrega a su equipo. Necesita señal.'),
-      accion: _guardando ? tr('Creando…') : tr('Crear cuenta'),
+      accion: _faltaPedirlo
+          ? (_guardando ? tr('Un momento…') : tr('Enviarme el código'))
+          : _guardando
+          ? tr('Creando…')
+          : tr('Crear cuenta'),
       alGuardar: _guardando ? null : _guardar,
       error: _error,
       campos: [
@@ -175,6 +219,16 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
           title: Text(tr('Acepto la política de tratamiento de datos'), style: textos.bodyMedium),
         ),
         TextButton(onPressed: () => context.push('/politica'), child: Text(tr('Leer la política'))),
+        if (_conCodigo && !_faltaPedirlo) ...[
+          const SizedBox(height: 12),
+          Text(tr('Enviamos un código a {0}. Escríbalo para crear la cuenta.', [_enviadoA]), style: textos.bodyMedium),
+          CampoCodigo(
+            control: _codigo,
+            foco: _focoCodigo,
+            alCambiar: () => setState(() => _error = null),
+            pedirOtro: _guardando ? null : _pedirCodigo,
+          ),
+        ],
       ],
     );
   }

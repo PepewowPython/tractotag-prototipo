@@ -62,6 +62,10 @@ class PantallaDemo extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 0),
               child: OutlinedButton(onPressed: () => context.push('/registro'), child: Text(tr('Ver cómo se crea una cuenta'))),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Medidas.margen, 8, Medidas.margen, 0),
+              child: OutlinedButton(onPressed: () => context.push('/recuperar'), child: Text(tr('Ver cómo se recupera la contraseña'))),
+            ),
           ],
         ),
       ),

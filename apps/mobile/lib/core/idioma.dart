@@ -1,8 +1,10 @@
 import 'dart:ui';
 
+import 'ajustes.dart';
 import 'idiomas/aleman.dart';
 import 'idiomas/frances.dart';
 import 'idiomas/ingles.dart';
+import 'idiomas/millas.dart';
 import 'idiomas/portugues.dart';
 import 'platform/boveda.dart';
 
@@ -25,11 +27,16 @@ enum Idioma {
 /// El idioma de este momento. Es global porque también lo usan los avisos en segundo plano y las reglas, que no tienen pantalla.
 Idioma idiomaActual = Idioma.es;
 
+final _km = RegExp(r'\bkm\b');
+
 /// El texto en el idioma de la persona. [valores] reemplaza {0}, {1}… Sin traducción se ve el español.
 ///
 /// Lo que se guarda o se envía va en español: esto es solo para mostrar.
 String tr(String texto, [List<Object?> valores = const []]) {
-  final t = idiomaActual.textos[texto] ?? texto;
+  final clave = enMillas ? textosEnMillas[texto] ?? texto : texto;
+  var t = idiomaActual.textos[clave] ?? clave;
+  // "km" se escribe igual en los cinco idiomas. Los números ya vienen convertidos en [valores].
+  if (enMillas) t = t.replaceAll(_km, 'mi');
   return valores.isEmpty ? t : t.replaceAllMapped(RegExp(r'\{(\d+)\}'), (m) => '${valores[int.parse(m[1]!)]}');
 }
 

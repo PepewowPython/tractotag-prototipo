@@ -1,11 +1,13 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { PoolClient } from 'pg';
-import { ConflictException, ForbiddenException, HttpException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { Documento } from '../comun/identificacion';
 import { CONFIG, Config } from '../config';
 import { AlmacenService } from '../archivos/almacen.service';
+import { CorreoService } from '../correo/correo.service';
+import { Idioma, mensajeCodigo, mensajeYaTiene } from '../correo/textos';
 import { DbService } from '../db/db.service';
 import { VerificadorGoogle } from './google';
 import { ContenidoToken, Rol, Sesion } from './sesion';
@@ -42,6 +44,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     @Inject(CONFIG) private readonly config: Config,
     private readonly almacen: AlmacenService,
+    private readonly correos: CorreoService,
   ) {
     this.verificador = config.googleClientId ? new VerificadorGoogle(config.googleClientId, config.googleLlaves) : null;
   }
@@ -125,15 +128,97 @@ export class AuthService {
     return this.crearCuenta({ nombre, correo, clave: randomBytes(32).toString('base64url'), documento }, dispositivoId);
   }
 
-  // El correo no se comprueba (todavía no se envían mensajes) y el NIT o el documento tampoco: por eso el registro
-  // está apagado mientras REGISTRO_ABIERTO no sea 1.
-  async registrarConClave(d: CuentaNueva, dispositivoId: string | null, ip: string) {
+  // El correo se comprueba con un código si el servidor puede enviarlos (RF-47). El NIT y el documento no se comprueban: por eso
+  // el registro está apagado mientras REGISTRO_ABIERTO no sea 1.
+  async registrarConClave(d: CuentaNueva, codigo: string | null, dispositivoId: string | null, ip: string) {
     if (!this.config.registroAbierto) throw new ServiceUnavailableException('El registro no está activado.');
     this.exigirIntentos([[`registro|${ip}`, 10]]);
-    return this.crearCuenta(d, dispositivoId);
+    if (!this.correos.activo) return this.crearCuenta(d, dispositivoId);
+    if (!codigo) throw new BadRequestException('Falta el código que llegó a su correo');
+    return this.crearCuenta(d, dispositivoId, (await this.probarCodigo(d.correo, 'registro', codigo)).id);
   }
 
-  private async crearCuenta(d: CuentaNueva, dispositivoId: string | null) {
+  // Huella con la clave del servidor: quien copie la base no puede probar correos ni códigos.
+  private huella(...partes: string[]): string {
+    return createHmac('sha256', this.config.jwtSecret).update(JSON.stringify(['codigo', ...partes])).digest('base64url');
+  }
+
+  async pedirCodigo(correo: string, motivo: 'clave' | 'registro', idioma: Idioma, ip: string) {
+    if (!this.correos.activo) throw new ServiceUnavailableException('Este servidor no envía correos. Pida una contraseña nueva a su administrador.');
+    if (motivo === 'registro' && !this.config.registroAbierto) throw new ServiceUnavailableException('El registro no está activado.');
+    this.exigirIntentos([[`codigo|${ip}`, 30]]);
+    const cuentas = await this.conCorreo(correo);
+    const para: (FilaLogin | null)[] = motivo === 'clave' ? cuentas : cuentas.length ? [] : [null];
+    const codigos = new Set<string>();
+    while (codigos.size < para.length) codigos.add(String(randomInt(1_000_000)).padStart(6, '0'));
+    const lista = [...codigos];
+    // Sin destinatario se anota igual: los límites tampoco delatan quién tiene cuenta.
+    const [{ espera }] = await this.db.sinSesion<{ espera: number }>('SELECT tt.pedir_codigo($1, $2, $3, $4) AS espera', [
+      this.huella(correo), motivo, para.length ? para.map((u) => u?.id ?? null) : [null],
+      para.length ? lista.map((c) => this.huella(correo, c)) : [null]]);
+    if (espera > 0) {
+      const minutos = Math.ceil(espera / 60);
+      const cuanto = minutos === 1 ? 'un minuto' : minutos <= 60 ? `${minutos} minutos` : `${Math.ceil(minutos / 60)} horas`;
+      throw new HttpException(`Ya se pidió un código para ese correo. Espere ${cuanto} para pedir otro.`, 429);
+    }
+    // Sin esperar: el tiempo de envío delataría que la cuenta existe.
+    void this.enviarCodigos(correo, motivo, idioma, para, lista)
+      .catch((e) => new Logger('Correo').error(`No se pudo preparar: ${e?.code ?? e?.name}`));
+  }
+
+  private async enviarCodigos(correo: string, motivo: 'clave' | 'registro', idioma: Idioma, para: (FilaLogin | null)[], codigos: string[]) {
+    if (para.length === 0) {
+      if (motivo === 'registro') await this.correos.enviar(correo, mensajeYaTiene(idioma));
+      return;
+    }
+    const datos = await Promise.all(para.map(async (u, i) => ({
+      codigo: codigos[i],
+      empresa: u && para.length > 1 ? await this.nombreEmpresa(u) : undefined,
+    })));
+    await this.correos.enviar(correo, mensajeCodigo(motivo, idioma, datos));
+  }
+
+  private async nombreEmpresa(u: FilaLogin): Promise<string> {
+    const r = await this.db.enSesion({ usuarioId: u.id, empresaId: u.empresa_id, rol: u.rol, dispositivoId: null },
+      (c) => c.query('SELECT nombre FROM tt.empresas WHERE id = $1', [u.empresa_id]));
+    return r.rows[0].nombre;
+  }
+
+  private async probarCodigo(correo: string, motivo: 'clave' | 'registro', codigo: string) {
+    const [f] = await this.db.sinSesion<{ id: string; usuario_id: string | null }>('SELECT * FROM tt.probar_codigo($1, $2, $3)',
+      [this.huella(correo), motivo, this.huella(correo, codigo)]);
+    if (!f) throw this.codigoMalo();
+    return f;
+  }
+
+  private codigoMalo() {
+    return new BadRequestException('El código no es correcto o ya venció. Revíselo o pida otro.');
+  }
+
+  async recuperar(correo: string, codigo: string, nueva: string, ip: string) {
+    if (!this.correos.activo) throw new ServiceUnavailableException('Este servidor no envía correos. Pida una contraseña nueva a su administrador.');
+    const llaves: [string, number][] = [[`recuperar|${ip}`, 30]];
+    this.exigirIntentos(llaves);
+    const { id, usuario_id } = await this.probarCodigo(correo, 'clave', codigo);
+    // Pudieron desactivarlo o cambiarle el correo después de pedirlo.
+    const u = (await this.conCorreo(correo)).find((x) => x.id === usuario_id);
+    if (!u) throw this.codigoMalo();
+    const hash = await this.cifrar(nueva);
+    await this.db.escribir({ usuarioId: u.id, empresaId: u.empresa_id, rol: u.rol, dispositivoId: null }, async (c) => {
+      await this.gastarCodigo(c, id);
+      await c.query('UPDATE tt.usuarios SET hash_clave = $2 WHERE id = $1', [u.id, hash]);
+      await this.cerrarTodas(c, u.id);
+    });
+    this.devolverIntento(llaves);
+    // Quien la olvidó suele venir de varios intentos fallidos.
+    this.fallos.delete(`${correo}|${ip}`);
+  }
+
+  private async gastarCodigo(c: PoolClient, id: string) {
+    if (!(await c.query('SELECT tt.gastar_codigo($1) AS ok', [id])).rows[0].ok) throw this.codigoMalo();
+  }
+
+  private async crearCuenta(d: CuentaNueva, dispositivoId: string | null, codigoId?: string) {
     const rol: Rol = d.nit ? 'administrador' : 'jefe_taller';
     const sesion: Sesion = { usuarioId: randomUUID(), empresaId: randomUUID(), rol, dispositivoId: null };
     const hash = await this.cifrar(d.clave);
@@ -152,6 +237,8 @@ export class AuthService {
           'INSERT INTO tt.usuarios (id, empresa_id, nombre, correo, rol, hash_clave) VALUES ($1, $2, $3, $4, $5, $6)',
           [sesion.usuarioId, sesion.empresaId, d.nombre, d.correo, rol, hash]);
         await c.query('SELECT tt.catalogo_inicial($1)', [sesion.empresaId]);
+        // Aquí adentro: si el NIT ya existe, el código sigue sirviendo para corregirlo.
+        if (codigoId) await this.gastarCodigo(c, codigoId);
       });
     } catch (e: any) {
       if (e?.code === '23505' && e.constraint === 'empresas_nit_key') {

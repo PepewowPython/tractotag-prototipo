@@ -3,8 +3,15 @@ import { esObjeto, texto, uuid } from '../comun/validar';
 import { AuthService } from './auth.service';
 import { claveNueva, correo } from '../comun/validar';
 import { documento, nit } from '../comun/identificacion';
+import { IDIOMAS, Idioma } from '../correo/textos';
 import { DbService } from '../db/db.service';
 import { Publico, Sesion, SesionActual } from './sesion';
+
+function codigo(v: unknown): string {
+  const c = typeof v === 'string' ? v.replace(/\s/g, '') : '';
+  if (!/^\d{6}$/.test(c)) throw new BadRequestException('Escriba los 6 números del código que llegó a su correo');
+  return c;
+}
 
 @Controller('auth')
 export class AuthController {
@@ -59,7 +66,27 @@ export class AuthController {
       clave: claveNueva(b.clave, 'clave'),
     };
     const dispositivo = b.dispositivo_id === undefined ? null : uuid(b.dispositivo_id, 'dispositivo_id');
-    return this.auth.registrarConClave(datos, dispositivo, ip);
+    return this.auth.registrarConClave(datos, b.codigo === undefined ? null : codigo(b.codigo), dispositivo, ip);
+  }
+
+  // Envía un código al correo (RF-46, RF-47). Responde igual exista o no la cuenta.
+  @Publico()
+  @Post('codigo')
+  @HttpCode(202)
+  async pedirCodigo(@Body() body: unknown, @Ip() ip: string) {
+    const b = esObjeto(body) ? body : {};
+    if (b.motivo !== 'clave' && b.motivo !== 'registro') throw new BadRequestException('motivo debe ser clave o registro');
+    const idioma = IDIOMAS.includes(b.idioma as Idioma) ? (b.idioma as Idioma) : 'es';
+    await this.auth.pedirCodigo(correo(b.correo), b.motivo, idioma, ip);
+  }
+
+  // Pone una contraseña nueva con el código y cierra todas las sesiones de esa persona.
+  @Publico()
+  @Post('recuperar')
+  @HttpCode(204)
+  async recuperar(@Body() body: unknown, @Ip() ip: string) {
+    const b = esObjeto(body) ? body : {};
+    await this.auth.recuperar(correo(b.correo), codigo(b.codigo), claveNueva(b.nueva, 'nueva'), ip);
   }
 
   @Publico()

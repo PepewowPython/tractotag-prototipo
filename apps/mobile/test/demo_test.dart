@@ -370,6 +370,24 @@ void main() {
     await asentar();
     expect(find.text('Una empresa'), findsOneWidget);
     await captura('demo-registro');
+    ruta.pop();
+    await asentar();
+
+    // Y recuperar la contraseña se recorre completa, sin guardar nada.
+    await t.ensureVisible(find.text('Ver cómo se recupera la contraseña'));
+    await asentar();
+    await t.tap(find.text('Ver cómo se recupera la contraseña'));
+    await asentar();
+    await t.enterText(find.byKey(const Key('correo')), 'ana@ejemplo.co');
+    await t.tap(find.text('Enviarme el código'));
+    await asentar();
+    expect(find.textContaining('escriba 123456'), findsOneWidget);
+    await captura('demo-recuperar');
+    await t.enterText(find.byKey(const Key('codigo')), '123456');
+    await t.enterText(find.byKey(const Key('nueva')), 'clave-nueva-1');
+    await t.tap(find.text('Cambiar contraseña'));
+    await asentar();
+    expect(find.textContaining('no guardó nada'), findsOneWidget);
 
     await t.runAsync(() => almacen.guardar(personasDemo[1].$1));
     await asentar();

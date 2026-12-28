@@ -81,6 +81,13 @@ class ClienteApi implements ApiSync {
     await _abrir(await _pedir('POST', '/auth/registro', cuerpo: {...datos, 'dispositivo_id': dispositivo}), dispositivo);
   }
 
+  /// Envía un código al correo, en el idioma de la app. [motivo]: 'clave' o 'registro'. No dice si el correo tiene cuenta.
+  Future<void> pedirCodigo(String correo, String motivo) =>
+      _pedir('POST', '/auth/codigo', cuerpo: {'correo': correo.trim(), 'motivo': motivo, 'idioma': idiomaActual.name});
+
+  Future<void> recuperar(String correo, String codigo, String nueva) =>
+      _pedir('POST', '/auth/recuperar', cuerpo: {'correo': correo.trim(), 'codigo': codigo, 'nueva': nueva});
+
   Future<void> _abrir(Map<String, dynamic> r, String dispositivo, {bool conGoogle = false}) async {
     final nueva = Sesion.deRespuesta(r, dispositivo, conGoogle: conGoogle);
     // La casilla de la política es obligatoria para llegar aquí. El servidor guarda qué versión aceptó.

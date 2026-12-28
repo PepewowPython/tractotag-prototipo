@@ -490,7 +490,13 @@ class EnLineaDemo implements EnLinea {
   }
 
   @override
-  Future<bool> registroAbierto() async => true;
+  Future<Ofrece> ofrece() async => (registro: true, correo: true);
+
+  // No envían ni cambian nada: la pantalla lo dice.
+  @override
+  Future<void> pedirCodigo(String correo, String motivo) async => _exigirSenal();
+  @override
+  Future<void> recuperar(String correo, String codigo, String nueva) async => _exigirSenal();
 
   @override
   Future<void> registrar(Map<String, Object?> datos) async => _exigirSenal(); // no guarda nada: la pantalla lo dice

@@ -16,6 +16,7 @@ make api-pruebas       # todas las pruebas de CI
 | `PATCH /v1/empresa` | Autorizar o retirar el uso de los datos de desgaste; solo el administrador |
 | `GET /health` | Estado de la API y de la conexión a la base |
 | `POST /v1/auth/login` | `usuario` (correo o teléfono), `clave` y `dispositivo_id`; devuelve token de acceso (15 min) y refresh token (30 días) |
+| `POST /v1/auth/codigo` · `POST /v1/auth/recuperar` | Código de 6 números al correo; contraseña nueva con ese código. Necesitan `SMTP_URL` |
 | `POST /v1/auth/refresh` | Tokens nuevos; revisa que el usuario siga activo y su rol actual. Reutilizar uno viejo cierra la sesión |
 | `POST /v1/auth/logout` | Cierra la sesión de este celular |
 | `POST /v1/auth/clave` · `POST /v1/auth/politica` | Cambio de clave propia; aceptación de la política de datos |
@@ -76,6 +77,7 @@ Las rutas en línea que escriben usan `DbService.escribir`, que toma el mismo ca
 | `APP_CONSTRUCCION_MINIMA`, `APP_CONSTRUCCION_ULTIMA`, `APP_URL_DESCARGA` | Aviso de versión nueva en la app (ADR 021). Sin dirección no se avisa |
 | `GOOGLE_CLIENT_ID` | Ingreso con Google. Vacío, queda apagado |
 | `REGISTRO_ABIERTO` | Con `1` se pueden crear cuentas con contraseña desde la app, de empresa con NIT o personales con documento (ADR 024). Apagado por defecto |
+| `SMTP_URL`, `CORREO_DE` | Servicio de correo y remitente, para los códigos (ADR 029). Vacías, no se envía nada. En producción, `REGISTRO_ABIERTO=1` sin ellas no deja arrancar. Se prueba con `make probar-correo PARA=...` |
 | `COBROS` | Con `1` la app muestra cómo va la cuenta, y la que se atrasa en un pago no puede registrar (RF-44). Apagado por defecto |
 | `MINUTOS_TOKEN`, `DIAS_REFRESH`, `GRACIA_REFRESH_SEGUNDOS` | Duración de la sesión: 15, 30 y 60 por defecto |
 

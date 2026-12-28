@@ -16,13 +16,19 @@ import 'package:tractotag/core/db/base_local.dart';
 import 'package:tractotag/core/domain/cuenta.dart';
 import 'package:tractotag/core/domain/plantilla.dart';
 import 'package:tractotag/core/domain/vehiculo.dart';
+import 'package:tractotag/app/theme.dart';
+import 'package:tractotag/features/cuenta/pantalla_configuracion.dart';
+import 'package:tractotag/demo/pantalla_reporte_demo.dart';
+import 'package:tractotag/features/vehiculo/pantalla_reporte.dart';
+import 'package:tractotag/features/cuenta/pantalla_datos_desgaste.dart';
+import 'package:tractotag/features/cuenta/pantalla_por_enviar.dart';
+import 'package:tractotag/core/ajustes.dart';
 import 'package:tractotag/core/idioma.dart';
 import 'package:tractotag/core/network/cliente_api.dart';
 import 'package:tractotag/core/sync/motor_sync.dart';
 import 'package:tractotag/features/auth/sesion.dart';
 import 'package:tractotag/features/cuenta/pantalla_plan.dart';
 import 'package:tractotag/features/cuenta/actualizacion.dart';
-import 'package:tractotag/features/vehiculo/pantalla_reporte.dart' show haceMeses;
 import 'package:tractotag/main.dart';
 import 'package:tractotag/core/platform/cuenta_google.dart';
 
@@ -82,8 +88,14 @@ class _Linea implements EnLinea {
   Future<Cuenta?> cuenta() async => pago;
 
   bool registro = false;
+  bool correo = false;
   @override
-  Future<bool> registroAbierto() async => registro;
+  Future<Ofrece> ofrece() async => (registro: registro, correo: correo);
+  @override
+  Future<void> pedirCodigo(String correo, String motivo) => _pedir('codigo $motivo', {'correo': correo});
+  @override
+  Future<void> recuperar(String correo, String codigo, String nueva) =>
+      _pedir('recuperar', {'correo': correo, 'codigo': codigo, 'nueva': nueva});
   @override
   Future<void> registrar(Map<String, Object?> datos) => _pedir('cuenta', datos);
   @override
@@ -214,7 +226,11 @@ void probar(String nombre, Future<void> Function(WidgetTester) cuerpo) => testWi
 void main() {
   final carpetaCapturas = Platform.environment['CAPTURAS'];
 
-  tearDown(() => idiomaActual = Idioma.es);
+  tearDown(() {
+    idiomaActual = Idioma.es;
+    ajustes = const Ajustes();
+    temaOscuro = false;
+  });
   setUpAll(() async {
     for (final (familia, archivo) in [('Inter', 'Inter'), ('SpaceGrotesk', 'SpaceGrotesk')]) {
       await (FontLoader(familia)..addFont(rootBundle.load('assets/fonts/$archivo.ttf'))).load();
@@ -372,6 +388,39 @@ void main() {
       expect(sinTraducir, isEmpty, reason: '$nombre en ${i.nombre}');
       await foto('$nombre-${i.name}');
     }
+    // RF-48 y RF-49: oscura, con la letra más grande y en millas, sin nada cortado ni un kilómetro a la vista.
+    final elegidos = ProviderScope.containerOf(t.element(find.byType(AppTractotag))).read(ajustesProvider.notifier);
+    final antes = ajustes;
+    await elegidos.cambiar(const Ajustes(tema: Tema.oscuro, letra: Letra.muyGrande, distancia: Distancia.millas));
+    await _asentar(t);
+    expect(t.takeException(), isNull, reason: '$nombre con otros ajustes');
+    // Lo que dice "kilómetros" porque de verdad van en kilómetros: los reportes, los datos que se comparten y lo ya guardado.
+    final quietos = find.byWidgetPredicate(
+      (w) => switch (w) {
+        SnackBar() ||
+        AlertDialog() ||
+        PantallaConfiguracion() ||
+        PantallaReporte() ||
+        PantallaReporteDemo() ||
+        PantallaDatosDesgaste() ||
+        PantallaPorEnviar() => true,
+        Aviso(:final estado) => estado != null,
+        _ => false,
+      },
+    );
+    final deAntes = {
+      for (final x in t.widgetList<RichText>(find.descendant(of: quietos, matching: find.byType(RichText)))) x.text.toPlainText(),
+    };
+    final enKm = [
+      for (final x in t.widgetList<RichText>(find.byType(RichText)))
+        if (x.text.toPlainText() case final texto
+            when RegExp(r'\bkm\b|kil[oó]m', caseSensitive: false).hasMatch(texto) && !deAntes.contains(texto))
+          texto,
+    ];
+    expect(enKm, isEmpty, reason: '$nombre en millas');
+    await foto('$nombre-oscuro');
+    await elegidos.cambiar(antes);
+    await _asentar(t);
   }
 
   probar('ingreso: no entra sin aceptar la política', (t) async {
@@ -444,6 +493,99 @@ void main() {
     });
     expect(find.text('Ese NIT ya tiene una cuenta.'), findsOneWidget);
     await captura(t, 'registro');
+  });
+
+  probar('registro con correo: pide el código, y otro si cambia la dirección', (t) async {
+    final linea = _Linea((_) async {})
+      ..registro = true
+      ..correo = true;
+    await abrir(t, sesion: null, linea: linea);
+    await t.ensureVisible(find.text('Crear una cuenta'));
+    await t.tap(find.text('Crear una cuenta'));
+    await _asentar(t);
+    Future<void> escribir(String campo, String texto) async {
+      await t.ensureVisible(find.byKey(Key(campo)));
+      await t.enterText(find.byKey(Key(campo)), texto);
+      await t.pump();
+    }
+
+    Future<void> tocar(String boton) async {
+      await t.tap(find.widgetWithText(FilledButton, boton));
+      await _asentar(t);
+    }
+
+    for (final (campo, texto) in [
+      ('empresa', 'Transportes Prueba'),
+      ('nit', '900.123.456-8'),
+      ('nombre', 'Pilar Prueba'),
+      ('correo', 'pilar@prueba.co'),
+      ('clave', 'clave-de-prueba'),
+    ]) {
+      await escribir(campo, texto);
+    }
+    await tocar('Enviarme el código');
+    expect(find.textContaining('debe aceptar la política'), findsOneWidget);
+    expect(linea.pedidos, isEmpty, reason: 'no se gasta un código si falta algo');
+    await t.ensureVisible(find.byKey(const Key('politica')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('politica')));
+    await tocar('Enviarme el código');
+    expect(linea.pedidos.single.$1, 'codigo registro');
+    expect(linea.pedidos.single.$2, {'correo': 'pilar@prueba.co'});
+    expect(find.byKey(const Key('codigo')), findsOneWidget);
+    await captura(t, 'registro-codigo');
+    await tocar('Crear cuenta');
+    expect(find.textContaining('los 6 números'), findsOneWidget);
+    await escribir('correo', 'pilar@otra.co');
+    expect(find.byKey(const Key('codigo')), findsNothing);
+    await tocar('Enviarme el código');
+    await escribir('codigo', '12 34 567');
+    await tocar('Crear cuenta');
+    expect(linea.pedidos.map((p) => p.$1), ['codigo registro', 'codigo registro', 'cuenta']);
+    expect(linea.pedidos.last.$2, containsPair('codigo', '123456'));
+    expect(linea.pedidos.last.$2, containsPair('correo', 'pilar@otra.co'));
+  });
+
+  probar('recuperar la contraseña: solo si el servidor envía correos', (t) async {
+    await abrir(t, sesion: null);
+    expect(find.text('Olvidé mi contraseña'), findsNothing);
+    expect(find.textContaining('pida una nueva al administrador'), findsOneWidget);
+  });
+
+  probar('recuperar la contraseña: pide el código, pone la nueva y vuelve al ingreso', (t) async {
+    var falla = false;
+    final linea = _Linea((_) async {
+      if (falla) throw const ErrorApi(400, 'El código no es correcto o ya venció. Revíselo o pida otro.');
+    })..correo = true;
+    await abrir(t, sesion: null, linea: linea);
+    Future<void> tocar(String boton) async {
+      await t.tap(find.widgetWithText(FilledButton, boton));
+      await _asentar(t);
+    }
+
+    await t.ensureVisible(find.text('Olvidé mi contraseña'));
+    await t.tap(find.text('Olvidé mi contraseña'));
+    await _asentar(t);
+    await tocar('Enviarme el código');
+    expect(find.text('Revise el correo.'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('correo')), ' ana@demo.co ');
+    await tocar('Enviarme el código');
+    expect(linea.pedidos.single.$1, 'codigo clave');
+    expect(linea.pedidos.single.$2, {'correo': 'ana@demo.co'});
+    await t.enterText(find.byKey(const Key('codigo')), '123456');
+    await t.enterText(find.byKey(const Key('nueva')), 'corta');
+    await tocar('Cambiar contraseña');
+    expect(find.textContaining('al menos 10 caracteres'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('nueva')), 'clave-nueva-1');
+    falla = true;
+    await tocar('Cambiar contraseña');
+    expect(find.textContaining('ya venció'), findsOneWidget);
+    await captura(t, 'recuperar');
+    falla = false;
+    await tocar('Cambiar contraseña');
+    expect(linea.pedidos.last.$2, {'correo': 'ana@demo.co', 'codigo': '123456', 'nueva': 'clave-nueva-1'});
+    expect(find.text('Contraseña cambiada. Entre con la nueva.'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'ana@demo.co'), findsOneWidget);
   });
 
   probar('ingreso con Google: solo si está configurado', (t) async {
@@ -1413,7 +1555,53 @@ void main() {
     await _asentar(t);
     expect(find.text('153.000 km'), findsOneWidget);
     final c = (await t.runAsync(() => base.cola().get()))!.single;
-    expect((c.tabla, c.titulo, c.motivo), ('lecturas_km', 'Kilometraje 153.000', null));
+    expect((c.tabla, c.titulo, c.motivo), ('lecturas_km', 'Kilometraje 153.000 km', null));
+  });
+
+  probar('configuración: tema, letra y millas cambian al tocarlos y se recuerdan (CAM-13, CAM-14)', (t) async {
+    final base = await abrir(t);
+    double letra() => MediaQuery.textScalerOf(t.element(find.byType(Scaffold).last)).scale(10);
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    await t.ensureVisible(find.text('Configuración'));
+    await t.pump();
+    await t.tap(find.text('Configuración'));
+    await _asentar(t);
+    await captura(t, 'configuracion');
+    for (final x in ['Oscuro', 'Muy grande', 'Millas']) {
+      await t.ensureVisible(find.text(x));
+      await t.pump();
+      await t.tap(find.text(x));
+      await _asentar(t);
+    }
+    expect(Theme.of(t.element(find.byType(PantallaConfiguracion))).colorScheme.brightness, Brightness.dark);
+    expect(letra(), closeTo(13, .01));
+    final boveda = ProviderScope.containerOf(t.element(find.byType(AppTractotag))).read(bovedaProvider);
+    final leidos = await Ajustes.leer(boveda);
+    expect((leidos.tema, leidos.letra, leidos.distancia), (Tema.oscuro, Letra.muyGrande, Distancia.millas));
+
+    await t.tap(find.byType(BackButton));
+    await _asentar(t);
+    await t.tap(find.text('Flota').last);
+    await _asentar(t);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    expect(find.text('94.535 mi'), findsOneWidget);
+    await t.ensureVisible(find.text('Actualizar millaje'));
+    await t.pump();
+    await t.tap(find.text('Actualizar millaje'));
+    await _asentar(t);
+    await t.tap(find.text('Solo lo recorrido'));
+    await t.enterText(find.byKey(const Key('km')), '200');
+    await t.pump();
+    expect(find.text('Queda en 94.735 mi.'), findsOneWidget);
+    await t.ensureVisible(find.widgetWithText(FilledButton, 'Guardar'));
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Guardar'));
+    await _asentar(t);
+    expect(find.text('94.735 mi'), findsOneWidget);
+    final c = (await t.runAsync(() => base.cola().get()))!.single;
+    expect((jsonDecode(c.datos) as Map)['km'], 152461);
   });
 
   probar('kilometraje por recorrido: suma al último y avisa si parece el total (CAM-04)', (t) async {

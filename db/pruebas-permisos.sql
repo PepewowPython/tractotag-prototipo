@@ -70,6 +70,25 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 
+  -- Los códigos de correo solo pasan por sus funciones (RF-46).
+  BEGIN
+    PERFORM 1 FROM tt.codigos_correo;
+    RAISE EXCEPTION 'PERMISOS: tt_app pudo leer los códigos de correo';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  IF tt.pedir_codigo('a', 'registro', '{NULL}', '{uno}') <> 0 THEN RAISE EXCEPTION 'CORREO: no aceptó el primer pedido'; END IF;
+  IF tt.pedir_codigo('a', 'registro', '{NULL}', '{dos}') NOT BETWEEN 1 AND 60 THEN RAISE EXCEPTION 'CORREO: dejó pedir dos seguidos'; END IF;
+  IF EXISTS (SELECT 1 FROM tt.probar_codigo('a', 'clave', 'uno')) OR EXISTS (SELECT 1 FROM tt.probar_codigo('b', 'registro', 'uno')) THEN
+    RAISE EXCEPTION 'CORREO: un código sirvió para otro motivo u otro correo';
+  END IF;
+  IF NOT tt.gastar_codigo((SELECT id FROM tt.probar_codigo('a', 'registro', 'uno'))) THEN RAISE EXCEPTION 'CORREO: el código no sirvió'; END IF;
+  IF EXISTS (SELECT 1 FROM tt.probar_codigo('a', 'registro', 'uno')) THEN RAISE EXCEPTION 'CORREO: sirvió dos veces'; END IF;
+  PERFORM tt.pedir_codigo('c', 'registro', '{NULL}', '{uno}');
+  PERFORM tt.probar_codigo('c', 'registro', 'mal') FROM generate_series(1, 5);
+  IF EXISTS (SELECT 1 FROM tt.probar_codigo('c', 'registro', 'uno')) THEN RAISE EXCEPTION 'CORREO: sirvió después de 5 fallos'; END IF;
+  PERFORM tt.pedir_codigo('d', 'registro', '{NULL}', '{NULL}');
+  IF EXISTS (SELECT 1 FROM tt.probar_codigo('d', 'registro', NULL)) THEN RAISE EXCEPTION 'CORREO: sirvió uno vacío'; END IF;
+
   -- La bitácora no se edita.
   BEGIN
     UPDATE tt.bitacora SET operacion = 'x';
@@ -79,5 +98,28 @@ BEGIN
 END $$;
 
 RESET ROLE;
+
+-- Vencimiento y límites de los códigos: mover la hora solo lo puede el dueño de la base.
+DO $$
+DECLARE atras interval;
+BEGIN
+  PERFORM tt.pedir_codigo('v', 'clave', '{NULL}', '{uno}');
+  UPDATE tt.codigos_correo SET creado_en = now() - interval '14 minutes' WHERE correo = 'v';
+  IF NOT EXISTS (SELECT 1 FROM tt.probar_codigo('v', 'clave', 'uno')) THEN RAISE EXCEPTION 'CORREO: venció antes de tiempo'; END IF;
+  UPDATE tt.codigos_correo SET creado_en = now() - interval '16 minutes' WHERE correo = 'v';
+  IF EXISTS (SELECT 1 FROM tt.probar_codigo('v', 'clave', 'uno')) THEN RAISE EXCEPTION 'CORREO: sirvió vencido'; END IF;
+  -- Con 4 más en la hora ya son 5.
+  FOREACH atras IN ARRAY ARRAY['12 minutes', '9 minutes', '6 minutes', '3 minutes']::interval[] LOOP
+    IF tt.pedir_codigo('v', 'clave', '{NULL}', '{x}') <> 0 THEN RAISE EXCEPTION 'CORREO: frenó antes de 5'; END IF;
+    UPDATE tt.codigos_correo SET creado_en = now() - atras WHERE correo = 'v' AND creado_en = now();
+  END LOOP;
+  IF tt.pedir_codigo('v', 'clave', '{NULL}', '{x}') NOT BETWEEN 2600 AND 2641 THEN RAISE EXCEPTION 'CORREO: dejó pasar 5 por hora'; END IF;
+  INSERT INTO tt.codigos_correo (pedido, correo, motivo, creado_en)
+  SELECT tt.uuid_v7(), 'w', 'clave', now() - make_interval(hours => 2 * n) FROM generate_series(1, 10) n;
+  IF tt.pedir_codigo('w', 'clave', '{NULL}', '{x}') < 3000 THEN RAISE EXCEPTION 'CORREO: dejó pasar 10 al día'; END IF;
+  UPDATE tt.codigos_correo SET creado_en = now() - interval '25 hours' WHERE correo = 'w';
+  PERFORM tt.pedir_codigo('otro', 'clave', '{NULL}', '{x}');
+  IF EXISTS (SELECT 1 FROM tt.codigos_correo WHERE correo = 'w') THEN RAISE EXCEPTION 'CORREO: no se borraron solos'; END IF;
+END $$;
 
 SELECT 'PERMISOS OK' AS resultado;

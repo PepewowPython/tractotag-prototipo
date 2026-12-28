@@ -22,6 +22,7 @@ Se puede mostrar con datos ficticios. **No se deben cargar datos de personas rea
 | Identificar al responsable: razón social, NIT, dirección, correo y teléfono (artículo 12, literal d). Hoy dice "por definir" | Dueño |
 | Revisar la política, los términos y el contrato de encargo con cada empresa cliente | Abogado |
 | Elegir el país de los servidores. El artículo 26 prohíbe transferir a países sin nivel adecuado de protección, con excepciones | Abogado y dueño |
+| El servicio de correo (Resend, CAM-12) guarda en Estados Unidos el correo de la persona y el mensaje. Decirlo en la política de la app y confirmar el sustento para enviarlo allá | Abogado |
 | Definir cuánto se conservan los datos después de terminar el contrato | Abogado |
 | **Suprimir los datos de una persona.** Cada quien ya puede borrar su cuenta: se quitan sus datos y se conservan sus trabajos sin nombre (ADR 026). Confirmar que basta, cuánto duran las copias de seguridad y si la empresa debe conservar algo por el PESV. Falta que el administrador pueda suprimir los datos de quien ya no puede entrar | Abogado, luego código |
 | Manual interno para atender consultas y reclamos (artículo 18, literal f) | Dueño |
