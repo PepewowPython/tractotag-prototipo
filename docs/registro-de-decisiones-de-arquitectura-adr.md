@@ -20,7 +20,7 @@ Cada decisión técnica importante queda aquí con su contexto, lo que se descar
 | 008 | Servicios gestionados en la nube con contenedores | Reemplazada por 010 |
 | 009 | NestJS con Kysely, pg-boss y migraciones en SQL con dbmate | Aceptada en parte: sin Kysely ni pg-boss (ADR 012) |
 | 010 | Google Cloud, sin Redis, cuando haya un cliente | Aceptada (región pendiente) |
-| 011 | Semana S0 y desarrollo a costo cero hasta la primera carta de intención | Aceptada |
+| 011 | Semana S0 y desarrollo a costo cero | Aceptada |
 | 012 | Las reglas y los permisos de la sincronización viven en PostgreSQL | En uso, por confirmar |
 | 013 | Las horas de motor viajan en la lectura de kilometraje | En uso, por confirmar |
 | 014 | Los avisos salen del celular, no de Firebase, mientras no haya nube | En uso, por confirmar |
@@ -160,23 +160,23 @@ Cada decisión técnica importante queda aquí con su contexto, lo que se descar
 
 **Cómo quedó (25 de diciembre de 2026).** No hay nada contratado. La app no usa Firebase: los avisos salen del celular (ADR 014) y el APK de la demo se descarga de GitHub (ADR 018).
 
-## ADR 011 — Semana S0 y desarrollo a costo cero hasta la primera carta de intención
+## ADR 011 — Semana S0 y desarrollo a costo cero
 
-**Contexto.** El 29 de noviembre de 2026 no hay presupuesto ni cliente. Se decidió hacer la semana S0 sin datos reales y no empezar S1 sin 3 cartas de intención.
+**Contexto.** El prototipo se hace sin datos reales y sin gastar en la nube.
 
-**Decisión.** Mientras no haya una carta de intención firmada, nada se paga:
+**Decisión.** Nada se paga durante el prototipo:
 
 - La base de datos y la API corren en el computador del desarrollador con Docker Compose (`docker-compose.yml`, `make db`).
 - CI corre en GitHub Actions, que en el plan gratuito incluye 2.000 minutos al mes para repos privados. Los APK de prueba se guardan como artefactos de CI con pocos días de retención, porque el almacenamiento gratuito es de 500 MB.
-- No se crea ningún proyecto, base ni bucket en la nube. El ambiente de staging se aplaza hasta la primera carta.
+- No se crea ningún proyecto, base ni bucket en la nube. El ambiente de staging se aplaza.
 - Solo se usan datos ficticios (`db/semillas/10_flota_ficticia.sql`). No se cargan datos de un taller real hasta tener decidida la región y aprobada la política de datos.
 - La prueba en un Android de gama baja del día 5 se hace con un celular propio o prestado, y se anota el modelo.
 
 **Alternativas descartadas.** Crear desde ya la cuenta de Google Cloud con los créditos de prueba: los créditos vencen y el costo real del mes siguiente sigue sin cotizar. Bases gratuitas de terceros: sin la región decidida, no se sabe si se pueden usar para datos reales.
 
-**Consecuencias.** S0 no mide la latencia de la red ni el costo de la nube; esas cifras siguen como supuestos hasta la cotización. Los cortes de red se prueban con el modo avión del celular contra la API local. Cuando llegue la primera carta, se crea el ambiente de staging según la ADR 010.
+**Consecuencias.** S0 no mide la latencia de la red ni el costo de la nube; esas cifras siguen como supuestos hasta la cotización. Los cortes de red se prueban con el modo avión del celular contra la API local. Después se crea el ambiente de staging según la ADR 010.
 
-**Cómo quedó (25 de diciembre de 2026).** Sigue sin haber carta de intención ni nube pagada, y los datos siguen siendo ficticios. El desarrollo sí continuó más allá de S0, a costo cero, sin esperar las 3 cartas. La prueba en un Android de gama baja está pendiente: solo se ha probado en emulador.
+**Cómo quedó (25 de diciembre de 2026).** Sigue sin nube pagada y con datos ficticios. La prueba en un Android de gama baja está pendiente: solo se ha probado en emulador.
 
 ## ADR 012 — Las reglas y los permisos de la sincronización viven en PostgreSQL
 
@@ -217,7 +217,7 @@ Cada decisión técnica importante queda aquí con su contexto, lo que se descar
 
 **Estado.** Propuesta el 22 de diciembre de 2026. Describe cómo quedó construido; falta confirmarla.
 
-**Contexto.** RF-15 pide avisar de tareas próximas y vencidas. La arquitectura preveía Firebase, que exige un proyecto en la nube, y la ADR 011 no permite crearlo sin una carta de intención. Además, la app solo sincronizaba mientras estaba abierta.
+**Contexto.** RF-15 pide avisar de tareas próximas y vencidas. La arquitectura preveía Firebase, que exige un proyecto en la nube, y la ADR 011 no permite crearlo durante el prototipo. Además, la app solo sincronizaba mientras estaba abierta.
 
 **Decisión.**
 
@@ -266,7 +266,7 @@ Cada decisión técnica importante queda aquí con su contexto, lo que se descar
 
 ## ADR 017 — El plan individual es una empresa de una sola persona
 
-**Estado.** Propuesta el 22 de diciembre de 2026. Describe cómo quedó construido; falta confirmarla. El precio lo puso el dueño el 24 de diciembre: $ 60.000 al mes.
+**Estado.** Propuesta el 22 de diciembre de 2026. Describe cómo quedó construido; falta confirmarla.
 
 **Contexto.** Se pidió que quien maneja su propio camión pueda usar Tractotag sin pertenecer a una empresa. Hasta ahora las empresas solo se creaban a mano en la base.
 
@@ -296,7 +296,7 @@ Cada decisión técnica importante queda aquí con su contexto, lo que se descar
 - No es un plan de suscripción. Los planes son `empresas.plan`, dentro de la app completa (ADR 017).
 - Lo que hace el servidor se muestra sin fingir que ocurrió: el reporte se arma en pantalla, el cobro es de ejemplo, y crear o borrar una cuenta dice que no cambió nada (CAM-11).
 
-**Alternativas descartadas.** Publicar el servidor para mostrarla: tiene costo y no hay carta de intención. Mantener la demo como una app aparte: cada cambio se haría dos veces.
+**Alternativas descartadas.** Publicar el servidor para mostrarla: tiene costo. Mantener la demo como una app aparte: cada cambio se haría dos veces.
 
 **Consecuencias.** Si cambia una de las reglas que imita, hay que cambiarla también ahí; `test/demo_test.dart` comprueba las principales. No hay forma de pasar los datos de una demo a una cuenta real.
 
@@ -425,9 +425,9 @@ Cada decisión técnica importante queda aquí con su contexto, lo que se descar
 
 ## ADR 028 — El cobro se calcula en la base y el pago lo anota el dueño
 
-**Estado.** Los precios y las reglas los aprobó el dueño del proyecto el 24 y el 25 de diciembre de 2026 (CAM-03). Cómo hacerlo lo propuso Claude, está en el código y falta que el dueño lo confirme.
+**Estado.** Las reglas las aprobó el dueño del proyecto el 24 y el 25 de diciembre de 2026 (CAM-03). Cómo hacerlo lo propuso Claude, está en el código y falta que el dueño lo confirme.
 
-**Contexto.** Se cobra por vehículo activo, también los que entran a mitad de mes, y un celular puede enviar registros días después. No hay empresa constituida ni pasarela de pagos.
+**Contexto.** Se cobra por vehículo activo, también los que entran a mitad de mes, y un celular puede enviar registros días después. No hay pasarela de pagos.
 
 **Decisión.**
 

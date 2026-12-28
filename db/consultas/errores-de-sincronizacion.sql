@@ -6,7 +6,7 @@
 -- instalaciones_por_revisar: dos piezas en una posición, o una pieza en dos. lecturas_por_revisar: kilometraje u horas menores al vigente.
 -- cambios_superados: ediciones que perdieron contra otra más reciente (RNF-02). Es lo esperado, no un error.
 --
--- No aparece aquí lo que el servidor no alcanzó a recibir ni un lote que falló entero: ver docs/plan-del-piloto.md.
+-- No aparece aquí lo que el servidor no alcanzó a recibir ni un lote que falló entero.
 SELECT e.nombre AS empresa, date_trunc('week', x.en AT TIME ZONE 'America/Bogota')::date AS semana,
        sum(x.lotes) AS lotes,
        sum(x.cambios) AS cambios,

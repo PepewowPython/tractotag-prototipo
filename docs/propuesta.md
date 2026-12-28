@@ -62,6 +62,6 @@ Tres usuarios: el **conductor** (checklist y novedades), el **técnico** (ejecut
 
 Frente a un software de flota genérico, Tractotag se diferencia por el diagrama 2D como forma de entrar a cada pieza, el foco en el mantenimiento menor que más se olvida y el uso sin conexión en patio y carretera.
 
-## MVP, riesgos y próximos pasos
+## Próximo paso
 
-El MVP se valida con un piloto en un taller real antes de crecer (ver `docs/plan-del-piloto.md`).
+El MVP se valida con un piloto en un taller real antes de crecer.

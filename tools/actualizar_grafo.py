@@ -578,7 +578,7 @@ def escribir_reporte(lista, validos, orden, grupos, grado, cobertura, hiper) -> 
     w('| --- | --- | --- |')
     for dia, criterio, ok in criterios:
         w(f"| {dia} | {criterio} | {'✅' if ok else '❌ pendiente'} |")
-    w('\nLo que el grafo no puede comprobar: que CI esté en verde, el tiempo del diagrama en gama baja y las cartas de intención.\n')
+    w('\nLo que el grafo no puede comprobar: que CI esté en verde y el tiempo del diagrama en gama baja.\n')
 
     w('## Nodos con más conexiones (sin contar archivos ni dependencias externas)')
     centrales = [n for n in lista if not n['id'].startswith('f_') and not n.get('external')]

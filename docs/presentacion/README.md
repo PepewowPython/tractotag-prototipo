@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | [tractotag-video.mp4](tractotag-video.mp4) | Video de 1 min 52 s, horizontal: reuniones, página web, YouTube | 17 MB |
 | [tractotag-video-vertical.mp4](tractotag-video-vertical.mp4) | Versión de 38 s, vertical: WhatsApp, estados y redes | 6 MB |
-| [tractotag-presentacion.pptx](tractotag-presentacion.pptx) | 31 láminas, editable, con el video adentro | 9 MB |
+| [tractotag-presentacion.pptx](tractotag-presentacion.pptx) | 25 láminas, editable, con el video adentro | 9 MB |
 | [tractotag-presentacion.pdf](tractotag-presentacion.pdf) | La misma, para enviar por correo o WhatsApp. No trae el video | |
 
 Todo lo que se ve es la app de verdad con la flota de la demo. Las empresas, personas, marcas de repuestos y valores son ficticios; la música y los efectos se hicieron para este video y no tienen derechos de terceros.
@@ -21,10 +21,9 @@ Todo lo que se ve es la app de verdad con la flota de la demo. Las empresas, per
 | 4 a 6 | El problema | Dueño, gerente, jefe de taller |
 | 7 a 18 | El producto, función por función | Todos |
 | 19 a 23 | Cómo está hecho: arquitectura, datos, seguridad y pruebas | Quien pregunte por lo técnico |
-| 24 a 27 | PESV, precio y la cuenta de la varada | Dueño, gerente |
-| 28 a 31 | En qué va, piloto, riesgos y cierre | Quien decide |
+| 24 y 25 | El plan de seguridad vial y cierre | Dueño, gerente |
 
-- **En 10 minutos:** láminas 1 a 3, 8, 11, 14, 26, 27 y 31.
+- **En 10 minutos:** láminas 1 a 3, 8, 11, 14, 24 y 25.
 - **En 30 minutos:** todas, menos 19 a 23.
 - **Letras:** usa Space Grotesk e Inter. Para verla igual en otro computador, instale las dos desde `apps/mobile/assets/fonts/`. Sin ellas se abre bien, pero con otra letra; el PDF siempre se ve igual.
 

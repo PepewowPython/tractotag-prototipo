@@ -1,4 +1,4 @@
--- Datos FICTICIOS para desarrollo y para la semana S0. No hay cliente todavía, así que nada aquí
+-- Datos FICTICIOS para desarrollo y para la semana S0. Nada aquí
 -- es de una empresa real: nombres, NIT, placas y personas son inventados.
 -- Nunca correr en producción. Requiere 00_configuraciones.sql antes.
 --

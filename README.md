@@ -8,7 +8,7 @@ App móvil (Android, APK) para controlar las piezas reemplazables y las tareas d
 
 [Video](docs/presentacion/tractotag-video.mp4) · [versión vertical](docs/presentacion/tractotag-video-vertical.mp4) · [presentación en PDF](docs/presentacion/tractotag-presentacion.pdf) · [probar la demo](https://github.com/PepewowPython/tractotag-prototipo/releases/tag/demo)
 
-**Estado:** el MVP está construido y pasa sus pruebas automáticas, sin datos reales y a costo cero. Falta probarlo en celulares y con un taller, publicar el servidor y cerrar los puntos legales. El detalle está en `docs/estado-de-requerimientos.md` y `docs/s0.md`.
+**Estado:** el MVP está construido y pasa sus pruebas automáticas, sin datos reales y a costo cero. Falta probarlo en celulares y con un taller, publicar el servidor y cerrar los puntos legales. El detalle está en `docs/estado-de-requerimientos.md`.
 
 ## Contenido
 
@@ -89,7 +89,6 @@ node tools/generar_demo.mjs          # datos de la demo, con make db, make demo 
 
 ## Qué sigue
 
-1. Probar la app en celulares y con un taller, y validar con un mecánico los intervalos y torques (`docs/plan-del-piloto.md`).
-2. Conseguir 3 cartas de intención (`docs/kit-de-validacion-comercial.md`).
-3. Cerrar los bloqueantes legales antes de recibir datos reales (`docs/revision-legal.md`).
-4. Publicar el servidor, la firma fija y los avisos al instante (`docs/arquitectura.md`, al final).
+1. Probar la app en celulares y con un taller, y validar con un mecánico los intervalos y torques.
+2. Cerrar la revisión legal antes de recibir datos reales.
+3. Publicar el servidor, la firma fija y los avisos al instante (`docs/arquitectura.md`, al final).

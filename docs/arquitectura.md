@@ -54,7 +54,7 @@ Los modelos, repuestos, torques y motores van dentro de la app, en `assets/catal
 | Fotos y reportes | Solo con dirección firmada que vence |
 | Permisos | Los exige la base; la app solo esconde botones |
 
-Las pruebas de seguridad y sus resultados están en [pentest](pentest.md).
+Las pruebas de seguridad son automáticas: `apps/api/test/seguridad.mjs`.
 
 ## Ajustes de cada celular
 
@@ -76,7 +76,7 @@ CI corre todo en cada pull request, menos los emuladores, que corren al llegar a
 
 | Falta | Por qué no está |
 | --- | --- |
-| Servidor publicado, con HTTPS y copias de seguridad probadas | Cuesta, y no hay cliente (ADR 011). El diseño previsto es Google Cloud: Cloud Run, Cloud SQL y Cloud Storage |
+| Servidor publicado, con HTTPS y copias de seguridad probadas | El diseño previsto es Google Cloud: Cloud Run, Cloud SQL y Cloud Storage |
 | Región de los datos | La decide el abogado antes de recibir datos reales |
 | Archivos en Cloud Storage | Hoy van a una carpeta, que en Cloud Run se perdería |
 | Avisos al instante con Firebase | Necesita el proyecto de Google. Hoy el celular revisa cerca de una vez por hora |
