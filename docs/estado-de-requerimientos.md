@@ -29,7 +29,7 @@ De los 31 requerimientos funcionales del MVP (los 18 iniciales, RF-21 y 12 agreg
 | RF-19 Panel | Cumple | La pestaña Tareas del jefe y el administrador filtra por estado, sistema y placa (`app-pruebas`) |
 | RF-21 Reporte PESV | Cumple | El jefe y el administrador lo piden desde el vehículo, en PDF o Excel, con período, fotos y novedades del conductor (`app-pruebas`, `app-api`, `api-servidor`). Necesita señal |
 | RF-22 Usuarios y roles | Cumple | Permisos por rol; el administrador crea, edita y desactiva usuarios y da contraseñas, y cada uno cambia la suya (`app-pruebas`, `app-api`, `api-roles`). Al desactivar a alguien, su acceso termina en 15 minutos como máximo |
-| RF-23 Varias empresas | Cumple | Sin fugas en 50 peticiones simultáneas (`api-aislamiento`). Pentest de aislamiento, fuerza bruta, inyección SQL, tokens y permisos: 43/43 (`api-seguridad`, [pentest](pentest.md)) |
+| RF-23 Varias empresas | Cumple | Sin fugas en 50 peticiones simultáneas (`api-aislamiento`). Pentest de aislamiento, fuerza bruta, inyección SQL, tokens y permisos: 45/45 (`api-seguridad`, [pentest](pentest.md)) |
 | RF-26 Gestión de tareas | Cumple | Crear, asignar, reprogramar y cancelar desde el camión, desde una pieza y desde la lista, sin señal (`app-pruebas`, `app-api`, `verificar-db`). El administrador hace todo menos asignar |
 | RF-27 Suspensión y motor | Cumple | Se elige al registrar o editar y el diagrama cambia (`app-pruebas`, `app-api`, `api-crud`, `verificar-db`). Los intervalos de las revisiones nuevas son de referencia: falta validarlos con un taller |
 | RF-28 Modelos y repuestos | Cumple | 60 modelos y 105 repuestos, con fuente donde la hay ([lista](repuestos-y-modelos.md)). Las referencias vienen de catálogos y tiendas en línea; ninguna se comprobó en un camión |
@@ -84,11 +84,12 @@ RF-21 entró al MVP después de la propuesta. De RF-06 ya están los remolques d
 | RN-12 | Cumple | La app no envía la intervención; sin ella no hay tarea derivada |
 | RN-13 | Cumple | `desgaste_agregado` |
 | RN-14 | Cumple | `validar_acople` e `instanciar_posiciones` |
+| RN-15 | Cumple | `ficha_test.dart` exige la fuente de cada torque |
+| RN-16 | Cumple | `borrar_cuenta` y `suprimir_persona`; al único administrador se le avisa qué se borra |
 | RN-20 | Cumple | `GastoDelMes`, en la app |
 | RN-21 | Cumple | `validar_solicitud` |
 | RN-22 | Cumple | Una restricción de `documentos` y `quitar_datos` |
 | RN-23 | Cumple | `bitacora.controller.ts` (`api-servidor`) |
-| RN-15 | Cumple | `ficha_test.dart` exige la fuente de cada torque |
 
 ## No funcionales
 

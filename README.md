@@ -4,6 +4,10 @@
 
 App móvil (Android, APK) para controlar las piezas reemplazables y las tareas de mantenimiento sencillo de tractocamiones, camiones y buses: requinteo de tuercas y grapas, aceite y filtros, frenos, bujes, llantas. Cada vehículo se ve como un diagrama 2D por configuración de ejes, con cada posición en verde, amarillo o rojo, y la app funciona sin señal.
 
+[![Video de Tractotag](docs/presentacion/portada-video.jpg)](docs/presentacion/tractotag-video.mp4)
+
+[Video](docs/presentacion/tractotag-video.mp4) · [versión vertical](docs/presentacion/tractotag-video-vertical.mp4) · [presentación en PDF](docs/presentacion/tractotag-presentacion.pdf) · [probar la demo](https://github.com/PepewowPython/tractotag-prototipo/releases/tag/demo)
+
 **Estado:** el MVP está construido y pasa sus pruebas automáticas, sin datos reales y a costo cero. Falta probarlo en celulares y con un taller, publicar el servidor y cerrar los puntos legales. El detalle está en `docs/estado-de-requerimientos.md` y `docs/s0.md`.
 
 ## Contenido
@@ -15,27 +19,11 @@ App móvil (Android, APK) para controlar las piezas reemplazables y las tareas d
 | `contracts/openapi.yaml` | Contrato de la API REST (OpenAPI 3.1) |
 | `plantillas/` | Un diagrama por configuración de ejes, con posiciones y coordenadas |
 | `legal/` | Los textos de la política y los términos; `python3 tools/gen_legal.py` los reparte |
-| `scripts/`, `tools/` | Verificación de la base, llave de la demo y generadores de archivos |
+| `docs/` | Toda la documentación, la presentación y los videos |
+| `scripts/`, `tools/` | Verificación de la base, llave de la demo y generadores de archivos, incluido el video |
 | `diseno/` | Logo, muestra del manual, capturas de la app y página de descarga de la demo |
 
-| Documento | Para qué |
-| --- | --- |
-| `docs/propuesta.md` | La idea original |
-| `docs/matriz-de-requerimientos.md` | Qué se pidió, con roles y reglas de negocio |
-| `docs/estado-de-requerimientos.md` | Qué se cumple, qué falta y qué prueba lo comprueba |
-| `docs/arquitectura.md` | Cómo está hecho y qué falta para producción |
-| `docs/modelo-de-datos.md` | Tablas, triggers y reglas para cambiar el esquema |
-| `docs/diagramas.md` | Casos de uso, clases, secuencias, actividad, estados y despliegue, y qué revisar tras cada cambio |
-| `docs/diagrama-entidad-relacion.md` | Todas las tablas con sus campos; se genera con `make diagrama-er` |
-| `docs/sincronizacion.md` | Lo que la app debe enviar, recibir y manejar |
-| `docs/registro-de-decisiones-de-arquitectura-adr.md` | Por qué se decidió así |
-| `docs/repuestos-y-modelos.md` | Modelos, torques, motores y repuestos, con sus fuentes |
-| `docs/identidad-visual.md` | Manual de identidad y reglas de las pantallas |
-| `docs/pentest.md` | Pruebas de seguridad y resultados |
-| `docs/s0.md` | Mediciones y lecciones del prototipo |
-| `docs/ejemplo-de-reporte.pdf`, `docs/ejemplo-de-reporte.xlsx` | El reporte para auditoría de un vehículo ficticio |
-| `docs/kit-de-validacion-comercial.md`, `docs/plan-del-piloto.md` | Entrevistas, carta de intención y piloto |
-| `docs/revision-legal.md`, `docs/legal/` | Puntos legales abiertos; política, términos, contrato de encargo, autorización y manual, en borrador |
+**La documentación está en [`docs/`](docs/README.md)**, con un índice según lo que se busque.
 
 ## Stack
 

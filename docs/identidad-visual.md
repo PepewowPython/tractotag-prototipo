@@ -1,6 +1,6 @@
 # Tractotag — Manual de identidad visual (v1.2)
 
-27 de diciembre de 2026. Se agregó el tema oscuro.
+28 de diciembre de 2026. Se agregaron la presentación y el video.
 
 Reglas para la app, los documentos y el material comercial. La muestra está en `diseno/identidad.html` y se abre en el navegador. Las pantallas de la app están en `diseno/capturas/`. Las 14 de `diseno/index.html` son la primera versión: sirven para saber qué datos lleva cada una, pero su aspecto ya no vale. En Flutter, estos valores ya están en `apps/mobile/lib/app/theme.dart`.
 
@@ -119,6 +119,16 @@ Nada por debajo de 12. En Configuración la persona puede agrandar todo 1,15 o 1
 - Kilometraje con punto de miles (`152.140 km`, o `94.535 mi` si la persona eligió millas), dinero en pesos (`$ 850.000`), placa con espacio (`TTA 001`) aunque se guarde sin él.
 - Los botones dicen lo que hacen: "Guardar requinteo", "Asignar técnico". No "Aceptar" ni "Enviar".
 - Títulos y etiquetas en minúscula normal, sin mayúsculas sostenidas.
+
+## Presentación y video
+
+Están en `docs/presentacion/`.
+
+- **Fondos:** `noche` para abrir, separar partes y cerrar; claro para el contenido. Solo se enseña la app real, dentro de un celular con marco `tinta`, sin sombra.
+- **Gráficas:** en `tinta` y, si hay dos series, `marca`. Verde, amarillo y rojo siguen reservados para el estado.
+- **Títulos:** dicen la idea, no el tema: "La app dice cuánto apretar", no "Módulo de torque". Space Grotesk 700, a la izquierda.
+- **Movimiento:** los textos y pantallas suben desde abajo, llegan rápido y frenan. El toque es un círculo `marca`.
+- **Siempre:** datos ficticios, y ninguna cifra que no se pueda respaldar.
 
 ## Pantallas
 
