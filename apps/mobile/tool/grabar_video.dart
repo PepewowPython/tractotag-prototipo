@@ -285,7 +285,7 @@ void main() {
     await e.mostrar(find.text('Asignar técnico').first);
     await e.quieta();
     await e.tocar(find.text('Asignar técnico').first, cuadros: 22);
-    await e.tocar(find.text('Camila Rojas').last, cuadros: 26);
+    await e.tocar(find.text('Nubia Téllez').last, cuadros: 26);
   });
 
   escena('08-repuestos', _admin, (e) async {
@@ -368,4 +368,11 @@ void main() {
     await irA(e, '/catalogo');
     await e.quieta();
   });
+  // Para la página de descarga.
+  escena('29-mis-tareas', _tecnica, (e) async {
+    GoRouter.of(e.t.element(find.byType(Scaffold).last)).go('/tareas');
+    await e.preparar(24);
+    await e.quieta();
+  });
+  escena('30-conductor', _conductor, (e) async => e.quieta());
 }

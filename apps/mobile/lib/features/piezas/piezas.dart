@@ -96,6 +96,8 @@ class _PantallaPiezasState extends ConsumerState<PantallaPiezas> {
                             alTocar: () => setState(() => _sinPrecio = !_sinPrecio),
                           ),
                         Pildora(tr('Bodega y mínimos'), elegida: false, alTocar: () => context.push('/inventario')),
+                        Pildora(tr('Costos'), elegida: false, alTocar: () => context.push('/costos')),
+                        Pildora(tr('Lista de precios'), elegida: false, alTocar: () => context.push('/precios')),
                         Pildora(tr('Cuánto duran'), elegida: false, alTocar: () => context.push('/duracion')),
                       ],
                     ),

@@ -11,6 +11,8 @@ import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
+import '../../core/domain/precios.dart';
+import '../piezas/precios.dart';
 import '../piezas/sugerencias.dart';
 import 'campo_fotos.dart';
 import 'formulario.dart';
@@ -76,6 +78,9 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
   final _costo = TextEditingController();
   final _remanente = TextEditingController();
 
+  /// El precio que se tocó en la lista. El técnico no escribe precios: el suyo sale de aquí.
+  PrecioVisto? _elegido;
+
   /// Solo se anota lo que el vehículo ya traía: no es un trabajo, así que no programa requinteo.
   bool _yaEstaba = false;
   DateTime? _desde;
@@ -97,6 +102,13 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
   /// Una sola clase, la elegida o la misma de la pieza que sale.
   TiposPiezaData? _tipo(_Datos d) =>
       d.tipos.length == 1 ? d.tipos.single : d.tipos.where((t) => t.id == (_tipoId ?? d.sale?.tipoPiezaId)).firstOrNull;
+
+  /// Cambió la marca o la referencia: el precio que se había tocado ya no es de este repuesto.
+  void _otroRepuesto() => setState(() {
+    if (_elegido != null && _costo.text == '${_elegido!.precio.round()}') _costo.clear();
+    _elegido = null;
+    _error = null;
+  });
 
   String get _escrito => _codigo.text.trim().toUpperCase();
 
@@ -136,7 +148,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
     final entra = existente?.id ?? nuevoId();
     final id = nuevoId();
     final desde = _yaEstaba ? (_desde ?? DateTime.now()).toUtc().toIso8601String() : ahora;
-    final costo = int.tryParse(_costo.text);
+    final costo = ref.read(sesionProvider)!.editaFlota ? int.tryParse(_costo.text) : _elegido?.precio.round();
     final remanente = num.tryParse(_remanente.text.replaceAll(',', '.'));
     String? texto(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     // El orden importa: la posición debe quedar libre antes de instalar la que entra (docs/sincronizacion.md).
@@ -154,6 +166,7 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
               'marca': ?texto(_marca),
               'referencia': ?texto(_referencia),
               'costo_cop': ?costo,
+              'proveedor_id': ?_elegido?.proveedorId,
             },
             soloLocal: {'estado': 'instalada'},
           ),
@@ -366,10 +379,11 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
             tipo: d.posicion.tipo,
             marca: _marca.text,
             vehiculo: (tipo: v.tipo, marca: v.marca, modelo: v.modelo, motor: v.motor),
-            alElegir: (r) => setState(() {
+            alElegir: (r) {
               _marca.text = r.marca;
               if (r.referencia != null) _referencia.text = r.referencia!;
-            }),
+              _otroRepuesto();
+            },
           ),
           Campo(
             tr('Marca (opcional)'),
@@ -378,12 +392,34 @@ class _PantallaCambioState extends ConsumerState<PantallaCambio> {
               controller: _marca,
               textCapitalization: TextCapitalization.words,
               inputFormatters: [LengthLimitingTextInputFormatter(60)],
-              onChanged: (_) => limpiar(),
+              onChanged: (_) => _otroRepuesto(),
             ),
           ),
           Campo(
             tr('Referencia (opcional)'),
-            TextField(key: const Key('referencia'), controller: _referencia, inputFormatters: [LengthLimitingTextInputFormatter(60)]),
+            TextField(
+              key: const Key('referencia'),
+              controller: _referencia,
+              autocorrect: false,
+              inputFormatters: [LengthLimitingTextInputFormatter(60)],
+              onChanged: (_) => _otroRepuesto(),
+            ),
+          ),
+          PreciosDeReferencia(
+            escrito: _referencia.text,
+            tipos: {
+              for (final t in d.tipos)
+                if (_tipoId == null || t.id == _tipoId) t.id,
+            },
+            elegido: _elegido,
+            alElegir: (p) => setState(() {
+              _elegido = p;
+              _tipoId = p.tipoPiezaId;
+              _marca.text = p.marca;
+              _referencia.text = p.referencia;
+              _costo.text = '${p.precio.round()}';
+              _error = null;
+            }),
           ),
           if (ref.watch(sesionProvider)?.editaFlota ?? false)
             Campo(

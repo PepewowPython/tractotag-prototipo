@@ -23,6 +23,8 @@ erDiagram
   empresas ||--o| suscripciones : paga
   tipos_pieza ||--o{ piezas : clasifica
   proveedores |o--o{ piezas : vende
+  proveedores |o--o{ precios_repuesto : cobra
+  tipos_pieza ||--o{ precios_repuesto : es
   piezas ||--o{ instalaciones : "se monta en"
   posiciones ||--o{ instalaciones : recibe
   plantillas_tarea ||--o{ tareas_programadas : genera
@@ -44,6 +46,7 @@ erDiagram
 | | `acoples` | Qué remolque lleva cada tracto y desde cuándo |
 | | `lecturas_km` | Kilometrajes y, si el tablero las muestra, horas de motor; lo vigente queda en `vehiculos.km_actual` y `horas_actual` |
 | Catálogo | `tipos_pieza`, `plantillas_tarea`, `proveedores` | Qué se instala y cuánto suele durar, cada cuánto se revisa y en qué tipos de vehículo (`aplica_a`), y quién lo vende |
+| | `precios_repuesto` | Lo que cobra cada proveedor por una referencia, con su fecha (RF-50) |
 | Piezas | `piezas`, `instalaciones` | Cada pieza física y dónde ha estado |
 | Mantenimiento | `tareas_programadas` | Lo que hay que hacer, con vencimiento por km, fecha u horas; si se canceló, por qué |
 | | `intervenciones` | Lo que se hizo y cuántos segundos tomó registrarlo. Es un hecho: no se edita, se anula |
@@ -57,7 +60,7 @@ erDiagram
 | | `lotes_sync` | Lotes ya recibidos, para no aplicarlos dos veces |
 | | `ediciones_campo` | Cuándo se hizo el último cambio de cada campo editable, para resolver conflictos (RNF-02) |
 | | `refresh_tokens` | Sesiones abiertas, para poder cerrarlas |
-| | `reportes` | Reportes pedidos y su estado |
+| | `reportes` | Reportes pedidos y su estado: de un vehículo, de costos o de compras para el contador (`tipo`) |
 
 La vista `estado_posiciones` calcula el color de cada posición (RN-06). La vista `desgaste_piezas` dice cuánto duró cada repuesto retirado; `desgaste_agregado()` saca de ahí los promedios que se podrían compartir y la API no puede llamarla (ADR 020).
 

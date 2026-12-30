@@ -6,6 +6,7 @@ import '../../core/distancia.dart';
 import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
+import '../../core/db/base_local.dart';
 import '../../core/domain/vehiculo.dart';
 import '../../core/domain/vencimientos.dart';
 import '../../core/sync/motor_sync.dart';
@@ -14,6 +15,7 @@ import '../cuenta/actualizacion.dart';
 import '../cuenta/pantalla_politica.dart';
 import '../cuenta/pantalla_plan.dart';
 import '../vehiculo/diagrama.dart';
+import '../vehiculo/pantalla_vehiculo.dart';
 import 'resumen.dart';
 import '../../core/idioma.dart';
 
@@ -84,7 +86,8 @@ class PantallaFlota extends ConsumerWidget {
                         estado: Estado.rojo,
                       ),
                     ),
-                    data: (flota) => flota.isEmpty ? _Suelto(_Vacia(conductor: conductor)) : _Lista(flota),
+                    data: (flota) =>
+                        flota.isEmpty ? _Suelto(_Vacia(conductor: conductor)) : _Lista(flota, marcaKm: conductor || individual),
                   ),
             ],
           ),
@@ -142,8 +145,11 @@ class _Suelto extends StatelessWidget {
 }
 
 class _Lista extends StatefulWidget {
-  const _Lista(this.flota);
+  const _Lista(this.flota, {required this.marcaKm});
   final List<VehiculoConEstado> flota;
+
+  /// Quien maneja actualiza el kilometraje sin entrar al vehículo (CAM-17).
+  final bool marcaKm;
 
   @override
   State<_Lista> createState() => _ListaState();
@@ -152,6 +158,8 @@ class _Lista extends StatefulWidget {
 class _ListaState extends State<_Lista> {
   Estado? _filtro;
   String _busca = '';
+
+  bool _conBotones(VehiculoConEstado v) => widget.marcaKm && v.datos.tipo != 'remolque';
 
   @override
   Widget build(BuildContext context) {
@@ -203,12 +211,42 @@ class _ListaState extends State<_Lista> {
             padding: const EdgeInsets.fromLTRB(Medidas.margen, 20, Medidas.margen, 2),
             child: Text(titulo, style: textos.titleLarge),
           ),
-          for (final v in lista) _Vehiculo(v, linea: v != lista.last),
+          for (final v in lista) ...[
+            // Sin raya entre el vehículo y sus botones: son de él.
+            _Vehiculo(v, linea: v != lista.last && !_conBotones(v)),
+            if (_conBotones(v)) _BotonesKm(v.datos),
+          ],
         ],
       const SizedBox(height: 20),
     ];
     return SliverList.builder(itemCount: filas.length, itemBuilder: (_, i) => filas[i]);
   }
+}
+
+class _BotonesKm extends StatelessWidget {
+  const _BotonesKm(this.vehiculo);
+  final FlotaResult vehiculo;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(Medidas.margen, 8, Medidas.margen, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        FilledButton.icon(
+          onPressed: () => registrarKm(context, vehiculo, recorrido: true),
+          icon: const Icon(Icons.add_road),
+          label: Text(tr('Sumar ruta')),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => registrarKm(context, vehiculo),
+          icon: const Icon(Icons.speed),
+          label: Text(tr('Marcar tablero')),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Vehiculo extends StatelessWidget {

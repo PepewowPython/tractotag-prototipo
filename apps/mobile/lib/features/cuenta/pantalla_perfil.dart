@@ -164,6 +164,16 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
               Fila(alTocar: () => context.push('/plan'), child: _Enlace(tr('Plan y pagos'), tr('Cobros y pagos recibidos'))),
             if (s.esAdministrador)
               Fila(alTocar: () => context.push('/usuarios'), child: _Enlace(tr('Usuarios'), tr('Crear, editar y desactivar'))),
+            if (s.editaFlota) ...[
+              Fila(
+                alTocar: () => context.push('/costos'),
+                child: _Enlace(tr('Costos en repuestos'), tr('Por vehículo, clase, marca y proveedor')),
+              ),
+              Fila(
+                alTocar: () => context.push('/precios'),
+                child: _Enlace(tr('Lista de precios'), tr('Lo que cobra cada proveedor por referencia')),
+              ),
+            ],
             if (s.editaCatalogo)
               Fila(alTocar: () => context.push('/catalogo'), child: _Enlace(tr('Catálogo'), tr('Tareas, intervalos y clases de pieza'))),
             if (s.esAdministrador)
@@ -234,7 +244,7 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
 }
 
 /// La misma de pubspec.yaml; una prueba comprueba que coincidan.
-const versionApp = '0.4.0';
+const versionApp = '0.5.0';
 
 class _Enlace extends StatelessWidget {
   const _Enlace(this.titulo, this.valor);

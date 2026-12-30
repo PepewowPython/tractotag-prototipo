@@ -210,7 +210,7 @@ BEGIN
 
   visibles := 0;
   FOREACH t IN ARRAY ARRAY['empresas','usuarios','vehiculos','acoples','posiciones','lecturas_km','tipos_pieza',
-                           'plantillas_tarea','proveedores','piezas','instalaciones','tareas_programadas',
+                           'plantillas_tarea','proveedores','precios_repuesto','piezas','instalaciones','tareas_programadas',
                            'intervenciones','novedades','fotos'] LOOP
     EXECUTE format('SELECT %s + count(*) FROM tt.%I', visibles, t) INTO visibles;
   END LOOP;

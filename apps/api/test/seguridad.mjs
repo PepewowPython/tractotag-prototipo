@@ -44,9 +44,20 @@ async function entrar(usuario) {
 }
 
 // Saca los ids de una empresa leyendo su propia sincronización (lo que esa empresa sí puede ver).
+// Recorre todas las páginas y conserva el estado más reciente de cada fila.
 async function inventario(token) {
-  const { json } = await pedir('GET', '/v1/sync/pull?cursor=0&limite=2000', { token });
-  const c = json.cambios || {};
+  const porTabla = {};
+  for (let cursor = 0, mas = true; mas;) {
+    const { status, json } = await pedir('GET', `/v1/sync/pull?cursor=${cursor}&limite=2000`, { token });
+    if (status !== 200) throw new Error(`pull respondió ${status}: ${JSON.stringify(json)}`);
+    for (const [tabla, filas] of Object.entries(json.cambios || {})) {
+      const mapa = porTabla[tabla] ??= new Map();
+      for (const f of filas) mapa.set(f.id, f);
+    }
+    cursor = json.siguiente_cursor;
+    mas = json.hay_mas;
+  }
+  const c = Object.fromEntries(Object.entries(porTabla).map(([tabla, mapa]) => [tabla, [...mapa.values()]]));
   return {
     cambios: c,
     vehiculo: (c.vehiculos || [])[0],

@@ -4,7 +4,7 @@
 
 > **Borrador sin revisar por un abogado.** No se debe publicar ni firmar.
 
-Versión `2026-12-28.22be5d-borrador`.
+Versión `2026-12-30.b8efba-borrador`.
 
 ## Con quién es el acuerdo
 
@@ -80,4 +80,4 @@ Los cambios se avisan en la app con al menos 10 días. Si no está de acuerdo, p
 
 Rige la ley colombiana. Escriba primero al correo de arriba. Si es consumidor, también puede acudir a la Superintendencia de Industria y Comercio: www.sic.gov.co.
 
-Rigen desde el 28 de diciembre de 2026.
+Rigen desde el 30 de diciembre de 2026.

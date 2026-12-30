@@ -7,8 +7,11 @@ import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
+import '../../core/domain/identificacion.dart';
+import '../../core/domain/precios.dart';
 import '../registros/formulario.dart';
 import '../registros/pantalla_cambio.dart' show codigoInterno;
+import 'precios.dart';
 import 'sugerencias.dart';
 import '../../core/idioma.dart';
 
@@ -26,6 +29,9 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
   final _marca = TextEditingController();
   final _referencia = TextEditingController();
   final _proveedor = TextEditingController();
+  PrecioVisto? _elegido;
+  final _nit = TextEditingController();
+  final _factura = TextEditingController();
   final _lote = TextEditingController();
   final _costo = TextEditingController();
   final _cantidad = TextEditingController(text: '1');
@@ -37,13 +43,27 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
 
   @override
   void dispose() {
-    for (final c in [_codigo, _marca, _referencia, _proveedor, _lote, _costo, _cantidad]) {
+    for (final c in [_codigo, _marca, _referencia, _proveedor, _nit, _factura, _lote, _costo, _cantidad]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  Future<void> _guardar(List<TodosLosProveedoresResult> proveedores) async {
+  /// El NIT es del proveedor, no del repuesto: al reconocerlo sale el suyo, y al pasar a otro se quita.
+  String? _conocido;
+  void _nitConocido(List<Proveedore> proveedores) {
+    final p = proveedorConocido(_proveedor.text, proveedores);
+    if (p?.id == _conocido) return;
+    _conocido = p?.id;
+    _nit.text = p?.nit ?? '';
+  }
+
+  void _ponerProveedor(String nombre, List<Proveedore> proveedores) {
+    _proveedor.text = nombre;
+    _nitConocido(proveedores);
+  }
+
+  Future<void> _guardar(List<Proveedore> proveedores) async {
     // Revisar el código toma un momento: un segundo toque no puede guardar otra vez.
     if (_guardando) return;
     _guardando = true;
@@ -53,6 +73,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
     final cantidad = a == null ? int.tryParse(_cantidad.text) ?? 0 : 1;
     final repetido = escrito.isNotEmpty && escrito != a?.codigo?.toUpperCase() && await base.codigoUsado(escrito).getSingle() > 0;
     if (!mounted) return;
+    final nitMalo = errorDeNitDeProveedor(_nit.text);
     final error = a == null && _tipo == null
         ? tr('Elija qué clase de repuesto es.')
         : a == null && (cantidad < 1 || cantidad > 50)
@@ -61,9 +82,11 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
         ? tr('Para varios iguales deje el código vacío: la app le pone uno a cada uno.')
         : a != null && escrito.isEmpty
         ? tr('Escriba el código.')
+        : _proveedor.text.trim().isEmpty && _nit.text.trim().isNotEmpty
+        ? tr('Escriba de qué proveedor es ese NIT.')
         : repetido
         ? tr('El código {0} ya existe.', [escrito])
-        : null;
+        : nitMalo;
     setState(() {
       _error = error;
       _guardando = error == null;
@@ -71,9 +94,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
     if (error != null) return;
 
     String? texto(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
-    final nombre = texto(_proveedor);
-    final conocido = proveedores.where((p) => p.nombre.toLowerCase() == nombre?.toLowerCase()).firstOrNull;
-    final proveedor = nombre == null ? null : conocido?.id ?? nuevoId();
+    final (id: proveedor, cambio: delProveedor) = proveedorPara(_proveedor.text, proveedores, nit: _nit.text.trim());
     final datos = <String, Object?>{
       'codigo': escrito.isEmpty ? codigoInterno() : escrito,
       'marca': texto(_marca),
@@ -82,6 +103,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
       'lote': texto(_lote),
       'costo_cop': int.tryParse(_costo.text),
       'fecha_compra': _compra?.toIso8601String().substring(0, 10),
+      'factura': texto(_factura),
     };
     final viejos = a == null
         ? const <String, Object?>{}
@@ -93,18 +115,19 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
             'lote': a.lote,
             'costo_cop': a.costoCop?.round(),
             'fecha_compra': a.fechaCompra?.substring(0, 10),
+            'factura': a.factura,
           };
     final cambios = {
       if (a == null) 'tipo_pieza_id': _tipo,
       for (final MapEntry(:key, :value) in datos.entries)
         if (value != viejos[key]) key: value,
     };
-    if (cambios.isNotEmpty) {
+    if (cambios.isNotEmpty || delProveedor != null) {
       final espacio = await ref.read(espacioProvider.future);
       await espacio.base.guardar(
         [
-          if (nombre != null && conocido == null) CambioLocal('proveedores', 'insert', proveedor!, {'nombre': nombre}),
-          CambioLocal('piezas', a == null ? 'insert' : 'update', a?.id ?? nuevoId(), cambios),
+          ?delProveedor,
+          if (cambios.isNotEmpty) CambioLocal('piezas', a == null ? 'insert' : 'update', a?.id ?? nuevoId(), cambios),
           for (var i = 1; i < cantidad; i++) CambioLocal('piezas', 'insert', nuevoId(), {...cambios, 'codigo': codigoInterno()}),
         ],
         titulo: a == null ? tr('Pieza nueva') : tr('Datos de la pieza'),
@@ -127,31 +150,36 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
         return SinDatos(ref.watch(fichaPiezaProvider(widget.id!)).isLoading ? null : tr('Esta pieza no está en el celular.'));
       }
       _antes = p;
+      _conocido = p.proveedorId;
       _codigo.text = p.codigo ?? '';
       _marca.text = p.marca ?? '';
       _referencia.text = p.referencia ?? '';
       _proveedor.text = p.proveedor ?? '';
+      _nit.text = p.proveedorNit ?? '';
+      _factura.text = p.factura ?? '';
       _lote.text = p.lote ?? '';
       _costo.text = '${p.costoCop?.round() ?? ''}';
       _compra = p.fechaCompra == null ? null : DateTime.parse(p.fechaCompra!);
     }
     final a = _antes;
     final tipos = [...?ref.watch(tiposPiezaProvider).value?.where((t) => t.activo)];
-    final proveedores = ref.watch(proveedoresPiezaProvider).value ?? const <TodosLosProveedoresResult>[];
-    final busca = _proveedor.text.trim().toLowerCase();
-    final sugeridos = proveedores.where((p) => p.nombre.toLowerCase().contains(busca) && p.nombre.toLowerCase() != busca).take(4);
-    Widget campo(String nombre, String clave, TextEditingController c, {bool numero = false, String? ayuda}) => Campo(
-      nombre,
-      TextField(
-        key: Key(clave),
-        controller: c,
-        keyboardType: numero ? TextInputType.number : null,
-        textCapitalization: clave == 'codigo' ? TextCapitalization.characters : TextCapitalization.words,
-        inputFormatters: [if (numero) FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(numero ? 10 : 60)],
-        onChanged: (_) => setState(() => _error = null),
-        decoration: InputDecoration(hintText: ayuda, prefixText: numero ? '\$ ' : null),
-      ),
-    );
+    final proveedores = ref.watch(proveedoresPiezaProvider).value ?? const <Proveedore>[];
+    Widget campo(String nombre, String clave, TextEditingController c, {bool numero = false, String? ayuda, VoidCallback? alCambiar}) =>
+        Campo(
+          nombre,
+          TextField(
+            key: Key(clave),
+            controller: c,
+            keyboardType: numero ? TextInputType.number : null,
+            textCapitalization: clave == 'codigo' ? TextCapitalization.characters : TextCapitalization.words,
+            inputFormatters: [if (numero) FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(numero ? 10 : 60)],
+            onChanged: (_) => setState(() {
+              _error = null;
+              alCambiar?.call();
+            }),
+            decoration: InputDecoration(hintText: ayuda, prefixText: numero ? '\$ ' : null),
+          ),
+        );
     return Formulario(
       titulo: a == null ? tr('Registrar repuesto') : tr('Editar repuesto'),
       detalle: a == null ? tr('Queda en bodega hasta que se instale.') : trDato(a.tipo),
@@ -182,15 +210,22 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
         ),
         campo(tr('Marca (opcional)'), 'marca', _marca),
         campo(tr('Referencia (opcional)'), 'referencia', _referencia),
-        campo(tr('Proveedor (opcional)'), 'proveedor', _proveedor),
-        if (sugeridos.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Opciones<String>(
-            opciones: {for (final p in sugeridos) p.nombre: p.nombre},
-            elegida: null,
-            alElegir: (n) => setState(() => _proveedor.text = n),
-          ),
-        ],
+        PreciosDeReferencia(
+          escrito: _referencia.text,
+          tipos: {?(a?.tipoPiezaId ?? _tipo)},
+          elegido: _elegido,
+          alElegir: (p) => setState(() {
+            _elegido = p;
+            _marca.text = p.marca;
+            _referencia.text = p.referencia;
+            _ponerProveedor(p.proveedor ?? '', proveedores);
+            _costo.text = '${p.precio.round()}';
+          }),
+        ),
+        campo(tr('Proveedor (opcional)'), 'proveedor', _proveedor, alCambiar: () => _nitConocido(proveedores)),
+        ProveedoresSugeridos(_proveedor.text, proveedores, (n) => setState(() => _ponerProveedor(n, proveedores))),
+        campo(tr('NIT o cédula del proveedor (opcional)'), 'nit', _nit, ayuda: tr('Queda guardado para sus otros repuestos')),
+        campo(tr('Número de factura (opcional)'), 'factura', _factura),
         campo(tr('Lote (opcional)'), 'lote', _lote),
         campo(a == null ? tr('Precio de cada uno (opcional)') : tr('Precio (opcional)'), 'costo', _costo, numero: true),
         if (a == null)

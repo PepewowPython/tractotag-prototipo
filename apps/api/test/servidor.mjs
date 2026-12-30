@@ -186,8 +186,11 @@ console.log('Reportes (RF-21)');
 const pedir = (token, cuerpo, id = tracto.id) => llamar('POST', `/v1/reportes/vehiculo/${id}`, token, cuerpo);
 ok((await pedir(s.tecnico.token, { formato: 'pdf' })).status === 403 && (await pedir(s.otra.token, { formato: 'pdf' })).status === 404, 'solo jefe y administrador de la empresa');
 ok((await pedir(s.jefe.token, { formato: 'doc' })).status === 400, 'un formato desconocido responde 400');
-for (const [formato, firma, id] of [['pdf', '%PDF-', tracto.id], ['xlsx', 'PK', ajeno.id]]) {
-  const t = (await pedir(s.jefe.token, { formato, incluir_fotos: true, desde: '2025-01-01', hasta: HOY }, id)).json.trabajo_id;
+const costos = (token, cuerpo) => llamar('POST', '/v1/reportes/costos', token, cuerpo);
+ok((await costos(s.tecnico.token, { formato: 'pdf' })).status === 403 && (await costos(c.token, { formato: 'pdf' })).status === 403, 'el informe de costos es del jefe y del administrador (RF-51)');
+for (const [formato, firma, id] of [['pdf', '%PDF-', tracto.id], ['xlsx', 'PK', ajeno.id], ['pdf', '%PDF-'], ['xlsx', 'PK']]) {
+  const cuerpo = { formato, incluir_fotos: true, desde: '2025-01-01', hasta: HOY };
+  const t = (await (id ? pedir(s.jefe.token, cuerpo, id) : costos(s.jefe.token, cuerpo))).json.trabajo_id;
   let e;
   for (let i = 0; i < 60; i++) {
     e = (await llamar('GET', `/v1/reportes/trabajos/${t}`, s.jefe.token)).json;
@@ -195,9 +198,43 @@ for (const [formato, firma, id] of [['pdf', '%PDF-', tracto.id], ['xlsx', 'PK', 
     await espera(250);
   }
   const archivo = e.url ? Buffer.from(await (await fetch(aqui(e.url))).arrayBuffer()) : Buffer.alloc(0);
-  ok(e.estado === 'listo' && archivo.subarray(0, firma.length).toString() === firma, `genera y descarga el ${formato} (${archivo.length} bytes)`);
+  ok(e.estado === 'listo' && archivo.subarray(0, firma.length).toString() === firma, `genera y descarga el ${formato} ${id ? 'del vehículo' : 'de costos'} (${archivo.length} bytes)`);
   ok((await llamar('GET', `/v1/reportes/trabajos/${t}`, s.otra.token)).status === 404, 'otra empresa no ve el reporte');
-  if (process.env.GUARDAR) (await import('node:fs')).writeFileSync(`${process.env.GUARDAR}/reporte.${formato}`, archivo);
+  if (process.env.GUARDAR) (await import('node:fs')).writeFileSync(`${process.env.GUARDAR}/${id ? 'reporte' : 'costos'}.${formato}`, archivo);
+}
+
+console.log('Compras para el contador (RF-62)');
+const compras = (token, cuerpo) => llamar('POST', '/v1/reportes/compras', token, cuerpo);
+ok((await compras(s.tecnico.token, { formato: 'pdf' })).status === 403 && (await compras(c.token, { formato: 'pdf' })).status === 403, 'solo jefe y administrador');
+const clase = (await bajar(s.jefe)).tipos_pieza[0];
+const vendedor = randomUUID();
+const factura = `FE-${Date.now()}`;
+await enviar(s.jefe, ['proveedores', 'insert', vendedor, { nombre: `Vende ${factura}`, nit: '900123456-8' }]);
+const comprado = await llamar('POST', '/v1/piezas', s.jefe.token, { tipo_pieza_id: clase.id, codigo: factura, proveedor_id: vendedor, costo_cop: 123456, fecha_compra: '2019-03-10', factura });
+ok(comprado.status === 201 && comprado.json.factura === factura, 'el repuesto se registra en línea con su factura');
+await llamar('POST', '/v1/piezas', s.jefe.token, { tipo_pieza_id: clase.id, codigo: `${factura}-B`, fecha_compra: '2019-03-31' });
+await llamar('POST', '/v1/piezas', s.jefe.token, { tipo_pieza_id: clase.id, codigo: `${factura}-C`, costo_cop: 999, fecha_compra: '2019-04-01' });
+for (const formato of ['pdf', 'xlsx']) {
+  const t = (await compras(s.jefe.token, { formato, desde: '2019-03-01', hasta: '2019-03-31' })).json.trabajo_id;
+  let e;
+  for (let i = 0; i < 60; i++) {
+    e = (await llamar('GET', `/v1/reportes/trabajos/${t}`, s.jefe.token)).json;
+    if (e.estado === 'listo' || e.estado === 'fallido') break;
+    await espera(250);
+  }
+  const archivo = e.url ? Buffer.from(await (await fetch(aqui(e.url))).arrayBuffer()) : Buffer.alloc(0);
+  ok(e.estado === 'listo' && archivo.length > 1000, `genera y descarga el ${formato} (${archivo.length} bytes)`);
+  if (process.env.GUARDAR) (await import('node:fs')).writeFileSync(`${process.env.GUARDAR}/compras.${formato}`, archivo);
+  if (formato === 'xlsx') {
+    const { default: ExcelJS } = await import('exceljs');
+    const libro = new ExcelJS.Workbook();
+    await libro.xlsx.load(archivo);
+    const filas = libro.getWorksheet('Compras').getSheetValues().filter(Boolean);
+    const mia = filas.find((f) => f[2] === factura);
+    ok(mia?.[1] === '2019-03-10' && mia[4] === '900123456-8' && mia[10] === 123456, 'con la fecha, la factura, el NIT y el valor');
+    ok(filas.some((f) => f[8] === `${factura}-B`) && !filas.some((f) => f[8] === `${factura}-C`), 'incluye el último día y no el siguiente');
+    ok(/sin factura/.test(filas[2][1]) && /no un documento de la DIAN/.test(filas[2][1]), 'dice qué falta y que no es oficial');
+  }
 }
 
 console.log('Dispositivo y panel');

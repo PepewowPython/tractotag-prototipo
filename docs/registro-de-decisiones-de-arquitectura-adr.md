@@ -374,7 +374,7 @@ Cada decisión técnica importante queda aquí con su contexto, lo que se descar
 
 **Alternativas descartadas.** Entrar con el NIT o la cédula en lugar del correo: son datos públicos y no prueban quién es la persona; eso lo hace la contraseña o Google. Consultar un registro externo: agrega un servicio de otros al ingreso.
 
-**Consecuencias.** El NIT y el documento dicen de quién es la cuenta, pero no se comprueba que quien los escribe sea esa persona o represente a la empresa. Tampoco se comprueba el correo, y en una cuenta personal con contraseña nadie puede dar una nueva si se olvida. Antes de abrirlo al público hay que enviar un correo de confirmación, permitir recuperar la contraseña, decidir cómo se reclama un NIT ocupado y cerrar los puntos de `revision-legal.md`. El documento es un dato personal más que proteger y suprimir.
+**Consecuencias.** El NIT y el documento dicen de quién es la cuenta, pero no se comprueba que quien los escribe sea esa persona o represente a la empresa. Tampoco se comprueba el correo, y en una cuenta personal con contraseña nadie puede dar una nueva si se olvida. Antes de abrirlo al público hay que enviar un correo de confirmación, permitir recuperar la contraseña, decidir cómo se reclama un NIT ocupado y cerrar los puntos legales. El documento es un dato personal más que proteger y suprimir.
 
 ## ADR 025 — Las traducciones van dentro de la app, con el español como llave
 

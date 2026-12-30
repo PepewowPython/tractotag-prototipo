@@ -37,12 +37,14 @@ flowchart LR
     U09([CU-09 Enganchar remolque])
     U10([CU-10 Adjuntar foto])
     U11([CU-11 Asignar tarea])
+    U30([CU-30 Ver precios de una referencia])
   end
   C --- U01 & U02 & U03 & U04
   U01 & U02 & U03 & U04 --- T
   T --- U05 & U06 & U07 & U08 & U09
   U05 & U06 & U07 & U08 & U09 & U11 --- J
   U04 -.->|puede incluir| U10
+  U05 -.->|al escribir la referencia| U30
   U05 -.->|puede incluir| U10
   U06 -.->|si se rechaza, incluye| U10
   U07 -.->|si se rechaza, incluye| U10
@@ -78,9 +80,11 @@ flowchart LR
     U27([CU-27 Aprobar compras])
     U28([CU-28 Anotar gastos y ver el resumen])
     U29([CU-29 Ver quién cambió qué])
+    U31([CU-31 Llevar la lista de precios])
+    U32([CU-32 Costos y compras para el contador])
   end
-  J --- U12 & U13 & U14 & U15 & U16 & U22 & U25 & U26 & U28
-  U12 & U13 & U14 & U15 & U16 & U17 & U18 & U19 & U20 & U22 & U25 & U26 & U27 & U28 & U29 --- A
+  J --- U12 & U13 & U14 & U15 & U16 & U22 & U25 & U26 & U28 & U31 & U32
+  U12 & U13 & U14 & U15 & U16 & U17 & U18 & U19 & U20 & U22 & U25 & U26 & U27 & U28 & U29 & U31 & U32 --- A
   U27 -.->|responde| U26
   N --- U21
   U22 -.->|permite| U23
@@ -111,7 +115,7 @@ El detalle de cada requerimiento está en su [estado](estado-de-requerimientos.m
 | CU-12 Registrar y editar vehículos | RF-01, RF-27, RF-28, RF-37 | Registrar, no; editar, sí | Hecho |
 | CU-13 Administrar repuestos | RF-08, RF-28, RF-33 | Sí | Hecho |
 | CU-14 Crear, reprogramar y cancelar tareas | RF-26 | Sí | Hecho |
-| CU-15 Ver vencimientos y costos | RF-13, RF-19, RF-33 | Sí | Hecho. Falta el costo por km (RF-20) |
+| CU-15 Ver vencimientos y costos | RF-13, RF-19, RF-20, RF-33, RF-51 | Sí; descargar el informe, no | Hecho. Falta la mano de obra |
 | CU-16 Pedir reporte | RF-21 | No | Hecho |
 | CU-17 Configurar catálogo | RF-07 | Sí | Hecho |
 | CU-18 Administrar usuarios | RF-22 | No | Hecho |
@@ -124,6 +128,8 @@ El detalle de cada requerimiento está en su [estado](estado-de-requerimientos.m
 | CU-26 Pedir una compra y CU-27 Aprobar compras | RF-57 | Sí | Hecho |
 | CU-28 Anotar gastos y ver el resumen | RF-56, RF-58, RF-59 | Sí | Hecho |
 | CU-29 Ver quién cambió qué | RF-60 | No | Hecho |
+| CU-30 Ver precios de una referencia y CU-31 Llevar la lista de precios | RF-50 | Sí | Hecho |
+| CU-32 Ver costos y descargar las compras para el contador | RF-51, RF-62 | La descarga, no | Hecho |
 
 Sin caso de uso propio, porque son de toda la app: RF-30 (aviso de versión), RF-36 (demostración), RF-41 (idiomas), RF-48 (tema y letra) y RF-49 (millas). Sin empezar: RF-17, RF-18, RF-24 y RF-25.
 

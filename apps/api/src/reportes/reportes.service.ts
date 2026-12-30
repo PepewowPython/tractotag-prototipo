@@ -18,6 +18,32 @@ interface Novedad { fecha: string; km: number | null; descripcion: string; repor
 interface Repuesto { clase: string; repuesto: string; posicion: string; km: number; referencia: number | null }
 interface Datos { repuestos: Repuesto[]; novedades: Novedad[]; empresa: string; nit: string | null; placa: string; vehiculo: string; km: number; periodo: string; generado: string; filas: Fila[] }
 
+interface Gasto { fecha: string; placa: string; clase: string; marca: string; referencia: string; codigo: string; proveedor: string; costo: number | null }
+interface Suma { nombre: string; costo: number; repuestos: number; sinPrecio: number }
+interface Costos {
+  empresa: string; nit: string | null; periodo: string; generado: string; detalle: Gasto[];
+  vehiculos: (Suma & { km: number; cadaMil: number | null })[]; grupos: [string, Suma[]][];
+}
+interface Compra {
+  fecha: string; factura: string; proveedor: string; nit: string; clase: string; marca: string; referencia: string; codigo: string;
+  placa: string; costo: number | null;
+}
+interface DeProveedor { nombre: string; nit: string; costo: number; repuestos: number }
+interface Compras {
+  empresa: string; nit: string | null; periodo: string; generado: string; detalle: Compra[]; proveedores: DeProveedor[];
+  total: number; faltan: [string, number][];
+}
+type Columna = [string, number];
+
+const NO_ES_OFICIAL = 'Es una lista para el contador, no un documento de la DIAN. No separa el IVA ni incluye mano de obra.';
+const faltantes = (d: Compras) => {
+  const x = d.faltan.filter(([, n]) => n > 0).map(([que, n]) => `${n} ${que}`);
+  return x.length ? `Por completar: ${x.join('; ')}.` : '';
+};
+
+const periodoDe = (r: { desde: string | null; hasta: string | null }) =>
+  (r.desde || r.hasta ? `${r.desde ?? 'el inicio'} a ${r.hasta ?? 'hoy'}` : 'todo el historial');
+
 export const rutaReporte = (r: { id: string; empresa_id: string; formato: string }) => `${r.empresa_id}/reportes/${r.id}.${r.formato}`;
 
 @Injectable()
@@ -38,8 +64,18 @@ export class ReportesService {
        WHERE id = $1 RETURNING *`, [id, estado]));
     const r = (await marcar('procesando')).rows[0];
     try {
-      const datos = await this.leer(sesion, r);
-      await this.almacen.guardar(rutaReporte(r), r.formato === 'pdf' ? await this.pdf(datos) : await this.excel(datos));
+      let archivo: Buffer;
+      if (r.tipo === 'costos') {
+        const datos = await this.leerCostos(sesion, r);
+        archivo = r.formato === 'pdf' ? await this.pdfCostos(datos) : await this.excelCostos(datos);
+      } else if (r.tipo === 'compras') {
+        const datos = await this.leerCompras(sesion, r);
+        archivo = r.formato === 'pdf' ? await this.pdfCompras(datos) : await this.excelCompras(datos);
+      } else {
+        const datos = await this.leer(sesion, r);
+        archivo = r.formato === 'pdf' ? await this.pdf(datos) : await this.excel(datos);
+      }
+      await this.almacen.guardar(rutaReporte(r), archivo);
       await marcar('listo');
     } catch (e: any) {
       this.log.error(e?.stack ?? String(e));
@@ -91,7 +127,7 @@ export class ReportesService {
         [r.vehiculo_id])).rows;
       return {
         repuestos, novedades, empresa: v.empresa, nit: v.nit, placa: v.placa, vehiculo: v.vehiculo, km: v.km_actual, generado: v.generado,
-        periodo: r.desde || r.hasta ? `${r.desde ?? 'el inicio'} a ${r.hasta ?? 'hoy'}` : 'todo el historial',
+        periodo: periodoDe(r),
         filas: filas.map((f): Fila => ({
           id: f.id, fecha: f.fecha, km: f.km, trabajo: f.plantilla ?? TIPOS[f.tipo], posicion: f.posicion ?? 'Vehículo',
           resultado: RESULTADOS[f.resultado] ?? '', responsable: f.responsable, anulado: f.anulado,
@@ -132,20 +168,15 @@ export class ReportesService {
     return Buffer.from(await libro.xlsx.writeBuffer());
   }
 
-  private async pdf(d: Datos): Promise<Buffer> {
-    const doc = new PDFDocument({ size: 'LETTER', margin: 40, bufferPages: true, info: { Title: `Historial ${d.placa}` } });
+  /** Hoja carta con una tabla que repite su encabezado en cada página. */
+  private hoja(titulo: string, pie: string) {
+    const doc = new PDFDocument({ size: 'LETTER', margin: 40, bufferPages: true, info: { Title: titulo } });
     const partes: Buffer[] = [];
     doc.on('data', (p: Buffer) => partes.push(p));
     const fin = new Promise<void>((si, no) => { doc.on('end', si); doc.on('error', no); });
 
     const ancho = doc.page.width - 80;
     const abajo = doc.page.height - 60;
-    const COLUMNAS: [string, number, (f: Fila) => string][] = [
-      ['Fecha', 62, (f) => f.fecha], ['Km', 48, (f) => f.km.toLocaleString('es-CO')], ['Trabajo', 104, (f) => f.trabajo],
-      ['Posición', 72, (f) => f.posicion], ['Resultado', 60, (f) => (f.anulado ? 'Anulado' : f.resultado)],
-      ['Responsable', 76, (f) => f.responsable], ['Detalle', ancho - 422, (f) => f.detalle],
-    ];
-    type Columna = [string, number];
     const fila = (cols: Columna[], textos: string[], negrita: boolean) => {
       doc.font(negrita ? 'Helvetica-Bold' : 'Helvetica').fontSize(8).fillColor('#1B1F1D');
       const alto = Math.max(...textos.map((t, i) => doc.heightOfString(t || ' ', { width: cols[i][1] - 6 }))) + 8;
@@ -158,6 +189,28 @@ export class ReportesService {
       doc.x = 40;
       doc.y = y + alto;
     };
+    const terminar = async (): Promise<Buffer> => {
+      const { count } = doc.bufferedPageRange();
+      for (let i = 0; i < count; i++) {
+        doc.switchToPage(i);
+        doc.page.margins.bottom = 0; // el pie va en el margen; si no, pdfkit agregaría otra página
+        doc.font('Helvetica').fontSize(8).fillColor('#56605B')
+          .text(`Tractotag. ${pie}. Página ${i + 1} de ${count}`, 40, doc.page.height - 36, { width: ancho, lineBreak: false });
+      }
+      doc.end();
+      await fin;
+      return Buffer.concat(partes);
+    };
+    return { doc, ancho, abajo, fila, terminar };
+  }
+
+  private async pdf(d: Datos): Promise<Buffer> {
+    const { doc, ancho, abajo, fila, terminar } = this.hoja(`Historial ${d.placa}`, d.placa);
+    const COLUMNAS: [string, number, (f: Fila) => string][] = [
+      ['Fecha', 62, (f) => f.fecha], ['Km', 48, (f) => f.km.toLocaleString('es-CO')], ['Trabajo', 104, (f) => f.trabajo],
+      ['Posición', 72, (f) => f.posicion], ['Resultado', 60, (f) => (f.anulado ? 'Anulado' : f.resultado)],
+      ['Responsable', 76, (f) => f.responsable], ['Detalle', ancho - 422, (f) => f.detalle],
+    ];
     const cols = COLUMNAS.map((c): Columna => [c[0], c[1]]);
 
     doc.font('Helvetica-Bold').fontSize(18).fillColor('#1B1F1D').text(`Historial de mantenimiento ${d.placa}`);
@@ -207,15 +260,206 @@ export class ReportesService {
     }
     if (fotos.length > MAX_FOTOS) doc.addPage().fontSize(10).text(`Se incluyen ${MAX_FOTOS} de ${fotos.length} fotos. Pida un período más corto para ver las demás.`);
 
-    const { count } = doc.bufferedPageRange();
-    for (let i = 0; i < count; i++) {
-      doc.switchToPage(i);
-      doc.page.margins.bottom = 0; // el pie va en el margen; si no, pdfkit agregaría otra página
-      doc.font('Helvetica').fontSize(8).fillColor('#56605B')
-        .text(`Tractotag. ${d.placa}. Página ${i + 1} de ${count}`, 40, doc.page.height - 36, { width: ancho, lineBreak: false });
+    return terminar();
+  }
+
+  // RF-51: lo gastado en repuestos. Cuenta la pieza en el cambio que la puso, una sola vez, y no las que ya estaban puestas.
+  private async leerCostos(sesion: Sesion, r: any): Promise<Costos> {
+    return this.db.enSesion(sesion, async (c) => {
+      const e = (await c.query(
+        `SELECT nombre, nit, zona_horaria, to_char(now() AT TIME ZONE zona_horaria, 'YYYY-MM-DD HH24:MI') AS generado
+         FROM tt.empresas WHERE id = tt.empresa_actual()`)).rows[0];
+      const detalle: Gasto[] = (await c.query(
+        `SELECT * FROM (
+           SELECT DISTINCT ON (p.id) to_char(i.realizado_en AT TIME ZONE $3, 'YYYY-MM-DD') AS fecha, v.placa, tp.nombre AS clase,
+                  coalesce(p.marca, '') AS marca, coalesce(p.referencia, '') AS referencia, coalesce(p.codigo, '') AS codigo,
+                  coalesce(pr.nombre, '') AS proveedor, p.costo_cop::float8 AS costo
+           FROM tt.intervenciones i JOIN tt.piezas p ON p.id = i.pieza_entra_id JOIN tt.tipos_pieza tp ON tp.id = p.tipo_pieza_id
+           JOIN tt.vehiculos v ON v.id = i.vehiculo_id LEFT JOIN tt.proveedores pr ON pr.id = p.proveedor_id
+           WHERE i.tipo = 'cambio_pieza' AND i.anulado_por IS NULL
+             AND ($1::date IS NULL OR i.realizado_en >= $1::date::timestamp AT TIME ZONE $3)
+             AND ($2::date IS NULL OR i.realizado_en < ($2::date + 1)::timestamp AT TIME ZONE $3)
+             AND NOT EXISTS (SELECT 1 FROM tt.instalaciones x WHERE x.pieza_id = p.id AND x.desde < i.realizado_en)
+           ORDER BY p.id, i.realizado_en) g
+         ORDER BY fecha DESC, placa, clase LIMIT ${MAX_FILAS + 1}`, [r.desde, r.hasta, e.zona_horaria])).rows;
+      if (detalle.length > MAX_FILAS) throw new Error(`Más de ${MAX_FILAS} repuestos: hay que pedir un período más corto`);
+      // Lo recorrido: de la última lectura antes del período (o la primera que haya) a la mayor del período.
+      const recorrido = new Map<string, number>((await c.query(
+        `SELECT v.placa, max(l.km) - coalesce(max(l.km) FILTER (WHERE l.leido_en < $1::date::timestamp AT TIME ZONE $3), min(l.km)) AS km
+         FROM tt.vehiculos v JOIN tt.lecturas_km l ON l.vehiculo_id = v.id AND l.anulado_por IS NULL AND NOT l.por_revisar
+         WHERE $2::date IS NULL OR l.leido_en < ($2::date + 1)::timestamp AT TIME ZONE $3
+         GROUP BY v.placa`, [r.desde, r.hasta, e.zona_horaria])).rows.map((x) => [x.placa, Number(x.km)]));
+      const sumar = (clave: (g: Gasto) => string): Suma[] => {
+        const grupos = new Map<string, Suma>();
+        for (const g of detalle) {
+          const nombre = clave(g).trim() || 'Sin anotar';
+          const s = grupos.get(nombre) ?? { nombre, costo: 0, repuestos: 0, sinPrecio: 0 };
+          s.costo += g.costo ?? 0; s.repuestos += 1; s.sinPrecio += g.costo === null ? 1 : 0;
+          grupos.set(nombre, s);
+        }
+        return [...grupos.values()].sort((a, b) => b.costo - a.costo || a.nombre.localeCompare(b.nombre, 'es'));
+      };
+      return {
+        empresa: e.nombre, nit: e.nit, generado: e.generado, detalle, periodo: periodoDe(r),
+        vehiculos: sumar((g) => g.placa).map((s) => {
+          const km = recorrido.get(s.nombre) ?? 0;
+          return { ...s, km, cadaMil: km >= 1000 ? (s.costo / km) * 1000 : null };
+        }),
+        grupos: [['Por clase', sumar((g) => g.clase)], ['Por marca', sumar((g) => g.marca)], ['Por proveedor', sumar((g) => g.proveedor)]],
+      };
+    });
+  }
+
+  private async excelCostos(d: Costos): Promise<Buffer> {
+    const libro = new ExcelJS.Workbook();
+    const v = libro.addWorksheet('Por vehículo', { views: [{ state: 'frozen', ySplit: 4 }] });
+    v.addRow(['Costo en repuestos']).font = { bold: true, size: 14 };
+    v.addRow([`${d.empresa}${d.nit ? `, NIT ${d.nit}` : ''}. Período: ${d.periodo}. Generado: ${d.generado}. No incluye mano de obra.`]);
+    v.addRow([]);
+    v.addRow(['Placa', 'Costo (COP)', 'Repuestos', 'Sin precio', 'Km recorridos', 'Costo cada 1.000 km']).font = { bold: true };
+    for (const x of d.vehiculos) v.addRow([x.nombre, x.costo, x.repuestos, x.sinPrecio, x.km, x.cadaMil]);
+    const n = 4 + d.vehiculos.length;
+    if (d.vehiculos.length > 0) {
+      v.addRow(['Total', ...['B', 'C', 'D', 'E'].map((l) => ({
+        formula: `SUM(${l}5:${l}${n})`,
+        result: d.vehiculos.reduce((s, x) => s + { B: x.costo, C: x.repuestos, D: x.sinPrecio, E: x.km }[l as 'B' | 'C' | 'D' | 'E'], 0),
+      }))]).font = { bold: true };
     }
-    doc.end();
-    await fin;
-    return Buffer.concat(partes);
+    [16, 18, 12, 12, 16, 22].forEach((w, i) => { v.getColumn(i + 1).width = w; });
+    [2, 3, 4, 5, 6].forEach((i) => { v.getColumn(i).numFmt = '#,##0'; });
+    for (const [titulo, filas] of d.grupos) {
+      const h = libro.addWorksheet(titulo, { views: [{ state: 'frozen', ySplit: 1 }] });
+      h.addRow([titulo.replace('Por ', '').replace(/^./, (x) => x.toUpperCase()), 'Costo (COP)', 'Repuestos', 'Sin precio']).font = { bold: true };
+      for (const x of filas) h.addRow([x.nombre, x.costo, x.repuestos, x.sinPrecio]);
+      [34, 18, 12, 12].forEach((w, i) => { h.getColumn(i + 1).width = w; });
+      [2, 3, 4].forEach((i) => { h.getColumn(i).numFmt = '#,##0'; });
+    }
+    const t = libro.addWorksheet('Detalle', { views: [{ state: 'frozen', ySplit: 1 }] });
+    t.addRow(['Fecha', 'Placa', 'Clase', 'Marca', 'Referencia', 'Código', 'Proveedor', 'Costo (COP)']).font = { bold: true };
+    for (const g of d.detalle) t.addRow([g.fecha, g.placa, g.clase, g.marca, g.referencia, g.codigo, g.proveedor, g.costo]);
+    [12, 12, 26, 18, 24, 18, 26, 16].forEach((w, i) => { t.getColumn(i + 1).width = w; });
+    t.getColumn(8).numFmt = '#,##0';
+    t.autoFilter = { from: 'A1', to: 'H1' };
+    return Buffer.from(await libro.xlsx.writeBuffer());
+  }
+
+  private async pdfCostos(d: Costos): Promise<Buffer> {
+    const { doc, ancho, abajo, fila, terminar } = this.hoja('Costo en repuestos', d.empresa);
+    const pesos = (x: number | null) => (x === null ? '' : `$ ${Math.round(x).toLocaleString('es-CO')}`);
+    const total = d.vehiculos.reduce((s, x) => s + x.costo, 0);
+    const sinPrecio = d.vehiculos.reduce((s, x) => s + x.sinPrecio, 0);
+    doc.font('Helvetica-Bold').fontSize(18).fillColor('#1B1F1D').text('Costo en repuestos');
+    doc.font('Helvetica').fontSize(10).fillColor('#56605B')
+      .text(`${d.empresa}${d.nit ? `, NIT ${d.nit}` : ''}`).text(`Período: ${d.periodo}. Generado: ${d.generado}`).moveDown();
+    doc.font('Helvetica-Bold').fontSize(16).fillColor('#1B1F1D').text(pesos(total));
+    doc.font('Helvetica').fontSize(10).fillColor('#56605B')
+      .text(`${d.detalle.length} repuestos instalados${sinPrecio ? `; ${sinPrecio} sin precio, que no suman` : ''}. No incluye mano de obra.`);
+    const tabla = (titulo: string, cols: Columna[], filas: string[][]) => {
+      doc.moveDown(1.5);
+      if (doc.y + 60 > abajo) doc.addPage();
+      doc.x = 40;
+      doc.font('Helvetica-Bold').fontSize(13).fillColor('#1B1F1D').text(titulo).moveDown(0.5);
+      fila(cols, cols.map((c) => c[0]), true);
+      for (const f of filas) fila(cols, f, false);
+    };
+    if (d.detalle.length === 0) doc.moveDown().text('No se instalaron repuestos en este período.');
+    else {
+      tabla('Por vehículo', [['Placa', ancho - 380], ['Costo', 100], ['Repuestos', 70], ['Km recorridos', 90], ['Cada 1.000 km', 120]],
+        d.vehiculos.map((x) => [x.nombre, pesos(x.costo), `${x.repuestos}`, x.km.toLocaleString('es-CO'), pesos(x.cadaMil)]));
+      for (const [titulo, filas] of d.grupos) {
+        tabla(titulo, [['Nombre', ancho - 270], ['Costo', 100], ['Repuestos', 80], ['Sin precio', 90]],
+          filas.map((x) => [x.nombre, pesos(x.costo), `${x.repuestos}`, x.sinPrecio ? `${x.sinPrecio}` : '']));
+      }
+      tabla('Detalle', [['Fecha', 58], ['Placa', 50], ['Clase', 100], ['Repuesto', ancho - 398], ['Proveedor', 110], ['Costo', 80]],
+        d.detalle.map((g) => [g.fecha, g.placa, g.clase, [g.marca, g.referencia, g.codigo].filter(Boolean).join(' '), g.proveedor,
+          g.costo === null ? 'Sin precio' : pesos(g.costo)]));
+    }
+    return terminar();
+  }
+
+  private async leerCompras(sesion: Sesion, r: any): Promise<Compras> {
+    return this.db.enSesion(sesion, async (c) => {
+      const e = (await c.query(
+        `SELECT nombre, nit, to_char(now() AT TIME ZONE zona_horaria, 'YYYY-MM-DD HH24:MI') AS generado,
+                (SELECT count(*)::int FROM tt.piezas WHERE fecha_compra IS NULL AND costo_cop IS NOT NULL) AS "sinFecha"
+         FROM tt.empresas WHERE id = tt.empresa_actual()`)).rows[0];
+      const detalle: Compra[] = (await c.query(
+        `SELECT to_char(p.fecha_compra, 'YYYY-MM-DD') AS fecha, coalesce(btrim(p.factura), '') AS factura, coalesce(btrim(pr.nombre), '') AS proveedor,
+                coalesce(btrim(pr.nit), '') AS nit, tp.nombre AS clase, coalesce(p.marca, '') AS marca, coalesce(p.referencia, '') AS referencia,
+                coalesce(p.codigo, '') AS codigo, p.costo_cop::float8 AS costo,
+                coalesce((SELECT v.placa FROM tt.instalaciones i JOIN tt.posiciones q ON q.id = i.posicion_id JOIN tt.vehiculos v ON v.id = q.vehiculo_id
+                          WHERE i.pieza_id = p.id ORDER BY i.desde LIMIT 1), '') AS placa
+         FROM tt.piezas p JOIN tt.tipos_pieza tp ON tp.id = p.tipo_pieza_id LEFT JOIN tt.proveedores pr ON pr.id = p.proveedor_id
+         WHERE p.fecha_compra IS NOT NULL AND ($1::date IS NULL OR p.fecha_compra >= $1::date) AND ($2::date IS NULL OR p.fecha_compra <= $2::date)
+         ORDER BY p.fecha_compra, proveedor, factura, p.id LIMIT ${MAX_FILAS + 1}`, [r.desde, r.hasta])).rows;
+      if (detalle.length > MAX_FILAS) throw new Error(`Más de ${MAX_FILAS} compras: hay que pedir un período más corto`);
+      const grupos = new Map<string, DeProveedor>();
+      for (const g of detalle) {
+        const s = grupos.get(`${g.proveedor}/${g.nit}`) ?? { nombre: g.proveedor || 'Sin anotar', nit: g.nit, costo: 0, repuestos: 0 };
+        s.costo += g.costo ?? 0; s.repuestos += 1;
+        grupos.set(`${g.proveedor}/${g.nit}`, s);
+      }
+      return {
+        empresa: e.nombre, nit: e.nit, generado: e.generado, periodo: periodoDe(r), detalle,
+        proveedores: [...grupos.values()].sort((a, b) => b.costo - a.costo || a.nombre.localeCompare(b.nombre, 'es')),
+        total: detalle.reduce((s, g) => s + (g.costo ?? 0), 0),
+        faltan: [
+          ['sin factura', detalle.filter((g) => !g.factura).length], ['sin NIT del proveedor', detalle.filter((g) => !g.nit).length],
+          ['sin precio, que no suman', detalle.filter((g) => g.costo === null).length], ['sin fecha de compra, que no salen aquí', e.sinFecha],
+        ],
+      };
+    });
+  }
+
+  private async excelCompras(d: Compras): Promise<Buffer> {
+    const libro = new ExcelJS.Workbook();
+    const h = libro.addWorksheet('Compras', { views: [{ state: 'frozen', ySplit: 5 }] });
+    h.addRow(['Compras de repuestos']).font = { bold: true, size: 14 };
+    h.addRow([`${d.empresa}${d.nit ? `, NIT ${d.nit}` : ''}. Período: ${d.periodo}. Generado: ${d.generado}`]);
+    h.addRow([`${NO_ES_OFICIAL} ${faltantes(d)}`.trim()]);
+    h.addRow([]);
+    h.addRow(['Fecha', 'Factura', 'Proveedor', 'NIT', 'Clase', 'Marca', 'Referencia', 'Código', 'Placa', 'Valor (COP)']).font = { bold: true };
+    for (const g of d.detalle) h.addRow([g.fecha, g.factura, g.proveedor, g.nit, g.clase, g.marca, g.referencia, g.codigo, g.placa, g.costo]);
+    if (d.detalle.length > 0) {
+      const total = h.addRow(['Total']);
+      total.getCell(10).value = { formula: `SUM(J6:J${5 + d.detalle.length})`, result: d.total };
+      total.font = { bold: true };
+      h.autoFilter = { from: 'A5', to: `J${5 + d.detalle.length}` };
+    }
+    [12, 18, 28, 18, 26, 18, 22, 18, 12, 16].forEach((w, i) => { h.getColumn(i + 1).width = w; });
+    h.getColumn(10).numFmt = '#,##0';
+    const p = libro.addWorksheet('Por proveedor', { views: [{ state: 'frozen', ySplit: 1 }] });
+    p.addRow(['Proveedor', 'NIT', 'Repuestos', 'Valor (COP)']).font = { bold: true };
+    for (const x of d.proveedores) p.addRow([x.nombre, x.nit, x.repuestos, x.costo]);
+    [34, 18, 12, 18].forEach((w, i) => { p.getColumn(i + 1).width = w; });
+    p.getColumn(4).numFmt = '#,##0';
+    return Buffer.from(await libro.xlsx.writeBuffer());
+  }
+
+  private async pdfCompras(d: Compras): Promise<Buffer> {
+    const { doc, ancho, abajo, fila, terminar } = this.hoja('Compras de repuestos', d.empresa);
+    const pesos = (x: number) => `$ ${Math.round(x).toLocaleString('es-CO')}`;
+    doc.font('Helvetica-Bold').fontSize(18).fillColor('#1B1F1D').text('Compras de repuestos');
+    doc.font('Helvetica').fontSize(10).fillColor('#56605B')
+      .text(`${d.empresa}${d.nit ? `, NIT ${d.nit}` : ''}`).text(`Período: ${d.periodo}. Generado: ${d.generado}`).moveDown();
+    doc.font('Helvetica-Bold').fontSize(16).fillColor('#1B1F1D').text(pesos(d.total));
+    doc.font('Helvetica').fontSize(10).fillColor('#56605B').text(`${d.detalle.length} repuestos comprados. ${faltantes(d)}`.trim()).text(NO_ES_OFICIAL);
+    const tabla = (titulo: string, cols: Columna[], filas: string[][]) => {
+      doc.moveDown(1.5);
+      if (doc.y + 60 > abajo) doc.addPage();
+      doc.x = 40;
+      doc.font('Helvetica-Bold').fontSize(13).fillColor('#1B1F1D').text(titulo).moveDown(0.5);
+      fila(cols, cols.map((c) => c[0]), true);
+      for (const f of filas) fila(cols, f, false);
+    };
+    if (d.detalle.length === 0) doc.moveDown().text('No hay compras con fecha en este período.');
+    else {
+      tabla('Por proveedor', [['Proveedor', ancho - 290], ['NIT', 110], ['Repuestos', 80], ['Valor', 100]],
+        d.proveedores.map((x) => [x.nombre, x.nit, `${x.repuestos}`, pesos(x.costo)]));
+      tabla('Detalle', [['Fecha', 58], ['Factura', 75], ['Proveedor', 105], ['NIT', 75], ['Repuesto', ancho - 393], ['Valor', 80]],
+        d.detalle.map((g) => [g.fecha, g.factura, g.proveedor, g.nit, [g.clase, g.marca, g.referencia, g.codigo].filter(Boolean).join(' '),
+          g.costo === null ? 'Sin precio' : pesos(g.costo)]));
+    }
+    return terminar();
   }
 }

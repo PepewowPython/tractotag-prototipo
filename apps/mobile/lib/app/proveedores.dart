@@ -208,7 +208,13 @@ class EnLinea {
   Future<LoQueSeBorra> loQueSeBorra() => _api.loQueSeBorra();
   Future<void> borrarCuenta(LoQueSeBorra visto, {String? clave, IdentidadGoogle? google}) =>
       _api.borrarCuenta(visto, clave: clave, google: google);
-  Future<String> reporte(String vehiculo, Map<String, Object?> opciones) => _api.reporte(vehiculo, opciones);
+  Future<String> reporte(String vehiculo, Map<String, Object?> opciones) => _api.reporte('vehiculo/$vehiculo', opciones);
+
+  /// Lo gastado en repuestos por toda la flota, en PDF o Excel.
+  Future<String> costos(Map<String, Object?> opciones) => _api.reporte('costos', opciones);
+
+  /// Los repuestos comprados, con factura y NIT, para el contador (RF-62).
+  Future<String> compras(Map<String, Object?> opciones) => _api.reporte('compras', opciones);
   Future<void> compartirDesgaste(bool comparte) => _api.compartirDesgaste(comparte);
   Future<void> aprobarDesde(int? valor) => _api.aprobarDesde(valor);
   Future<PaginaDeHechos> bitacora({String? pagina}) => _api.bitacora(pagina: pagina);
@@ -357,6 +363,17 @@ final fichaPiezaProvider = StreamProvider.autoDispose.family<FichaDePiezaResult?
 
 final instalacionesProvider = StreamProvider.autoDispose.family<List<InstalacionesDeResult>, String>((ref, pieza) async* {
   yield* (await ref.watch(espacioProvider.future)).base.instalacionesDe(pieza).watch();
+}, retry: (_, _) => null);
+
+final preciosProvider = _consulta((b) => b.listaPrecios().watch());
+final preciosPagadosProvider = _consulta((b) => b.comprasConPrecio().watch());
+
+/// Desde qué momento, en UTC.
+final costosProvider = StreamProvider.autoDispose.family<List<GastosDesdeResult>, String>((ref, desde) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.gastosDesde(desde).watch();
+}, retry: (_, _) => null);
+final recorridoProvider = StreamProvider.autoDispose.family<List<RecorridoDesdeResult>, String>((ref, desde) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.recorridoDesde(desde).watch();
 }, retry: (_, _) => null);
 
 final proveedoresPiezaProvider = _consulta((b) => b.todosLosProveedores().watch());

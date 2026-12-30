@@ -4,6 +4,7 @@ NIT: {{nit}}. Dirección: {{direccion}}. Teléfono: {{telefono}}. Correo para su
 
 # Qué datos se guardan
 De su cuenta: nombre, correo o teléfono, rol y empresa. Si es conductor, su empresa puede anotar cuándo vence su licencia, sin el número. Si la cuenta es personal, también el tipo y número de su documento, para que nadie más abra otra con él.
+De quien le vende a su empresa: nombre y NIT. Si es una persona, puede ser su cédula. Los escribe la empresa y no los ven los conductores.
 De lo que hace en la app: sus registros con su fecha, el celular que usó y cuántos segundos tomó llenarlos, para saber si la app es rápida de usar.
 Las fotos que toma dentro de la app. Son de piezas y vehículos: no fotografíe personas ni documentos. La app les quita la ubicación antes de enviarlas.
 De los pagos: fecha, valor, medio y referencia. Tractotag no recibe números de cuenta, tarjetas ni claves bancarias.

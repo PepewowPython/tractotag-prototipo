@@ -22,7 +22,7 @@ Nunca dos sincronizaciones a la vez. Cada lote lleva un `lote_id` fijo: si se co
 | `instalaciones` | insert, cerrar | — | ✓ | ✓ | — |
 | `acoples` | insert, cerrar | — | ✓ | ✓ | ✓ |
 | `piezas` | insert, update | — | Solo insert, con su instalación en el mismo lote | ✓ | ✓ |
-| `vehiculos`, `proveedores` | insert, update | — | — | ✓ | ✓ |
+| `vehiculos`, `proveedores`, `precios_repuesto` | insert, update | — | — | ✓ | ✓ |
 | `tareas_programadas` | insert, update | — | — | ✓ | ✓, sin asignar |
 | `tipos_pieza`, `plantillas_tarea` | insert, update | — | — | — | ✓ |
 | `documentos` | insert, update | — | — | ✓ | ✓ |
@@ -56,7 +56,7 @@ Al cambiar los ejes, la suspensión, los frenos o el combustible, el servidor aj
 
 ## Dos personas editan lo mismo sin señal
 
-Vale para los `update` de vehículos, piezas, proveedores, tareas, tipos de pieza y plantillas (RNF-02, ADR 015):
+Vale para los `update` de vehículos, piezas, proveedores, precios de repuestos, tareas, tipos de pieza y plantillas (RNF-02, ADR 015):
 
 - Se compara **campo por campo** con `hecho_en`, la hora del celular. Gana el cambio que se hizo más tarde, aunque haya llegado primero.
 - El valor que pierde queda en la bitácora como `DESCARTADO` y se reporta en `conflictos`. Los demás campos del mismo cambio sí se aplican.
@@ -93,7 +93,7 @@ Un resultado `rechazado` exige `observaciones` y una foto **en el mismo lote** (
 
 ## Qué recibe cada quien
 
-- **Conductor:** los vehículos a su cargo (`vehiculos.conductor_id`) y los remolques enganchados, con sus posiciones, tareas, piezas instaladas, trabajos y novedades. Sin costos, proveedores ni contactos.
+- **Conductor:** los vehículos a su cargo (`vehiculos.conductor_id`) y los remolques enganchados, con sus posiciones, tareas, piezas instaladas, trabajos y novedades. Sin costos, lista de precios, proveedores ni contactos.
 - **Los demás:** toda la empresa.
 - **Carga inicial (`cursor=0`):** de trabajos, kilometrajes, fotos, instalaciones cerradas, tareas cerradas y novedades cerradas, solo los últimos 12 meses. Lo anterior se consulta en línea en `/vehiculos/{id}/historial`. Después de esa carga todo lo nuevo llega, sin importar su fecha.
 

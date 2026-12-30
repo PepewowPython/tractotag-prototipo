@@ -15,7 +15,7 @@ CREATE TEMP TABLE e ON COMMIT DROP AS SELECT '00000000-0000-7000-8000-0000000000
 INSERT INTO usuarios (id, empresa_id, nombre, correo, telefono, rol, hash_clave)
 SELECT pg_temp.demo(x.n), e.id, x.nombre, x.correo, x.telefono, x.rol::rol_usuario, u.hash_clave
 FROM e JOIN usuarios u ON u.id = e.jefe,
-     (VALUES (101, 'Camila Rojas (ficticia)',  'camila@demo.tractotag.test', NULL,         'tecnico'),
+     (VALUES (101, 'Nubia Téllez (ficticia)',  'nubia@demo.tractotag.test', NULL,         'tecnico'),
              (102, 'Andrés Peña (ficticio)',   'andres@demo.tractotag.test', NULL,         'tecnico'),
              (103, 'Hernán Díaz (ficticio)',   NULL,                         '3000000011', 'conductor'),
              (104, 'Rosa Medina (ficticia)',   NULL,                         '3000000012', 'conductor'),
@@ -106,7 +106,7 @@ SELECT pg_temp.demo(51000 + k), e.id, tipo_pieza, tipo || '-' || (2000 + k), (AR
        CASE WHEN k % 9 = 0 THEN NULL ELSE precio + (k % 4) * 15000 END, current_date - 100 - k % 60, e.jefe
 FROM otros, e ON CONFLICT (id) DO NOTHING;
 INSERT INTO instalaciones (id, empresa_id, pieza_id, posicion_id, desde, km_desde)
-SELECT pg_temp.demo(61000 + k), e.id, pg_temp.demo(51000 + k), posicion, now() - make_interval(days => 40 + k % 80), greatest(km - 9000 - (k % 80) * 240, 0)
+SELECT pg_temp.demo(61000 + k), e.id, pg_temp.demo(51000 + k), posicion, now() - make_interval(days => CASE WHEN k % 5 = 0 THEN 2 + k % 26 ELSE 40 + k % 80 END), greatest(km - (CASE WHEN k % 5 = 0 THEN 2 + k % 26 ELSE 40 + k % 80 END) * 240, 0)
 FROM otros, e WHERE NOT EXISTS (SELECT 1 FROM instalaciones i WHERE i.posicion_id = otros.posicion AND i.hasta IS NULL)
 ON CONFLICT (id) DO NOTHING;
 
@@ -123,6 +123,32 @@ FROM puestas, e WHERE k % 4 = 0 AND vehiculo <> 205 AND km > 130000 ON CONFLICT 
 INSERT INTO piezas (id, empresa_id, tipo_pieza_id, codigo, marca, referencia, costo_cop, fecha_compra, creado_por)
 SELECT pg_temp.demo(59000 + k), e.id, tp.id, 'LL-90' || lpad(k::text, 2, '0'), 'Marca Andes', '295/80 R22.5', 1800000, current_date - 10, e.jefe
 FROM e JOIN tipos_pieza tp ON tp.empresa_id = e.id AND tp.codigo = 'LLA', generate_series(1, 8) k ON CONFLICT (id) DO NOTHING;
+
+-- Uno de cada siete se puso en un cambio: de ahí sale el informe de costos (RF-51). Los demás ya estaban puestos.
+INSERT INTO intervenciones (id, empresa_id, vehiculo_id, posicion_id, tipo, km, realizado_en, realizado_por, pieza_entra_id)
+SELECT pg_temp.demo(i.n), e.id, pos.vehiculo_id, pos.id, 'cambio_pieza', i.km_desde, i.desde, CASE i.n % 2 WHEN 0 THEN e.tecnico ELSE pg_temp.demo(101) END, i.pieza_id
+FROM (SELECT right(id::text, 12)::int + 20000 AS n, * FROM instalaciones
+      WHERE id BETWEEN pg_temp.demo(60000) AND pg_temp.demo(61999) AND right(id::text, 12)::int % 7 = 0) i
+JOIN posiciones pos ON pos.id = i.posicion_id, e ON CONFLICT (id) DO NOTHING;
+-- El requinteo que dejaron esos cambios ya se hizo: sin esto toda la flota saldría vencida.
+DELETE FROM tareas_programadas WHERE estado = 'pendiente' AND origen_id BETWEEN pg_temp.demo(80000) AND pg_temp.demo(81999);
+
+-- Lista de precios (RF-50). Proveedores, marcas y precios inventados.
+INSERT INTO proveedores (id, empresa_id, nombre)
+SELECT pg_temp.demo(40000 + x.k), e.id, x.nombre FROM e, (VALUES (1, 'Repuestos El Ejemplo'), (2, 'Llantas La Muestra'), (3, 'Diésel Ficticio')) AS x(k, nombre)
+ON CONFLICT DO NOTHING;
+UPDATE piezas SET proveedor_id = pg_temp.demo(40001 + right(id::text, 5)::int % 3)
+WHERE id BETWEEN pg_temp.demo(50000) AND pg_temp.demo(51999) AND proveedor_id IS NULL;
+INSERT INTO precios_repuesto (id, empresa_id, tipo_pieza_id, marca, referencia, proveedor_id, precio_cop, fecha)
+SELECT pg_temp.demo(41000 + x.k), e.id, tp.id, x.marca, x.referencia, pg_temp.demo(40000 + x.prov), x.precio, current_date - x.dias
+FROM (VALUES (1, 'LLA', 'Marca Norte', '295/80 R22.5', 2, 1690000, 6), (2, 'LLA', 'Marca Sur', '295/80 R22.5', 2, 1840000, 6),
+             (3, 'LLA', 'Marca Andes', '295/80 R22.5', 1, 1770000, 21), (4, 'LLA', 'Marca Norte', '11R22.5', 2, 1610000, 6),
+             (5, 'BAL', 'Marca Andes', '10 hojas', 1, 1230000, 48), (6, 'FIA', 'Marca Norte', 'FA-1400', 3, 148000, 12),
+             (7, 'FIA', 'Marca Norte', 'FA-1400', 1, 155000, 30), (8, 'FIC', 'Marca Sur', 'FC-2020', 3, 122000, 12),
+             (9, 'FIR', 'Marca Andes', 'AR-3100', 3, 305000, 12), (10, 'BAT', 'Marca Sur', '31-950', 1, 1240000, 75),
+             (11, 'AMO', 'Marca Norte', 'AM-8300', 1, 415000, 48), (12, 'BAN', 'Marca Andes', '4515', 1, 372000, 48)) AS x(k, tipo, marca, referencia, prov, precio, dias)
+JOIN e ON true JOIN LATERAL (SELECT id FROM tipos_pieza t WHERE t.empresa_id = e.id AND t.tipo_posicion = x.tipo ORDER BY codigo LIMIT 1) tp ON true
+ON CONFLICT (id) DO NOTHING;
 
 -- Algo vencido y algo próximo. Las demás tareas quedan al día. vehículo, posición, plantilla, km que faltan, técnico
 INSERT INTO tareas_programadas (id, empresa_id, vehiculo_id, posicion_id, plantilla_id, vence_km, asignada_a)
@@ -149,7 +175,7 @@ WHERE t.vehiculo_id = pg_temp.demo(x.v) AND pt.id = t.plantilla_id AND pt.codigo
 
 -- Trabajos de los últimos meses, para que las piezas y el reporte tengan historial.
 INSERT INTO intervenciones (id, empresa_id, vehiculo_id, posicion_id, tipo, km, realizado_en, realizado_por, resultado, observaciones)
-SELECT pg_temp.demo(80000 + pu.k), e.id, pg_temp.demo(pu.vehiculo), pu.posicion, 'inspeccion', greatest(pu.km - (pu.k % 6) * 2100, 0),
+SELECT pg_temp.demo(85000 + pu.k), e.id, pg_temp.demo(pu.vehiculo), pu.posicion, 'inspeccion', greatest(pu.km - (pu.k % 6) * 2100, 0),
        now() - make_interval(days => 3 + (pu.k % 6) * 9), CASE pu.k % 2 WHEN 0 THEN e.tecnico ELSE pg_temp.demo(101) END,
        (CASE WHEN pu.k % 37 = 0 THEN 'observacion' ELSE 'aprobado' END)::resultado_insp,
        CASE WHEN pu.k % 37 = 0 THEN 'Desgaste disparejo, revisar alineación' END

@@ -38,9 +38,13 @@ CREATE TABLE plantillas_tarea (
   aplica_a TEXT -- lista JSON de tipos de vehículo; NULL, todos
 );
 CREATE TABLE proveedores (id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, nit TEXT);
+CREATE TABLE precios_repuesto (
+  id TEXT NOT NULL PRIMARY KEY, tipo_pieza_id TEXT NOT NULL, marca TEXT NOT NULL, referencia TEXT NOT NULL, proveedor_id TEXT,
+  precio_cop REAL NOT NULL, fecha TEXT NOT NULL, activo BOOLEAN NOT NULL DEFAULT 1
+);
 CREATE TABLE piezas (
   id TEXT NOT NULL PRIMARY KEY, tipo_pieza_id TEXT NOT NULL, codigo TEXT, marca TEXT, referencia TEXT, proveedor_id TEXT,
-  lote TEXT, costo_cop REAL, fecha_compra TEXT, estado TEXT NOT NULL DEFAULT 'en_bodega'
+  lote TEXT, costo_cop REAL, fecha_compra TEXT, factura TEXT, estado TEXT NOT NULL DEFAULT 'en_bodega'
 );
 CREATE TABLE instalaciones (
   id TEXT NOT NULL PRIMARY KEY, pieza_id TEXT NOT NULL, posicion_id TEXT NOT NULL, desde TEXT NOT NULL, km_desde INTEGER NOT NULL,
@@ -190,14 +194,32 @@ duracionPorMarca: SELECT tp.nombre AS tipo, tp.vida_util_km, trim(p.marca) AS ma
   WHERE i.hasta IS NOT NULL AND NOT i.por_revisar AND i.km_hasta > i.km_desde AND i.motivo_retiro = 'Desgaste' AND trim(coalesce(p.marca, '')) <> ''
   GROUP BY tp.nombre, upper(trim(p.marca)) ORDER BY tp.nombre, km DESC;
 
-fichaDePieza: SELECT p.*, tp.nombre AS tipo, pr.nombre AS proveedor
+fichaDePieza: SELECT p.*, tp.nombre AS tipo, pr.nombre AS proveedor, pr.nit AS proveedor_nit
   FROM piezas p INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id LEFT JOIN proveedores pr ON pr.id = p.proveedor_id WHERE p.id = :id;
 
 instalacionesDe: SELECT i.id, i.desde, i.km_desde, i.hasta, i.km_hasta, i.motivo_retiro, i.por_revisar, v.placa, pos.nombre AS posicion, v.km_actual
   FROM instalaciones i INNER JOIN posiciones pos ON pos.id = i.posicion_id INNER JOIN vehiculos v ON v.id = pos.vehiculo_id
   WHERE i.pieza_id = :pieza ORDER BY i.desde DESC;
 
-todosLosProveedores: SELECT id, nombre FROM proveedores ORDER BY nombre;
+todosLosProveedores: SELECT id, nombre, nit FROM proveedores ORDER BY nombre;
+
+-- RF-50: lo que cobra cada proveedor, y lo que se ha pagado por una referencia.
+listaPrecios: SELECT r.*, tp.nombre AS tipo, pr.nombre AS proveedor
+  FROM precios_repuesto r INNER JOIN tipos_pieza tp ON tp.id = r.tipo_pieza_id LEFT JOIN proveedores pr ON pr.id = r.proveedor_id
+  ORDER BY r.activo DESC, tp.nombre, r.marca, r.referencia, r.precio_cop;
+comprasConPrecio: SELECT p.tipo_pieza_id, p.marca, p.referencia, p.proveedor_id, pr.nombre AS proveedor, p.costo_cop,
+    coalesce(p.fecha_compra, (SELECT min(i.desde) FROM instalaciones i WHERE i.pieza_id = p.id)) AS fecha
+  FROM piezas p LEFT JOIN proveedores pr ON pr.id = p.proveedor_id WHERE p.referencia IS NOT NULL AND p.costo_cop > 0;
+
+-- RF-51, igual que ReportesService.leerCostos: la pieza cuenta en el cambio que la puso, y no si ya estaba instalada antes.
+gastosDesde: SELECT p.id, v.id AS vehiculo_id, v.placa, tp.nombre AS clase, p.marca, pr.nombre AS proveedor, p.costo_cop, min(i.realizado_en) AS fecha
+  FROM intervenciones i INNER JOIN piezas p ON p.id = i.pieza_entra_id INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id
+    INNER JOIN vehiculos v ON v.id = i.vehiculo_id LEFT JOIN proveedores pr ON pr.id = p.proveedor_id
+  WHERE i.tipo = 'cambio_pieza' AND i.anulado_por IS NULL AND i.realizado_en >= :desde
+    AND NOT EXISTS (SELECT 1 FROM instalaciones x WHERE x.pieza_id = p.id AND julianday(x.desde) < julianday(i.realizado_en))
+  GROUP BY p.id;
+recorridoDesde: SELECT v.id, max(l.km) - coalesce(max(CASE WHEN l.leido_en < :desde THEN l.km END), min(l.km)) AS km
+  FROM vehiculos v INNER JOIN lecturas_km l ON l.vehiculo_id = v.id AND l.anulado_por IS NULL AND l.por_revisar = 0 GROUP BY v.id;
 
 codigoUsado: SELECT count(*) FROM piezas WHERE upper(codigo) = :codigo;
 

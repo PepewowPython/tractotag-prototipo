@@ -41,6 +41,34 @@ void main() {
     expect(sirve(aceite, _e('Mack', 'Granite', motor: 'Mack MP8')), Sirve.no);
   });
 
+  test('cada motor recibe sus filtros y no los de otro (CAM-15)', () {
+    Set<String?> aceite(String motor) => {
+      for (final r in repuestos)
+        if (r.tipo == 'FIA' && r.referencia != null && r.motores.contains(motor)) r.referencia,
+    };
+    for (final (motor, suyos, ajeno) in [
+      ('Detroit DD15', ['P551005', 'LF17511'], 'P559000'),
+      ('Caterpillar C15', ['1R-1808', 'P551808'], 'LF14000NN'),
+      ('Cummins ISM', ['LF9070', 'P559000'], 'P550812'),
+      ('Volvo D13', ['P551807'], 'P551005'),
+      ('PACCAR MX-13', ['P550812', 'P957929'], 'P551807'),
+      ('Isuzu 4HK1', ['B40137'], 'P551808'),
+    ]) {
+      expect(aceite(motor), containsAll(suyos), reason: motor);
+      expect(aceite(motor), isNot(contains(ajeno)), reason: motor);
+    }
+    // El tensor es de Cascadia y ProStar: con el mismo motor, a un Kenworth no se le ofrece.
+    expect(sirven(_e('Kenworth', 'T680', motor: 'Cummins ISX15')), isNot(contains('38610')));
+  });
+
+  test('no hay referencias repetidas y todas tienen fuente', () {
+    final con = (jsonDecode(_leer('repuestos')) as List).cast<Map<String, dynamic>>().where((r) => r['referencia'] != null).toList();
+    expect({for (final r in con) (r['marca'], r['referencia'])}, hasLength(con.length));
+    for (final r in con) {
+      expect(r['fuente'], startsWith('https://'), reason: '${r['referencia']}');
+    }
+  });
+
   test('los catálogos son coherentes: tipos que existen, rangos con sentido y fuente en todo torque', () {
     expect(repuestos.every((r) => lugares.containsKey(r.tipo)), isTrue);
     final motores = {for (final m in ficha.motores) m.nombre, 'Cummins ISX12N'};

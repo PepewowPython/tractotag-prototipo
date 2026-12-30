@@ -46,7 +46,7 @@ Usuarios ficticios de las semillas, todos con la clave `tractotag-dev`: `jefe@de
 `tecnico@demo.tractotag.test`, `admin@demo.tractotag.test`, el conductor `3000000001` (Transportes Demo) y `jefe@prueba.tractotag.test`
 (Carga de Prueba).
 
-`make demo` suma 15 vehículos ficticios con historial, vencimientos y novedades. Agrega los técnicos `camila@demo.tractotag.test` y
+`make demo` suma 15 vehículos ficticios con historial, vencimientos y novedades. Agrega los técnicos `nubia@demo.tractotag.test` y
 `andres@demo.tractotag.test` y los conductores `3000000011`, `3000000012` y `3000000013`, con la misma clave.
 
 ## Cómo se protege cada empresa

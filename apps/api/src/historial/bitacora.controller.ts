@@ -36,7 +36,7 @@ export class BitacoraController {
            ORDER BY b.id DESC LIMIT ${POR_PAGINA / 4 + 1}
          )
          SELECT b.id::text AS cursor, b.en, b.tabla, b.operacion, u.nombre AS quien, v.placa,
-                coalesce(b.d->>'nombre', b.d->>'descripcion', b.d->>'codigo', b.d->>'placa', pt.nombre, tp.nombre) AS que,
+                coalesce(b.d->>'nombre', b.d->>'descripcion', b.d->>'codigo', b.d->>'placa', b.d->>'referencia', pt.nombre, tp.nombre) AS que,
                 CASE WHEN b.operacion = 'UPDATE' THEN (
                   SELECT jsonb_agg(jsonb_build_object('campo', x.key, 'antes', b.a->>x.key, 'despues', x.value #>> '{}') ORDER BY x.key)
                   FROM jsonb_each(b.d) x WHERE x.value IS DISTINCT FROM b.a->x.key AND x.key <> ALL (${OCULTOS})) ELSE '[]' END AS cambios

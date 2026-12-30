@@ -766,14 +766,22 @@ class _Selector extends StatelessWidget {
   );
 }
 
-Future<void> registrarKm(BuildContext context, FlotaResult vehiculo) async {
+/// [recorrido] abre el formulario en "Solo lo recorrido" (CAM-17).
+Future<void> registrarKm(BuildContext context, FlotaResult vehiculo, {bool recorrido = false}) async {
   if (!puedeRegistrar(context)) return;
-  await showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => _FormularioKm(vehiculo));
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    useRootNavigator: true, // en la pantalla principal, el aviso de guardado taparía el botón
+    builder: (_) => _FormularioKm(vehiculo, recorrido: recorrido),
+  );
 }
 
 class _FormularioKm extends ConsumerStatefulWidget {
-  const _FormularioKm(this.vehiculo);
+  const _FormularioKm(this.vehiculo, {required this.recorrido});
   final FlotaResult vehiculo;
+  final bool recorrido;
 
   @override
   ConsumerState<_FormularioKm> createState() => _FormularioKmState();
@@ -785,7 +793,7 @@ class _FormularioKmState extends ConsumerState<_FormularioKm> {
   final _foco = FocusNode();
 
   /// Escribe lo que sumaron las rutas y no lo que marca el tablero (CAM-04).
-  bool _recorrido = false;
+  late bool _recorrido = widget.recorrido;
   bool _confirmarMucho = false;
   bool _confirmarMenor = false;
   bool _guardando = false;

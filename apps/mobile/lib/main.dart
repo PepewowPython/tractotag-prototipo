@@ -115,6 +115,7 @@ class _ConLetra extends StatelessWidget {
           statusBarBrightness: temaOscuro ? Brightness.dark : Brightness.light,
           systemNavigationBarColor: Colores.superficie,
           systemNavigationBarIconBrightness: iconos,
+          systemNavigationBarContrastEnforced: false,
         ),
         child: child,
       ),

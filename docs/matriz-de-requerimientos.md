@@ -1,18 +1,18 @@
 # Tractotag — Matriz de requerimientos
 
-28 de noviembre de 2026. Última revisión: 28 de diciembre de 2026 (se agregaron RF-26 a RF-49, RF-55 a RF-61, RN-10 a RN-16 y RN-20 a RN-23; los números de en medio se reservan para lo que está en otra rama).
+28 de noviembre de 2026. Última revisión: 30 de diciembre de 2026 (se agregaron RF-26 a RF-51, RF-55 a RF-62, RN-10 a RN-16 y RN-20 a RN-23; los números de en medio no se usan).
 
 Esta matriz traduce la propuesta de la app móvil Tractotag en requerimientos verificables, con prioridad y fase de entrega.
 
 ## Requerimientos funcionales
 
-Son 56 requerimientos en 14 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-49 y RF-55 a RF-61 los pidió el dueño del proyecto entre el 24 y el 28 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
+Son 59 requerimientos en 14 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-51 y RF-55 a RF-62 los pidió el dueño del proyecto entre el 24 y el 30 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
 
 | ID | Módulo | Requerimiento | Prioridad | Fase | Criterio de aceptación |
 | --- | --- | --- | --- | --- | --- |
 | RF-01 | Flota | Registrar vehículos con placa, marca, modelo, año, configuración de ejes y kilometraje | Debe | MVP | El vehículo aparece en la lista con el diagrama de su configuración |
 | RF-02 | Flota | Asociar y desasociar un tráiler a un tractocamión | Debería | MVP | El diagrama muestra el tráiler enganchado; el historial guarda la fecha del cambio |
-| RF-03 | Flota | Actualizar el kilometraje de forma manual, con el total del tablero o solo lo recorrido | Debe | MVP | No acepta un valor menor al anterior; las alertas se recalculan al guardar |
+| RF-03 | Flota | Actualizar el kilometraje de forma manual, con el total del tablero o solo lo recorrido; quien maneja, desde la pantalla principal | Debe | MVP | No acepta un valor menor al anterior; las alertas se recalculan al guardar |
 | RF-04 | Diagrama 2D | Mostrar el diagrama 2D de la configuración 3S2 con cada posición tocable | Debe | MVP | Al tocar una posición se abre la pieza instalada y su historial |
 | RF-05 | Diagrama 2D | Colorear cada posición según su estado: verde, amarillo o rojo | Debe | MVP | Una tarea vencida pone la posición en rojo; una próxima, en amarillo |
 | RF-06 | Diagrama 2D | Agregar plantillas para otras configuraciones (2S2, 3S3) | Podría | Crecimiento | Un remolque de 3 ejes muestra sus tres ejes y sus 12 llantas |
@@ -59,6 +59,8 @@ Son 56 requerimientos en 14 módulos. Los primeros 25 vienen de la propuesta y 1
 | RF-47 | Usuarios | Comprobar el correo antes de crear una cuenta con contraseña | Debe | Crecimiento | Sin el código correcto no se crea la cuenta |
 | RF-48 | Usuarios | Elegir el tema (claro, oscuro o el del celular) y el tamaño de la letra | Debería | Crecimiento | El cambio se ve de inmediato y sigue al reabrir la app; el contraste es AA en los dos temas y ningún texto se corta con la letra más grande |
 | RF-49 | Usuarios | Usar la app en millas | Debería | Crecimiento | Todo lo que se ve y se escribe en la app va en millas; la base guarda kilómetros y dos personas con unidades distintas ven el mismo dato |
+| RF-50 | Costos | Lista de precios por referencia y proveedor, que aparece al escribir la referencia en un cambio de pieza | Debería | Crecimiento | El técnico escribe la referencia, con o sin guiones, y ve primero los que coinciden y, entre ellos, del más barato al más caro; al tocar uno se llenan los datos. Funciona sin señal. El conductor no recibe precios |
+| RF-51 | Costos | Informe de gasto en repuestos por período, y por vehículo, clase, marca o proveedor, en pantalla y en PDF o Excel | Debería | Crecimiento | Cada pieza cuenta una vez, en la fecha en que se instaló; dice cuántas no tienen precio y cuánto costó cada 1.000 km por vehículo |
 | RF-55 | Administración | Papeles que vencen: SOAT, técnico-mecánica, pólizas, tarjeta de operación y licencias | Debe | Crecimiento | La app avisa 30 días antes y al vencer; el conductor ve los de su vehículo y los suyos |
 | RF-56 | Administración | Resumen de la flota: gasto del mes, vehículos parados y lo que hay por revisar | Debería | Crecimiento | El administrador ve en una pantalla el gasto del mes y del anterior, y abre cada pendiente desde ahí |
 | RF-57 | Administración | Pedir compras y aprobarlas | Debería | Crecimiento | El técnico pide; solo el administrador aprueba o rechaza con un motivo; las de menos de un valor se aprueban solas |
@@ -66,6 +68,7 @@ Son 56 requerimientos en 14 módulos. Los primeros 25 vienen de la propuesta y 1
 | RF-59 | Administración | Gastos que no son repuestos: mano de obra, talleres, grúas y trámites | Debería | Crecimiento | Cada gasto suma en su mes y su vehículo; no se borra, se anula con motivo |
 | RF-60 | Administración | Ver quién cambió qué | Podría | Crecimiento | El administrador ve quién, cuándo, qué campo, qué decía antes y qué dice ahora; el jefe de taller ve lo mismo, solo de los técnicos de su grupo |
 | RF-61 | Usuarios | Asignar un grupo de técnicos a cada jefe de taller | Debería | Crecimiento | El administrador elige los técnicos de cada jefe; un técnico tiene un solo jefe y al pasarlo de grupo cambia quién ve lo que hace |
+| RF-62 | Costos | Guardar la factura de cada repuesto y el NIT del proveedor, y descargar la lista de compras para el contador | Debería | Crecimiento | El PDF y el Excel traen fecha, factura, proveedor, NIT y valor de lo comprado en el período, y dicen cuántos quedaron incompletos |
 
 Nota: el backlog ajustó el alcance: el reporte PDF para auditoría PESV (RF-21) entró al MVP, el reporte de novedad del conductor también, y la multiempresa visible (RF-23) pasó a Crecimiento (la base de datos ya es multiempresa).
 
@@ -104,7 +107,9 @@ Las cifras de esta tabla son metas iniciales para discutir con el equipo, no com
 | Crear, reprogramar y cancelar tareas | — | — | ✓ | ✓ |
 | Inspeccionar una posición | — | ✓ | ✓ | — |
 | Marcar atendida una novedad | — | ✓ | ✓ | — |
-| Ver precios y costos | — | — | ✓ | ✓ |
+| Ver los precios de la referencia que se instala | — | ✓ | ✓ | ✓ |
+| Cambiar la lista de precios | — | — | ✓ | ✓ |
+| Ver los totales y los informes de costo | — | — | ✓ | ✓ |
 | Ver los papeles del vehículo | ✓ | ✓ | ✓ | ✓ |
 | Agregar y renovar papeles, sacar un vehículo de servicio | — | — | ✓ | ✓ |
 | Pedir una compra | — | ✓ | ✓ | ✓ |

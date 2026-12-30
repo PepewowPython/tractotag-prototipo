@@ -455,9 +455,12 @@ void main() {
       await enviar(jefe, CambioLocal('novedades', 'update', n, const {'estado': 'cerrada'}));
       expect([for (final x in await jefe.base.novedadesDe(v.id).get()) x.id], isNot(contains(n)));
 
-      final url = await jefe.api.reporte(v.id, {'formato': 'pdf'}, pausa: const Duration(milliseconds: 200));
-      final r = await Dio().get<List<int>>(url, options: Options(responseType: ResponseType.bytes));
-      expect(String.fromCharCodes(r.data!.take(5)), '%PDF-');
+      final url = await jefe.api.reporte('vehiculo/${v.id}', {'formato': 'pdf'}, pausa: const Duration(milliseconds: 200));
+      final costos = await jefe.api.reporte('costos', {'formato': 'pdf'}, pausa: const Duration(milliseconds: 200));
+      for (final u in [url, costos]) {
+        final r = await Dio().get<List<int>>(u, options: Options(responseType: ResponseType.bytes));
+        expect(String.fromCharCodes(r.data!.take(5)), '%PDF-');
+      }
     });
 
     test('pieza en bodega con proveedor; se instala, se mueve y se inspecciona', () async {

@@ -1,6 +1,6 @@
 # Material para presentar Tractotag
 
-28 de diciembre de 2026.
+30 de diciembre de 2026.
 
 [![Ver el video](portada-video.jpg)](tractotag-video.mp4)
 

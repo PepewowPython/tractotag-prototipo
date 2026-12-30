@@ -1,6 +1,6 @@
 # Tractotag — Diagrama entidad-relación
 
-Generado desde la base con `make diagrama-er`: no se edita a mano. Son 32 tablas del esquema `tt`. Qué guarda cada una y sus reglas están en el [modelo de datos](modelo-de-datos.md); los demás diagramas, en [diagramas](diagramas.md).
+Generado desde la base con `make diagrama-er`: no se edita a mano. Son 33 tablas del esquema `tt`. Qué guarda cada una y sus reglas están en el [modelo de datos](modelo-de-datos.md); los demás diagramas, en [diagramas](diagramas.md).
 
 - **PK** es llave primaria y **FK**, llave foránea. "Opcional" es que puede quedar vacío.
 - Una tabla dibujada sin campos tiene los suyos en otro grupo.
@@ -108,7 +108,7 @@ erDiagram
   vehiculos ||--o{ acoples : "tracto_id"
   vehiculos ||--o{ lecturas_km : "vehiculo_id"
   vehiculos ||--o{ posiciones : "vehiculo_id"
-  vehiculos ||--o{ reportes : "vehiculo_id"
+  vehiculos |o--o{ reportes : "vehiculo_id"
   configuraciones {
     text codigo PK
     text nombre
@@ -188,7 +188,7 @@ erDiagram
   reportes {
     uuid id PK
     uuid empresa_id FK
-    uuid vehiculo_id FK
+    uuid vehiculo_id FK "opcional"
     text formato
     date desde "opcional"
     date hasta "opcional"
@@ -197,6 +197,7 @@ erDiagram
     uuid pedido_por FK
     timestamptz creado_en
     timestamptz terminado_en "opcional"
+    text tipo
   }
 ```
 
@@ -209,7 +210,9 @@ erDiagram
   piezas ||--o{ instalaciones : "pieza_id"
   posiciones ||--o{ instalaciones : "posicion_id"
   proveedores |o--o{ piezas : "proveedor_id"
+  proveedores |o--o{ precios_repuesto : "proveedor_id"
   tipos_pieza ||--o{ piezas : "tipo_pieza_id"
+  tipos_pieza ||--o{ precios_repuesto : "tipo_pieza_id"
   tipos_pieza {
     uuid id PK
     uuid empresa_id FK
@@ -254,6 +257,20 @@ erDiagram
     timestamptz actualizado_en
     int8 seq
   }
+  precios_repuesto {
+    uuid id PK
+    uuid empresa_id FK
+    uuid tipo_pieza_id FK
+    text marca
+    text referencia
+    uuid proveedor_id FK "opcional"
+    numeric precio_cop
+    date fecha
+    bool activo
+    timestamptz creado_en
+    timestamptz actualizado_en
+    int8 seq
+  }
   piezas {
     uuid id PK
     uuid empresa_id FK
@@ -270,6 +287,7 @@ erDiagram
     timestamptz creado_en
     timestamptz actualizado_en
     int8 seq
+    text factura "opcional"
   }
   instalaciones {
     uuid id PK

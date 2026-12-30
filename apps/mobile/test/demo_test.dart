@@ -236,6 +236,9 @@ void main() {
 
     test('la flota trae precios, marcas para comparar y suspensiones distintas', () async {
       expect({for (final v in await e.base.flota().get()) (v.suspension, v.combustible)}, hasLength(4));
+      expect((await e.base.listaPrecios().get()).length, greaterThan(8), reason: 'la lista de precios (RF-50)');
+      final gastos = await e.base.gastosDesde(DateTime.now().subtract(const Duration(days: 90)).toUtc().toIso8601String()).get();
+      expect(gastos.length, inInclusiveRange(15, 80), reason: 'el informe de costos (RF-51)');
       final resumen = {for (final r in await e.base.resumenRepuestos().get()) r.lugar: r};
       expect(resumen['instalada']!.costo, greaterThan(100000000));
       expect(resumen['instalada']!.sinPrecio, greaterThan(0));

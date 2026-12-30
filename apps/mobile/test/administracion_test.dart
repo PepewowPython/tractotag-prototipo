@@ -35,7 +35,7 @@ void main() {
           ],
           'usuarios': [
             {'id': 'con', 'nombre': 'Hernán', 'rol': 'conductor', 'activo': true},
-            {'id': 'tec', 'nombre': 'Camila', 'rol': 'tecnico', 'activo': true},
+            {'id': 'tec', 'nombre': 'Nubia', 'rol': 'tecnico', 'activo': true},
           ],
           'tipos_pieza': [
             {'id': 't1', 'codigo': 'LLA', 'nombre': 'Llanta', 'sistema': 'ruedas', 'activo': true, 'minimo_bodega': 2},
@@ -125,7 +125,7 @@ void main() {
       expect(await revisar('administrador', 'adm'), [
         'Licencia de conducción | Hernán. Venció hace 8 días, el 20/12/2026',
         'SOAT | TTA 001. Vence en 10 días, el 7/1/2027',
-        'Compra por aprobar | Compresor, Camila',
+        'Compra por aprobar | Compresor, Nubia',
       ]);
       expect(await revisar('administrador', 'adm'), isEmpty);
       expect(await revisar('tecnico', 'tec'), isEmpty, reason: 'el técnico no recibe avisos de papeles');

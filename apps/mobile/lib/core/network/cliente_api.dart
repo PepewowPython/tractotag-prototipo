@@ -185,8 +185,8 @@ class ClienteApi implements ApiSync {
   }
 
   /// Pide el reporte y espera a que esté listo. Devuelve la dirección temporal para descargarlo.
-  Future<String> reporte(String vehiculo, Map<String, Object?> opciones, {Duration pausa = const Duration(seconds: 1)}) async {
-    final trabajo = (await _conSesion('POST', '/reportes/vehiculo/$vehiculo', cuerpo: opciones))['trabajo_id'] as String;
+  Future<String> reporte(String cual, Map<String, Object?> opciones, {Duration pausa = const Duration(seconds: 1)}) async {
+    final trabajo = (await _conSesion('POST', '/reportes/$cual', cuerpo: opciones))['trabajo_id'] as String;
     for (var i = 0; i < 120; i++) {
       final r = await _conSesion('GET', '/reportes/trabajos/$trabajo');
       if (r['estado'] == 'listo') return r['url'] as String;

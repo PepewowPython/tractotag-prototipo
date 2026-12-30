@@ -5029,6 +5029,527 @@ class ProveedoresCompanion extends UpdateCompanion<Proveedore> {
   }
 }
 
+class PreciosRepuesto extends Table
+    with TableInfo<PreciosRepuesto, PreciosRepuestoData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  PreciosRepuesto(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _tipoPiezaIdMeta = const VerificationMeta(
+    'tipoPiezaId',
+  );
+  late final GeneratedColumn<String> tipoPiezaId = GeneratedColumn<String>(
+    'tipo_pieza_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _marcaMeta = const VerificationMeta('marca');
+  late final GeneratedColumn<String> marca = GeneratedColumn<String>(
+    'marca',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _referenciaMeta = const VerificationMeta(
+    'referencia',
+  );
+  late final GeneratedColumn<String> referencia = GeneratedColumn<String>(
+    'referencia',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _proveedorIdMeta = const VerificationMeta(
+    'proveedorId',
+  );
+  late final GeneratedColumn<String> proveedorId = GeneratedColumn<String>(
+    'proveedor_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _precioCopMeta = const VerificationMeta(
+    'precioCop',
+  );
+  late final GeneratedColumn<double> precioCop = GeneratedColumn<double>(
+    'precio_cop',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _fechaMeta = const VerificationMeta('fecha');
+  late final GeneratedColumn<String> fecha = GeneratedColumn<String>(
+    'fecha',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _activoMeta = const VerificationMeta('activo');
+  late final GeneratedColumn<bool> activo = GeneratedColumn<bool>(
+    'activo',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 1',
+    defaultValue: const CustomExpression('1'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    tipoPiezaId,
+    marca,
+    referencia,
+    proveedorId,
+    precioCop,
+    fecha,
+    activo,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'precios_repuesto';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PreciosRepuestoData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('tipo_pieza_id')) {
+      context.handle(
+        _tipoPiezaIdMeta,
+        tipoPiezaId.isAcceptableOrUnknown(
+          data['tipo_pieza_id']!,
+          _tipoPiezaIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_tipoPiezaIdMeta);
+    }
+    if (data.containsKey('marca')) {
+      context.handle(
+        _marcaMeta,
+        marca.isAcceptableOrUnknown(data['marca']!, _marcaMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_marcaMeta);
+    }
+    if (data.containsKey('referencia')) {
+      context.handle(
+        _referenciaMeta,
+        referencia.isAcceptableOrUnknown(data['referencia']!, _referenciaMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_referenciaMeta);
+    }
+    if (data.containsKey('proveedor_id')) {
+      context.handle(
+        _proveedorIdMeta,
+        proveedorId.isAcceptableOrUnknown(
+          data['proveedor_id']!,
+          _proveedorIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('precio_cop')) {
+      context.handle(
+        _precioCopMeta,
+        precioCop.isAcceptableOrUnknown(data['precio_cop']!, _precioCopMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_precioCopMeta);
+    }
+    if (data.containsKey('fecha')) {
+      context.handle(
+        _fechaMeta,
+        fecha.isAcceptableOrUnknown(data['fecha']!, _fechaMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fechaMeta);
+    }
+    if (data.containsKey('activo')) {
+      context.handle(
+        _activoMeta,
+        activo.isAcceptableOrUnknown(data['activo']!, _activoMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PreciosRepuestoData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PreciosRepuestoData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      tipoPiezaId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tipo_pieza_id'],
+      )!,
+      marca: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}marca'],
+      )!,
+      referencia: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}referencia'],
+      )!,
+      proveedorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}proveedor_id'],
+      ),
+      precioCop: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}precio_cop'],
+      )!,
+      fecha: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fecha'],
+      )!,
+      activo: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}activo'],
+      )!,
+    );
+  }
+
+  @override
+  PreciosRepuesto createAlias(String alias) {
+    return PreciosRepuesto(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class PreciosRepuestoData extends DataClass
+    implements Insertable<PreciosRepuestoData> {
+  final String id;
+  final String tipoPiezaId;
+  final String marca;
+  final String referencia;
+  final String? proveedorId;
+  final double precioCop;
+  final String fecha;
+  final bool activo;
+  const PreciosRepuestoData({
+    required this.id,
+    required this.tipoPiezaId,
+    required this.marca,
+    required this.referencia,
+    this.proveedorId,
+    required this.precioCop,
+    required this.fecha,
+    required this.activo,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['tipo_pieza_id'] = Variable<String>(tipoPiezaId);
+    map['marca'] = Variable<String>(marca);
+    map['referencia'] = Variable<String>(referencia);
+    if (!nullToAbsent || proveedorId != null) {
+      map['proveedor_id'] = Variable<String>(proveedorId);
+    }
+    map['precio_cop'] = Variable<double>(precioCop);
+    map['fecha'] = Variable<String>(fecha);
+    map['activo'] = Variable<bool>(activo);
+    return map;
+  }
+
+  PreciosRepuestoCompanion toCompanion(bool nullToAbsent) {
+    return PreciosRepuestoCompanion(
+      id: Value(id),
+      tipoPiezaId: Value(tipoPiezaId),
+      marca: Value(marca),
+      referencia: Value(referencia),
+      proveedorId: proveedorId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(proveedorId),
+      precioCop: Value(precioCop),
+      fecha: Value(fecha),
+      activo: Value(activo),
+    );
+  }
+
+  factory PreciosRepuestoData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PreciosRepuestoData(
+      id: serializer.fromJson<String>(json['id']),
+      tipoPiezaId: serializer.fromJson<String>(json['tipo_pieza_id']),
+      marca: serializer.fromJson<String>(json['marca']),
+      referencia: serializer.fromJson<String>(json['referencia']),
+      proveedorId: serializer.fromJson<String?>(json['proveedor_id']),
+      precioCop: serializer.fromJson<double>(json['precio_cop']),
+      fecha: serializer.fromJson<String>(json['fecha']),
+      activo: serializer.fromJson<bool>(json['activo']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'tipo_pieza_id': serializer.toJson<String>(tipoPiezaId),
+      'marca': serializer.toJson<String>(marca),
+      'referencia': serializer.toJson<String>(referencia),
+      'proveedor_id': serializer.toJson<String?>(proveedorId),
+      'precio_cop': serializer.toJson<double>(precioCop),
+      'fecha': serializer.toJson<String>(fecha),
+      'activo': serializer.toJson<bool>(activo),
+    };
+  }
+
+  PreciosRepuestoData copyWith({
+    String? id,
+    String? tipoPiezaId,
+    String? marca,
+    String? referencia,
+    Value<String?> proveedorId = const Value.absent(),
+    double? precioCop,
+    String? fecha,
+    bool? activo,
+  }) => PreciosRepuestoData(
+    id: id ?? this.id,
+    tipoPiezaId: tipoPiezaId ?? this.tipoPiezaId,
+    marca: marca ?? this.marca,
+    referencia: referencia ?? this.referencia,
+    proveedorId: proveedorId.present ? proveedorId.value : this.proveedorId,
+    precioCop: precioCop ?? this.precioCop,
+    fecha: fecha ?? this.fecha,
+    activo: activo ?? this.activo,
+  );
+  PreciosRepuestoData copyWithCompanion(PreciosRepuestoCompanion data) {
+    return PreciosRepuestoData(
+      id: data.id.present ? data.id.value : this.id,
+      tipoPiezaId: data.tipoPiezaId.present
+          ? data.tipoPiezaId.value
+          : this.tipoPiezaId,
+      marca: data.marca.present ? data.marca.value : this.marca,
+      referencia: data.referencia.present
+          ? data.referencia.value
+          : this.referencia,
+      proveedorId: data.proveedorId.present
+          ? data.proveedorId.value
+          : this.proveedorId,
+      precioCop: data.precioCop.present ? data.precioCop.value : this.precioCop,
+      fecha: data.fecha.present ? data.fecha.value : this.fecha,
+      activo: data.activo.present ? data.activo.value : this.activo,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PreciosRepuestoData(')
+          ..write('id: $id, ')
+          ..write('tipoPiezaId: $tipoPiezaId, ')
+          ..write('marca: $marca, ')
+          ..write('referencia: $referencia, ')
+          ..write('proveedorId: $proveedorId, ')
+          ..write('precioCop: $precioCop, ')
+          ..write('fecha: $fecha, ')
+          ..write('activo: $activo')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    tipoPiezaId,
+    marca,
+    referencia,
+    proveedorId,
+    precioCop,
+    fecha,
+    activo,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PreciosRepuestoData &&
+          other.id == this.id &&
+          other.tipoPiezaId == this.tipoPiezaId &&
+          other.marca == this.marca &&
+          other.referencia == this.referencia &&
+          other.proveedorId == this.proveedorId &&
+          other.precioCop == this.precioCop &&
+          other.fecha == this.fecha &&
+          other.activo == this.activo);
+}
+
+class PreciosRepuestoCompanion extends UpdateCompanion<PreciosRepuestoData> {
+  final Value<String> id;
+  final Value<String> tipoPiezaId;
+  final Value<String> marca;
+  final Value<String> referencia;
+  final Value<String?> proveedorId;
+  final Value<double> precioCop;
+  final Value<String> fecha;
+  final Value<bool> activo;
+  final Value<int> rowid;
+  const PreciosRepuestoCompanion({
+    this.id = const Value.absent(),
+    this.tipoPiezaId = const Value.absent(),
+    this.marca = const Value.absent(),
+    this.referencia = const Value.absent(),
+    this.proveedorId = const Value.absent(),
+    this.precioCop = const Value.absent(),
+    this.fecha = const Value.absent(),
+    this.activo = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PreciosRepuestoCompanion.insert({
+    required String id,
+    required String tipoPiezaId,
+    required String marca,
+    required String referencia,
+    this.proveedorId = const Value.absent(),
+    required double precioCop,
+    required String fecha,
+    this.activo = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       tipoPiezaId = Value(tipoPiezaId),
+       marca = Value(marca),
+       referencia = Value(referencia),
+       precioCop = Value(precioCop),
+       fecha = Value(fecha);
+  static Insertable<PreciosRepuestoData> custom({
+    Expression<String>? id,
+    Expression<String>? tipoPiezaId,
+    Expression<String>? marca,
+    Expression<String>? referencia,
+    Expression<String>? proveedorId,
+    Expression<double>? precioCop,
+    Expression<String>? fecha,
+    Expression<bool>? activo,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (tipoPiezaId != null) 'tipo_pieza_id': tipoPiezaId,
+      if (marca != null) 'marca': marca,
+      if (referencia != null) 'referencia': referencia,
+      if (proveedorId != null) 'proveedor_id': proveedorId,
+      if (precioCop != null) 'precio_cop': precioCop,
+      if (fecha != null) 'fecha': fecha,
+      if (activo != null) 'activo': activo,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PreciosRepuestoCompanion copyWith({
+    Value<String>? id,
+    Value<String>? tipoPiezaId,
+    Value<String>? marca,
+    Value<String>? referencia,
+    Value<String?>? proveedorId,
+    Value<double>? precioCop,
+    Value<String>? fecha,
+    Value<bool>? activo,
+    Value<int>? rowid,
+  }) {
+    return PreciosRepuestoCompanion(
+      id: id ?? this.id,
+      tipoPiezaId: tipoPiezaId ?? this.tipoPiezaId,
+      marca: marca ?? this.marca,
+      referencia: referencia ?? this.referencia,
+      proveedorId: proveedorId ?? this.proveedorId,
+      precioCop: precioCop ?? this.precioCop,
+      fecha: fecha ?? this.fecha,
+      activo: activo ?? this.activo,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (tipoPiezaId.present) {
+      map['tipo_pieza_id'] = Variable<String>(tipoPiezaId.value);
+    }
+    if (marca.present) {
+      map['marca'] = Variable<String>(marca.value);
+    }
+    if (referencia.present) {
+      map['referencia'] = Variable<String>(referencia.value);
+    }
+    if (proveedorId.present) {
+      map['proveedor_id'] = Variable<String>(proveedorId.value);
+    }
+    if (precioCop.present) {
+      map['precio_cop'] = Variable<double>(precioCop.value);
+    }
+    if (fecha.present) {
+      map['fecha'] = Variable<String>(fecha.value);
+    }
+    if (activo.present) {
+      map['activo'] = Variable<bool>(activo.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PreciosRepuestoCompanion(')
+          ..write('id: $id, ')
+          ..write('tipoPiezaId: $tipoPiezaId, ')
+          ..write('marca: $marca, ')
+          ..write('referencia: $referencia, ')
+          ..write('proveedorId: $proveedorId, ')
+          ..write('precioCop: $precioCop, ')
+          ..write('fecha: $fecha, ')
+          ..write('activo: $activo, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class Piezas extends Table with TableInfo<Piezas, Pieza> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -5125,6 +5646,17 @@ class Piezas extends Table with TableInfo<Piezas, Pieza> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _facturaMeta = const VerificationMeta(
+    'factura',
+  );
+  late final GeneratedColumn<String> factura = GeneratedColumn<String>(
+    'factura',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   static const VerificationMeta _estadoMeta = const VerificationMeta('estado');
   late final GeneratedColumn<String> estado = GeneratedColumn<String>(
     'estado',
@@ -5146,6 +5678,7 @@ class Piezas extends Table with TableInfo<Piezas, Pieza> {
     lote,
     costoCop,
     fechaCompra,
+    factura,
     estado,
   ];
   @override
@@ -5224,6 +5757,12 @@ class Piezas extends Table with TableInfo<Piezas, Pieza> {
         ),
       );
     }
+    if (data.containsKey('factura')) {
+      context.handle(
+        _facturaMeta,
+        factura.isAcceptableOrUnknown(data['factura']!, _facturaMeta),
+      );
+    }
     if (data.containsKey('estado')) {
       context.handle(
         _estadoMeta,
@@ -5275,6 +5814,10 @@ class Piezas extends Table with TableInfo<Piezas, Pieza> {
         DriftSqlType.string,
         data['${effectivePrefix}fecha_compra'],
       ),
+      factura: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}factura'],
+      ),
       estado: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}estado'],
@@ -5301,6 +5844,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
   final String? lote;
   final double? costoCop;
   final String? fechaCompra;
+  final String? factura;
   final String estado;
   const Pieza({
     required this.id,
@@ -5312,6 +5856,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
     this.lote,
     this.costoCop,
     this.fechaCompra,
+    this.factura,
     required this.estado,
   });
   @override
@@ -5340,6 +5885,9 @@ class Pieza extends DataClass implements Insertable<Pieza> {
     if (!nullToAbsent || fechaCompra != null) {
       map['fecha_compra'] = Variable<String>(fechaCompra);
     }
+    if (!nullToAbsent || factura != null) {
+      map['factura'] = Variable<String>(factura);
+    }
     map['estado'] = Variable<String>(estado);
     return map;
   }
@@ -5367,6 +5915,9 @@ class Pieza extends DataClass implements Insertable<Pieza> {
       fechaCompra: fechaCompra == null && nullToAbsent
           ? const Value.absent()
           : Value(fechaCompra),
+      factura: factura == null && nullToAbsent
+          ? const Value.absent()
+          : Value(factura),
       estado: Value(estado),
     );
   }
@@ -5386,6 +5937,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
       lote: serializer.fromJson<String?>(json['lote']),
       costoCop: serializer.fromJson<double?>(json['costo_cop']),
       fechaCompra: serializer.fromJson<String?>(json['fecha_compra']),
+      factura: serializer.fromJson<String?>(json['factura']),
       estado: serializer.fromJson<String>(json['estado']),
     );
   }
@@ -5402,6 +5954,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
       'lote': serializer.toJson<String?>(lote),
       'costo_cop': serializer.toJson<double?>(costoCop),
       'fecha_compra': serializer.toJson<String?>(fechaCompra),
+      'factura': serializer.toJson<String?>(factura),
       'estado': serializer.toJson<String>(estado),
     };
   }
@@ -5416,6 +5969,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
     Value<String?> lote = const Value.absent(),
     Value<double?> costoCop = const Value.absent(),
     Value<String?> fechaCompra = const Value.absent(),
+    Value<String?> factura = const Value.absent(),
     String? estado,
   }) => Pieza(
     id: id ?? this.id,
@@ -5427,6 +5981,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
     lote: lote.present ? lote.value : this.lote,
     costoCop: costoCop.present ? costoCop.value : this.costoCop,
     fechaCompra: fechaCompra.present ? fechaCompra.value : this.fechaCompra,
+    factura: factura.present ? factura.value : this.factura,
     estado: estado ?? this.estado,
   );
   Pieza copyWithCompanion(PiezasCompanion data) {
@@ -5448,6 +6003,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
       fechaCompra: data.fechaCompra.present
           ? data.fechaCompra.value
           : this.fechaCompra,
+      factura: data.factura.present ? data.factura.value : this.factura,
       estado: data.estado.present ? data.estado.value : this.estado,
     );
   }
@@ -5464,6 +6020,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
           ..write('lote: $lote, ')
           ..write('costoCop: $costoCop, ')
           ..write('fechaCompra: $fechaCompra, ')
+          ..write('factura: $factura, ')
           ..write('estado: $estado')
           ..write(')'))
         .toString();
@@ -5480,6 +6037,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
     lote,
     costoCop,
     fechaCompra,
+    factura,
     estado,
   );
   @override
@@ -5495,6 +6053,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
           other.lote == this.lote &&
           other.costoCop == this.costoCop &&
           other.fechaCompra == this.fechaCompra &&
+          other.factura == this.factura &&
           other.estado == this.estado);
 }
 
@@ -5508,6 +6067,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
   final Value<String?> lote;
   final Value<double?> costoCop;
   final Value<String?> fechaCompra;
+  final Value<String?> factura;
   final Value<String> estado;
   final Value<int> rowid;
   const PiezasCompanion({
@@ -5520,6 +6080,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
     this.lote = const Value.absent(),
     this.costoCop = const Value.absent(),
     this.fechaCompra = const Value.absent(),
+    this.factura = const Value.absent(),
     this.estado = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -5533,6 +6094,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
     this.lote = const Value.absent(),
     this.costoCop = const Value.absent(),
     this.fechaCompra = const Value.absent(),
+    this.factura = const Value.absent(),
     this.estado = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -5547,6 +6109,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
     Expression<String>? lote,
     Expression<double>? costoCop,
     Expression<String>? fechaCompra,
+    Expression<String>? factura,
     Expression<String>? estado,
     Expression<int>? rowid,
   }) {
@@ -5560,6 +6123,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
       if (lote != null) 'lote': lote,
       if (costoCop != null) 'costo_cop': costoCop,
       if (fechaCompra != null) 'fecha_compra': fechaCompra,
+      if (factura != null) 'factura': factura,
       if (estado != null) 'estado': estado,
       if (rowid != null) 'rowid': rowid,
     });
@@ -5575,6 +6139,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
     Value<String?>? lote,
     Value<double?>? costoCop,
     Value<String?>? fechaCompra,
+    Value<String?>? factura,
     Value<String>? estado,
     Value<int>? rowid,
   }) {
@@ -5588,6 +6153,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
       lote: lote ?? this.lote,
       costoCop: costoCop ?? this.costoCop,
       fechaCompra: fechaCompra ?? this.fechaCompra,
+      factura: factura ?? this.factura,
       estado: estado ?? this.estado,
       rowid: rowid ?? this.rowid,
     );
@@ -5623,6 +6189,9 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
     if (fechaCompra.present) {
       map['fecha_compra'] = Variable<String>(fechaCompra.value);
     }
+    if (factura.present) {
+      map['factura'] = Variable<String>(factura.value);
+    }
     if (estado.present) {
       map['estado'] = Variable<String>(estado.value);
     }
@@ -5644,6 +6213,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
           ..write('lote: $lote, ')
           ..write('costoCop: $costoCop, ')
           ..write('fechaCompra: $fechaCompra, ')
+          ..write('factura: $factura, ')
           ..write('estado: $estado, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -12243,6 +12813,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
   late final TiposPieza tiposPieza = TiposPieza(this);
   late final PlantillasTarea plantillasTarea = PlantillasTarea(this);
   late final Proveedores proveedores = Proveedores(this);
+  late final PreciosRepuesto preciosRepuesto = PreciosRepuesto(this);
   late final Piezas piezas = Piezas(this);
   late final Instalaciones instalaciones = Instalaciones(this);
   late final Index instalacionesPosicion = Index(
@@ -12609,7 +13180,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
 
   Selectable<FichaDePiezaResult> fichaDePieza(String id) {
     return customSelect(
-      'SELECT p.*, tp.nombre AS tipo, pr.nombre AS proveedor FROM piezas AS p INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id LEFT JOIN proveedores AS pr ON pr.id = p.proveedor_id WHERE p.id = ?1',
+      'SELECT p.*, tp.nombre AS tipo, pr.nombre AS proveedor, pr.nit AS proveedor_nit FROM piezas AS p INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id LEFT JOIN proveedores AS pr ON pr.id = p.proveedor_id WHERE p.id = ?1',
       variables: [Variable<String>(id)],
       readsFrom: {this.tiposPieza, this.proveedores, this.piezas},
     ).map(
@@ -12623,9 +13194,11 @@ abstract class _$BaseLocal extends GeneratedDatabase {
         lote: row.readNullable<String>('lote'),
         costoCop: row.readNullable<double>('costo_cop'),
         fechaCompra: row.readNullable<String>('fecha_compra'),
+        factura: row.readNullable<String>('factura'),
         estado: row.read<String>('estado'),
         tipo: row.read<String>('tipo'),
         proveedor: row.readNullable<String>('proveedor'),
+        proveedorNit: row.readNullable<String>('proveedor_nit'),
       ),
     );
   }
@@ -12651,15 +13224,88 @@ abstract class _$BaseLocal extends GeneratedDatabase {
     );
   }
 
-  Selectable<TodosLosProveedoresResult> todosLosProveedores() {
+  Selectable<Proveedore> todosLosProveedores() {
     return customSelect(
-      'SELECT id, nombre FROM proveedores ORDER BY nombre',
+      'SELECT id, nombre, nit FROM proveedores ORDER BY nombre',
       variables: [],
       readsFrom: {this.proveedores},
+    ).asyncMap(this.proveedores.mapFromRow);
+  }
+
+  Selectable<ListaPreciosResult> listaPrecios() {
+    return customSelect(
+      'SELECT r.*, tp.nombre AS tipo, pr.nombre AS proveedor FROM precios_repuesto AS r INNER JOIN tipos_pieza AS tp ON tp.id = r.tipo_pieza_id LEFT JOIN proveedores AS pr ON pr.id = r.proveedor_id ORDER BY r.activo DESC, tp.nombre, r.marca, r.referencia, r.precio_cop',
+      variables: [],
+      readsFrom: {this.tiposPieza, this.proveedores, this.preciosRepuesto},
     ).map(
-      (QueryRow row) => TodosLosProveedoresResult(
+      (QueryRow row) => ListaPreciosResult(
         id: row.read<String>('id'),
-        nombre: row.read<String>('nombre'),
+        tipoPiezaId: row.read<String>('tipo_pieza_id'),
+        marca: row.read<String>('marca'),
+        referencia: row.read<String>('referencia'),
+        proveedorId: row.readNullable<String>('proveedor_id'),
+        precioCop: row.read<double>('precio_cop'),
+        fecha: row.read<String>('fecha'),
+        activo: row.read<bool>('activo'),
+        tipo: row.read<String>('tipo'),
+        proveedor: row.readNullable<String>('proveedor'),
+      ),
+    );
+  }
+
+  Selectable<ComprasConPrecioResult> comprasConPrecio() {
+    return customSelect(
+      'SELECT p.tipo_pieza_id, p.marca, p.referencia, p.proveedor_id, pr.nombre AS proveedor, p.costo_cop, coalesce(p.fecha_compra, (SELECT min(i.desde) FROM instalaciones AS i WHERE i.pieza_id = p.id)) AS fecha FROM piezas AS p LEFT JOIN proveedores AS pr ON pr.id = p.proveedor_id WHERE p.referencia IS NOT NULL AND p.costo_cop > 0',
+      variables: [],
+      readsFrom: {this.piezas, this.proveedores, this.instalaciones},
+    ).map(
+      (QueryRow row) => ComprasConPrecioResult(
+        tipoPiezaId: row.read<String>('tipo_pieza_id'),
+        marca: row.readNullable<String>('marca'),
+        referencia: row.readNullable<String>('referencia'),
+        proveedorId: row.readNullable<String>('proveedor_id'),
+        proveedor: row.readNullable<String>('proveedor'),
+        costoCop: row.readNullable<double>('costo_cop'),
+        fecha: row.readNullable<String>('fecha'),
+      ),
+    );
+  }
+
+  Selectable<GastosDesdeResult> gastosDesde(String desde) {
+    return customSelect(
+      'SELECT p.id, v.id AS vehiculo_id, v.placa, tp.nombre AS clase, p.marca, pr.nombre AS proveedor, p.costo_cop, min(i.realizado_en) AS fecha FROM intervenciones AS i INNER JOIN piezas AS p ON p.id = i.pieza_entra_id INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id INNER JOIN vehiculos AS v ON v.id = i.vehiculo_id LEFT JOIN proveedores AS pr ON pr.id = p.proveedor_id WHERE i.tipo = \'cambio_pieza\' AND i.anulado_por IS NULL AND i.realizado_en >= ?1 AND NOT EXISTS (SELECT 1 AS _c0 FROM instalaciones AS x WHERE x.pieza_id = p.id AND julianday(x.desde) < julianday(i.realizado_en)) GROUP BY p.id',
+      variables: [Variable<String>(desde)],
+      readsFrom: {
+        this.piezas,
+        this.vehiculos,
+        this.tiposPieza,
+        this.proveedores,
+        this.intervenciones,
+        this.instalaciones,
+      },
+    ).map(
+      (QueryRow row) => GastosDesdeResult(
+        id: row.read<String>('id'),
+        vehiculoId: row.read<String>('vehiculo_id'),
+        placa: row.read<String>('placa'),
+        clase: row.read<String>('clase'),
+        marca: row.readNullable<String>('marca'),
+        proveedor: row.readNullable<String>('proveedor'),
+        costoCop: row.readNullable<double>('costo_cop'),
+        fecha: row.readNullable<String>('fecha'),
+      ),
+    );
+  }
+
+  Selectable<RecorridoDesdeResult> recorridoDesde(String desde) {
+    return customSelect(
+      'SELECT v.id, max(l.km) - coalesce(max(CASE WHEN l.leido_en < ?1 THEN l.km END), min(l.km)) AS km FROM vehiculos AS v INNER JOIN lecturas_km AS l ON l.vehiculo_id = v.id AND l.anulado_por IS NULL AND l.por_revisar = 0 GROUP BY v.id',
+      variables: [Variable<String>(desde)],
+      readsFrom: {this.vehiculos, this.lecturasKm},
+    ).map(
+      (QueryRow row) => RecorridoDesdeResult(
+        id: row.read<String>('id'),
+        km: row.readNullable<int>('km'),
       ),
     );
   }
@@ -12907,6 +13553,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
     tiposPieza,
     plantillasTarea,
     proveedores,
+    preciosRepuesto,
     piezas,
     instalaciones,
     instalacionesPosicion,
@@ -15448,6 +16095,278 @@ typedef $ProveedoresProcessedTableManager =
       Proveedore,
       PrefetchHooks Function()
     >;
+typedef $PreciosRepuestoCreateCompanionBuilder =
+    PreciosRepuestoCompanion Function({
+      required String id,
+      required String tipoPiezaId,
+      required String marca,
+      required String referencia,
+      Value<String?> proveedorId,
+      required double precioCop,
+      required String fecha,
+      Value<bool> activo,
+      Value<int> rowid,
+    });
+typedef $PreciosRepuestoUpdateCompanionBuilder =
+    PreciosRepuestoCompanion Function({
+      Value<String> id,
+      Value<String> tipoPiezaId,
+      Value<String> marca,
+      Value<String> referencia,
+      Value<String?> proveedorId,
+      Value<double> precioCop,
+      Value<String> fecha,
+      Value<bool> activo,
+      Value<int> rowid,
+    });
+
+class $PreciosRepuestoFilterComposer
+    extends Composer<_$BaseLocal, PreciosRepuesto> {
+  $PreciosRepuestoFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tipoPiezaId => $composableBuilder(
+    column: $table.tipoPiezaId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get marca => $composableBuilder(
+    column: $table.marca,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get referencia => $composableBuilder(
+    column: $table.referencia,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get proveedorId => $composableBuilder(
+    column: $table.proveedorId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get precioCop => $composableBuilder(
+    column: $table.precioCop,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fecha => $composableBuilder(
+    column: $table.fecha,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get activo => $composableBuilder(
+    column: $table.activo,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $PreciosRepuestoOrderingComposer
+    extends Composer<_$BaseLocal, PreciosRepuesto> {
+  $PreciosRepuestoOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tipoPiezaId => $composableBuilder(
+    column: $table.tipoPiezaId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get marca => $composableBuilder(
+    column: $table.marca,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get referencia => $composableBuilder(
+    column: $table.referencia,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get proveedorId => $composableBuilder(
+    column: $table.proveedorId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get precioCop => $composableBuilder(
+    column: $table.precioCop,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fecha => $composableBuilder(
+    column: $table.fecha,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get activo => $composableBuilder(
+    column: $table.activo,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $PreciosRepuestoAnnotationComposer
+    extends Composer<_$BaseLocal, PreciosRepuesto> {
+  $PreciosRepuestoAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get tipoPiezaId => $composableBuilder(
+    column: $table.tipoPiezaId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get marca =>
+      $composableBuilder(column: $table.marca, builder: (column) => column);
+
+  GeneratedColumn<String> get referencia => $composableBuilder(
+    column: $table.referencia,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get proveedorId => $composableBuilder(
+    column: $table.proveedorId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get precioCop =>
+      $composableBuilder(column: $table.precioCop, builder: (column) => column);
+
+  GeneratedColumn<String> get fecha =>
+      $composableBuilder(column: $table.fecha, builder: (column) => column);
+
+  GeneratedColumn<bool> get activo =>
+      $composableBuilder(column: $table.activo, builder: (column) => column);
+}
+
+class $PreciosRepuestoTableManager
+    extends
+        RootTableManager<
+          _$BaseLocal,
+          PreciosRepuesto,
+          PreciosRepuestoData,
+          $PreciosRepuestoFilterComposer,
+          $PreciosRepuestoOrderingComposer,
+          $PreciosRepuestoAnnotationComposer,
+          $PreciosRepuestoCreateCompanionBuilder,
+          $PreciosRepuestoUpdateCompanionBuilder,
+          (
+            PreciosRepuestoData,
+            BaseReferences<_$BaseLocal, PreciosRepuesto, PreciosRepuestoData>,
+          ),
+          PreciosRepuestoData,
+          PrefetchHooks Function()
+        > {
+  $PreciosRepuestoTableManager(_$BaseLocal db, PreciosRepuesto table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $PreciosRepuestoFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $PreciosRepuestoOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $PreciosRepuestoAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> tipoPiezaId = const Value.absent(),
+                Value<String> marca = const Value.absent(),
+                Value<String> referencia = const Value.absent(),
+                Value<String?> proveedorId = const Value.absent(),
+                Value<double> precioCop = const Value.absent(),
+                Value<String> fecha = const Value.absent(),
+                Value<bool> activo = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PreciosRepuestoCompanion(
+                id: id,
+                tipoPiezaId: tipoPiezaId,
+                marca: marca,
+                referencia: referencia,
+                proveedorId: proveedorId,
+                precioCop: precioCop,
+                fecha: fecha,
+                activo: activo,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String tipoPiezaId,
+                required String marca,
+                required String referencia,
+                Value<String?> proveedorId = const Value.absent(),
+                required double precioCop,
+                required String fecha,
+                Value<bool> activo = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PreciosRepuestoCompanion.insert(
+                id: id,
+                tipoPiezaId: tipoPiezaId,
+                marca: marca,
+                referencia: referencia,
+                proveedorId: proveedorId,
+                precioCop: precioCop,
+                fecha: fecha,
+                activo: activo,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<PreciosRepuesto, PreciosRepuestoData>(table),
+                  BaseReferences<
+                    _$BaseLocal,
+                    PreciosRepuesto,
+                    PreciosRepuestoData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $PreciosRepuestoProcessedTableManager =
+    ProcessedTableManager<
+      _$BaseLocal,
+      PreciosRepuesto,
+      PreciosRepuestoData,
+      $PreciosRepuestoFilterComposer,
+      $PreciosRepuestoOrderingComposer,
+      $PreciosRepuestoAnnotationComposer,
+      $PreciosRepuestoCreateCompanionBuilder,
+      $PreciosRepuestoUpdateCompanionBuilder,
+      (
+        PreciosRepuestoData,
+        BaseReferences<_$BaseLocal, PreciosRepuesto, PreciosRepuestoData>,
+      ),
+      PreciosRepuestoData,
+      PrefetchHooks Function()
+    >;
 typedef $PiezasCreateCompanionBuilder =
     PiezasCompanion Function({
       required String id,
@@ -15459,6 +16378,7 @@ typedef $PiezasCreateCompanionBuilder =
       Value<String?> lote,
       Value<double?> costoCop,
       Value<String?> fechaCompra,
+      Value<String?> factura,
       Value<String> estado,
       Value<int> rowid,
     });
@@ -15473,6 +16393,7 @@ typedef $PiezasUpdateCompanionBuilder =
       Value<String?> lote,
       Value<double?> costoCop,
       Value<String?> fechaCompra,
+      Value<String?> factura,
       Value<String> estado,
       Value<int> rowid,
     });
@@ -15527,6 +16448,11 @@ class $PiezasFilterComposer extends Composer<_$BaseLocal, Piezas> {
 
   ColumnFilters<String> get fechaCompra => $composableBuilder(
     column: $table.fechaCompra,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get factura => $composableBuilder(
+    column: $table.factura,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15589,6 +16515,11 @@ class $PiezasOrderingComposer extends Composer<_$BaseLocal, Piezas> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get factura => $composableBuilder(
+    column: $table.factura,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get estado => $composableBuilder(
     column: $table.estado,
     builder: (column) => ColumnOrderings(column),
@@ -15638,6 +16569,9 @@ class $PiezasAnnotationComposer extends Composer<_$BaseLocal, Piezas> {
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get factura =>
+      $composableBuilder(column: $table.factura, builder: (column) => column);
+
   GeneratedColumn<String> get estado =>
       $composableBuilder(column: $table.estado, builder: (column) => column);
 }
@@ -15679,6 +16613,7 @@ class $PiezasTableManager
                 Value<String?> lote = const Value.absent(),
                 Value<double?> costoCop = const Value.absent(),
                 Value<String?> fechaCompra = const Value.absent(),
+                Value<String?> factura = const Value.absent(),
                 Value<String> estado = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PiezasCompanion(
@@ -15691,6 +16626,7 @@ class $PiezasTableManager
                 lote: lote,
                 costoCop: costoCop,
                 fechaCompra: fechaCompra,
+                factura: factura,
                 estado: estado,
                 rowid: rowid,
               ),
@@ -15705,6 +16641,7 @@ class $PiezasTableManager
                 Value<String?> lote = const Value.absent(),
                 Value<double?> costoCop = const Value.absent(),
                 Value<String?> fechaCompra = const Value.absent(),
+                Value<String?> factura = const Value.absent(),
                 Value<String> estado = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PiezasCompanion.insert(
@@ -15717,6 +16654,7 @@ class $PiezasTableManager
                 lote: lote,
                 costoCop: costoCop,
                 fechaCompra: fechaCompra,
+                factura: factura,
                 estado: estado,
                 rowid: rowid,
               ),
@@ -19066,6 +20004,8 @@ class $BaseLocalManager {
       $PlantillasTareaTableManager(_db, _db.plantillasTarea);
   $ProveedoresTableManager get proveedores =>
       $ProveedoresTableManager(_db, _db.proveedores);
+  $PreciosRepuestoTableManager get preciosRepuesto =>
+      $PreciosRepuestoTableManager(_db, _db.preciosRepuesto);
   $PiezasTableManager get piezas => $PiezasTableManager(_db, _db.piezas);
   $InstalacionesTableManager get instalaciones =>
       $InstalacionesTableManager(_db, _db.instalaciones);
@@ -19377,9 +20317,11 @@ class FichaDePiezaResult {
   final String? lote;
   final double? costoCop;
   final String? fechaCompra;
+  final String? factura;
   final String estado;
   final String tipo;
   final String? proveedor;
+  final String? proveedorNit;
   FichaDePiezaResult({
     required this.id,
     required this.tipoPiezaId,
@@ -19390,9 +20332,11 @@ class FichaDePiezaResult {
     this.lote,
     this.costoCop,
     this.fechaCompra,
+    this.factura,
     required this.estado,
     required this.tipo,
     this.proveedor,
+    this.proveedorNit,
   });
 }
 
@@ -19421,10 +20365,75 @@ class InstalacionesDeResult {
   });
 }
 
-class TodosLosProveedoresResult {
+class ListaPreciosResult {
   final String id;
-  final String nombre;
-  TodosLosProveedoresResult({required this.id, required this.nombre});
+  final String tipoPiezaId;
+  final String marca;
+  final String referencia;
+  final String? proveedorId;
+  final double precioCop;
+  final String fecha;
+  final bool activo;
+  final String tipo;
+  final String? proveedor;
+  ListaPreciosResult({
+    required this.id,
+    required this.tipoPiezaId,
+    required this.marca,
+    required this.referencia,
+    this.proveedorId,
+    required this.precioCop,
+    required this.fecha,
+    required this.activo,
+    required this.tipo,
+    this.proveedor,
+  });
+}
+
+class ComprasConPrecioResult {
+  final String tipoPiezaId;
+  final String? marca;
+  final String? referencia;
+  final String? proveedorId;
+  final String? proveedor;
+  final double? costoCop;
+  final String? fecha;
+  ComprasConPrecioResult({
+    required this.tipoPiezaId,
+    this.marca,
+    this.referencia,
+    this.proveedorId,
+    this.proveedor,
+    this.costoCop,
+    this.fecha,
+  });
+}
+
+class GastosDesdeResult {
+  final String id;
+  final String vehiculoId;
+  final String placa;
+  final String clase;
+  final String? marca;
+  final String? proveedor;
+  final double? costoCop;
+  final String? fecha;
+  GastosDesdeResult({
+    required this.id,
+    required this.vehiculoId,
+    required this.placa,
+    required this.clase,
+    this.marca,
+    this.proveedor,
+    this.costoCop,
+    this.fecha,
+  });
+}
+
+class RecorridoDesdeResult {
+  final String id;
+  final int? km;
+  RecorridoDesdeResult({required this.id, this.km});
 }
 
 class DerivadasDeResult {

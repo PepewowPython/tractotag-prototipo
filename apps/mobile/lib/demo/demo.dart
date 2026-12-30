@@ -40,7 +40,7 @@ const personasDemo = [
   (
     Sesion(
       usuarioId: '00000000-0000-7000-8001-000000000101',
-      nombre: 'Camila Rojas',
+      nombre: 'Nubia Téllez',
       rol: 'tecnico',
       dispositivoId: 'demo',
       tokenAcceso: '',
@@ -205,9 +205,9 @@ List<Map<String, dynamic>> hechosDemo(DateTime ahora) {
     ],
   };
   return [
-    hecho(2, 'Camila Rojas', 'solicitudes', 'Compresor de aire reconstruido', 'TFB318'),
-    hecho(3, 'Camila Rojas', 'intervenciones', 'Requinteo de tuercas de rueda', 'TFC427'),
-    hecho(5, 'Patricia Vega', 'tareas_programadas', 'Cambio de aceite de motor', 'TFC427', [('asignada_a', null, 'Camila Rojas')]),
+    hecho(2, 'Nubia Téllez', 'solicitudes', 'Compresor de aire reconstruido', 'TFB318'),
+    hecho(3, 'Nubia Téllez', 'intervenciones', 'Requinteo de tuercas de rueda', 'TFC427'),
+    hecho(5, 'Patricia Vega', 'tareas_programadas', 'Cambio de aceite de motor', 'TFC427', [('asignada_a', null, 'Nubia Téllez')]),
     hecho(26, 'Laura Gil', 'piezas', 'LL-901', null, [('costo_cop', '1650000', '1820000')]),
     hecho(30, 'Patricia Vega', 'vehiculos', 'CMA110', 'CMA110', [('conductor_id', null, 'Hernán Díaz')]),
     hecho(51, 'Laura Gil', 'usuarios', 'Andrés Peña', null, [('rol', 'conductor', 'tecnico')]),
@@ -633,6 +633,14 @@ class EnLineaDemo implements EnLinea {
     _exigirSenal();
     return '/reporte/$vehiculo/muestra';
   }
+
+  @override
+  Future<String> compras(Map<String, Object?> opciones) async =>
+      throw const ErrorApi(400, 'En la demostración no se descargan archivos: el PDF y el Excel los arma el servidor.');
+
+  @override
+  Future<String> costos(Map<String, Object?> opciones) async =>
+      throw const ErrorApi(400, 'En la demostración no se descargan archivos: el PDF y el Excel los arma el servidor.');
 
   @override
   Future<Cuenta?> cuenta() async {

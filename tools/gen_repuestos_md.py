@@ -43,7 +43,7 @@ texto = f"""# Tractotag — Modelos, torques y repuestos predeterminados
 
 Lo que trae la app sin señal: {len(modelos)} modelos, {len(repuestos)} repuestos, {sum('min' in t for t in ficha['torques'])} torques y {len(ficha['motores'])} motores. Lo arma `tools/gen_repuestos_md.py` desde `apps/mobile/assets/catalogo/`; no se edita a mano.
 
-**Confirme cada dato con el manual o el VIN antes de comprar o apretar.** Salieron de fichas, boletines y catálogos leídos a través de un buscador el 23 y 24 de diciembre de 2026: no se pudieron abrir los documentos completos y ninguno se comprobó en un vehículo.
+**Confirme cada dato con el manual o el VIN antes de comprar o apretar.** Salieron de fichas, boletines y catálogos leídos en línea. Los repuestos se revisaron uno por uno el 27 de diciembre de 2026: los filtros de PACCAR, Detroit, Cummins, Mack y Volvo salen de las guías de Donaldson; lo demás, casi todo de vendedores. Ninguno se comprobó en un vehículo.
 
 ## Torques de requinteo
 

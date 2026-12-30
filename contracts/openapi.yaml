@@ -384,7 +384,7 @@ paths:
         - `novedades`: además `update` de `estado`, por el técnico o el jefe.
         - `instalaciones`: `insert` y `cerrar` (fija `hasta` y `km_hasta`). Si la posición ya tiene una
           instalación abierta, la nueva queda con `por_revisar = true` y se reporta en `conflictos`.
-        - `vehiculos`, `piezas`, `tareas_programadas`, `proveedores`: `insert` y `update` (solo campos enviados).
+        - `vehiculos`, `piezas`, `tareas_programadas`, `proveedores`, `precios_repuesto`: `insert` y `update` (solo campos enviados).
         - `tipos_pieza`, `plantillas_tarea`: `insert` y `update`.
 
         Permisos por rol (lo no permitido vuelve en `rechazados`):
@@ -392,7 +392,7 @@ paths:
         - `novedades`: conductor, técnico y jefe de taller.
         - `intervenciones`, `instalaciones`: técnico y jefe de taller. `acoples`: además, administrador.
         - `piezas`: además, el técnico puede insertar la que instala en el mismo lote (HU-09).
-        - `vehiculos`, `piezas`, `proveedores`, `tareas_programadas`: jefe de taller y administrador
+        - `vehiculos`, `piezas`, `proveedores`, `precios_repuesto`, `tareas_programadas`: jefe de taller y administrador
           (`asignada_a`, solo el jefe).
         - `tipos_pieza`, `plantillas_tarea`: solo administrador.
         - Conductor y técnico registran y anulan solo lo propio (`realizado_por`, `reportado_por`).
@@ -428,7 +428,7 @@ paths:
       description: |
         Devuelve las filas de la empresa con `seq > cursor`, ordenadas por `seq`, agrupadas por tabla.
         Si `hay_mas` es true, la app vuelve a llamar con `siguiente_cursor` hasta que sea false.
-        Al conductor no se le envían costos, proveedores ni contactos de otros usuarios.
+        Al conductor no se le envían costos, lista de precios, proveedores ni contactos de otros usuarios.
         El conductor solo recibe los vehículos a su cargo y los remolques enganchados.
         Con `cursor=0` se hace la carga inicial, limitada al historial de los últimos 12 meses.
       parameters:
@@ -1072,6 +1072,58 @@ paths:
                   trabajo_id: { $ref: '#/components/schemas/Uuid' }
         '403': { $ref: '#/components/responses/Prohibido' }
 
+  /reportes/costos:
+    post:
+      tags: [reportes]
+      summary: Generar el informe de costo en repuestos de la flota en PDF o Excel (RF-51). Jefe de taller y administrador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [formato]
+              properties:
+                formato: { type: string, enum: [pdf, xlsx] }
+                desde: { type: string, format: date }
+                hasta: { type: string, format: date }
+      responses:
+        '202':
+          description: Reporte en preparación; consultar con el id del trabajo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trabajo_id: { $ref: '#/components/schemas/Uuid' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
+  /reportes/compras:
+    post:
+      tags: [reportes]
+      summary: Generar la lista de repuestos comprados, con factura y NIT del proveedor, en PDF o Excel (RF-62). Jefe de taller y administrador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [formato]
+              properties:
+                formato: { type: string, enum: [pdf, xlsx] }
+                desde: { type: string, format: date }
+                hasta: { type: string, format: date }
+      responses:
+        '202':
+          description: Reporte en preparación; consultar con el id del trabajo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trabajo_id: { $ref: '#/components/schemas/Uuid' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
   /reportes/trabajos/{id}:
     get:
       tags: [reportes]
@@ -1224,7 +1276,7 @@ components:
       properties:
         tabla:
           type: string
-          enum: [vehiculos, acoples, lecturas_km, piezas, proveedores, instalaciones, tareas_programadas,
+          enum: [vehiculos, acoples, lecturas_km, piezas, proveedores, precios_repuesto, instalaciones, tareas_programadas,
                  intervenciones, novedades, fotos, tipos_pieza, plantillas_tarea, documentos, solicitudes, gastos]
         operacion: { type: string, enum: [insert, update, anular, cerrar] }
         id: { $ref: '#/components/schemas/Uuid' }
@@ -1384,6 +1436,7 @@ components:
         lote: { type: [string, 'null'] }
         costo_cop: { type: [number, 'null'] }
         fecha_compra: { type: [string, 'null'], format: date }
+        factura: { type: [string, 'null'], maxLength: 60, description: 'Número de factura o apoyo (máx. 60 caracteres)' }
         estado: { type: string, enum: [en_bodega, instalada, retirada, desechada] }
 
     TipoPieza:

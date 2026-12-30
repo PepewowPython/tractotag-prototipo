@@ -96,13 +96,26 @@ rechaza(await enviar(tecnico, ['piezas', 'insert', randomUUID(), { tipo_pieza_id
 rechaza(await enviar(tecnico, ['intervenciones', 'insert', randomUUID(), trabajo({ realizado_por: jefe.id })]), 'realizado_por', 'el técnico no registra a nombre de otro');
 rechaza(await enviar(tecnico, ['lecturas_km', 'anular', lectura, { motivo_anulacion: 'x' }]), 'tus propios', 'el técnico no anula registros ajenos');
 const plantilla = { nombre: 'Prueba', sistema: 'motor', intervalo_km: 10 };
-rechaza(await enviar(jefe, ['plantillas_tarea', 'insert', randomUUID(), { ...plantilla, codigo: `J${sufijo}` }]), 'solo administrador', 'el jefe no cambia el catálogo');
-pasa(await enviar(admin, ['plantillas_tarea', 'insert', randomUUID(), { ...plantilla, codigo: `A${sufijo}` }]), 1, 'el administrador sí');
-ok((await bajar(jefe)).tareas_programadas.filter((t) => t.vehiculo_id === vehiculo && t.vence_km === 1010).length === 1, 'y la tarea nueva se programa en los vehículos que ya existen (RF-07)');
+const plantillaJefe = randomUUID();
+const plantillaAdmin = randomUUID();
+rechaza(await enviar(jefe, ['plantillas_tarea', 'insert', plantillaJefe, { ...plantilla, codigo: `J${sufijo}` }]), 'solo administrador', 'el jefe no cambia el catálogo');
+pasa(await enviar(admin, ['plantillas_tarea', 'insert', plantillaAdmin, { ...plantilla, codigo: `A${sufijo}` }]), 1, 'el administrador sí');
+ok((await bajar(jefe)).tareas_programadas.filter((t) => t.vehiculo_id === vehiculo && t.plantilla_id === plantillaAdmin && t.vence_km === 1010).length === 1, 'y la tarea nueva se programa en los vehículos que ya existen (RF-07)');
 rechaza(await enviar(admin, ['intervenciones', 'insert', randomUUID(), trabajo({ realizado_por: admin.id })]), 'solo técnico', 'el administrador no registra trabajos');
 rechaza(await enviar(admin, ['tareas_programadas', 'insert', randomUUID(),
   { vehiculo_id: vehiculo, plantilla_id: aceite.id, vence_km: 9, asignada_a: tecnico.id }]), 'solo el jefe', 'el administrador no asigna tareas');
 pasa(await enviar(jefe, ...[llanta1, llanta2, llanta3].map((id) => ['piezas', 'insert', id, { tipo_pieza_id: tipoLlanta, costo_cop: 900000 }])), 3, 'el jefe registra piezas');
+
+console.log('Lista de precios (RF-50)');
+const precio = randomUUID();
+const fila = { tipo_pieza_id: tipoLlanta, marca: 'Marca Prueba', referencia: `P-${sufijo}`, precio_cop: 1500000 };
+for (const [quien, nombre] of [[conductor, 'el conductor'], [tecnico, 'el técnico']]) {
+  rechaza(await enviar(quien, ['precios_repuesto', 'insert', randomUUID(), fila]), 'solo jefe', `${nombre} no cambia la lista`);
+}
+pasa(await enviar(jefe, ['precios_repuesto', 'insert', precio, fila]), 1, 'el jefe agrega un precio');
+pasa(await enviar(admin, ['precios_repuesto', 'update', precio, { precio_cop: 1450000 }]), 1, 'y el administrador lo corrige');
+ok(!(await enviar(jefe, ['precios_repuesto', 'insert', randomUUID(), { ...fila, precio_cop: 0 }])).aplicados, 'un precio de cero no entra');
+ok((await bajar(tecnico)).precios_repuesto.find((x) => x.id === precio).precio_cop === 1450000, 'el técnico recibe la lista');
 
 console.log('Cambio de pieza (RF-10)');
 const [inst1, inst2, cambio] = [randomUUID(), randomUUID(), randomUUID()];
@@ -132,7 +145,7 @@ console.log('Lo que descarga el conductor');
 await llamar('PATCH', `/v1/vehiculos/${vehiculo}`, { token: jefe.token, cuerpo: { conductor_id: conductor.id } });
 d = await bajar(conductor);
 ok(d.piezas.length > 0 && d.piezas.every((p) => !('costo_cop' in p) && !('proveedor_id' in p)), 'piezas sin costo ni proveedor');
-ok(!d.proveedores && d.usuarios.every((u) => !('correo' in u) && !('telefono' in u)), 'sin proveedores ni contactos');
+ok(!d.proveedores && !d.precios_repuesto && d.usuarios.every((u) => !('correo' in u) && !('telefono' in u)), 'sin proveedores, lista de precios ni contactos');
 ok((await bajar(tecnico)).piezas.some((p) => p.costo_cop === 900000), 'el técnico sí recibe la pieza completa');
 
 console.log('Cierre de tareas (RF-11, RN-05)');

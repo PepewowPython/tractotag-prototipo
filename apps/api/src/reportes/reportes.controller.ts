@@ -7,7 +7,15 @@ import { esObjeto, uuid } from '../comun/validar';
 import { DbService } from '../db/db.service';
 import { ReportesService, rutaReporte } from './reportes.service';
 
-// Historial de un vehículo en PDF o Excel (RF-21). Solo jefe y administrador.
+function opciones(body: unknown) {
+  const b = esObjeto(body) ? body : {};
+  if (b.formato !== 'pdf' && b.formato !== 'xlsx') throw new BadRequestException('formato debe ser pdf o xlsx');
+  const [desde, hasta] = [opcional(b.desde, (x) => fecha(x, 'desde')), opcional(b.hasta, (x) => fecha(x, 'hasta'))];
+  if (desde && hasta && desde > hasta) throw new BadRequestException('desde no puede ser posterior a hasta');
+  return { formato: b.formato, desde, hasta, b };
+}
+
+// Historial de un vehículo en PDF o Excel (RF-21) costo en repuestos de la flota (RF-51) y compras para el contador (RF-62). Solo jefe y administrador.
 @Controller('reportes')
 export class ReportesController {
   constructor(
@@ -19,19 +27,40 @@ export class ReportesController {
   async pedir(@SesionActual() sesion: Sesion, @Param('id') id: string, @Body() body: unknown) {
     exigirRol(sesion, ['jefe_taller', 'administrador']);
     const vehiculoId = uuid(id, 'id');
-    const b = esObjeto(body) ? body : {};
-    if (b.formato !== 'pdf' && b.formato !== 'xlsx') throw new BadRequestException('formato debe ser pdf o xlsx');
-    const [desde, hasta] = [opcional(b.desde, (x) => fecha(x, 'desde')), opcional(b.hasta, (x) => fecha(x, 'hasta'))];
-    if (desde && hasta && desde > hasta) throw new BadRequestException('desde no puede ser posterior a hasta');
+    const { formato, desde, hasta, b } = opciones(body);
     const trabajo = await this.db.enSesion(sesion, async (c) => {
       const r = await c.query(
         `INSERT INTO tt.reportes (empresa_id, vehiculo_id, formato, desde, hasta, incluir_fotos, pedido_por)
          SELECT empresa_id, id, $2, $3, $4, $5, $6 FROM tt.vehiculos WHERE id = $1 RETURNING id`,
-        [vehiculoId, b.formato, desde, hasta, b.incluir_fotos === true, sesion.usuarioId],
+        [vehiculoId, formato, desde, hasta, b.incluir_fotos === true, sesion.usuarioId],
       );
       if (r.rowCount === 0) throw new NotFoundException('El vehículo no existe en su empresa');
       return r.rows[0].id as string;
     });
+    this.reportes.encolar(sesion, trabajo);
+    return { trabajo_id: trabajo };
+  }
+
+  // RF-51: lo gastado en repuestos por toda la flota.
+  @Post('costos')
+  @HttpCode(202)
+  costos(@SesionActual() sesion: Sesion, @Body() body: unknown) {
+    return this.deLaFlota('costos', sesion, body);
+  }
+
+  // RF-62: los repuestos comprados, con factura y NIT del proveedor, para entregar al contador.
+  @Post('compras')
+  @HttpCode(202)
+  compras(@SesionActual() sesion: Sesion, @Body() body: unknown) {
+    return this.deLaFlota('compras', sesion, body);
+  }
+
+  private async deLaFlota(tipo: 'costos' | 'compras', sesion: Sesion, body: unknown) {
+    exigirRol(sesion, ['jefe_taller', 'administrador']);
+    const { formato, desde, hasta } = opciones(body);
+    const trabajo = await this.db.enSesion(sesion, async (c) => (await c.query(
+      'INSERT INTO tt.reportes (empresa_id, tipo, formato, desde, hasta, pedido_por) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+      [sesion.empresaId, tipo, formato, desde, hasta, sesion.usuarioId])).rows[0].id as string);
     this.reportes.encolar(sesion, trabajo);
     return { trabajo_id: trabajo };
   }

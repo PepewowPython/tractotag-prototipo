@@ -4,7 +4,7 @@
 
 > **Borrador sin revisar por un abogado.** No se debe publicar ni firmar.
 
-Versión `2026-12-28.43977d-borrador`.
+Versión `2026-12-30.e2acc2-borrador`.
 
 ## Quién responde por sus datos
 
@@ -15,6 +15,8 @@ NIT: [por definir]. Dirección: [por definir]. Teléfono: [por definir]. Correo 
 ## Qué datos se guardan
 
 De su cuenta: nombre, correo o teléfono, rol y empresa. Si es conductor, su empresa puede anotar cuándo vence su licencia, sin el número. Si la cuenta es personal, también el tipo y número de su documento, para que nadie más abra otra con él.
+
+De quien le vende a su empresa: nombre y NIT. Si es una persona, puede ser su cédula. Los escribe la empresa y no los ven los conductores.
 
 De lo que hace en la app: sus registros con su fecha, el celular que usó y cuántos segundos tomó llenarlos, para saber si la app es rápida de usar.
 
@@ -84,4 +86,4 @@ Tractotag es una herramienta de trabajo y no está dirigida a menores de 18 año
 
 ## Cambios y vigencia
 
-Rige desde el 28 de diciembre de 2026. Si cambia quién responde por sus datos o para qué se usan, la app se lo muestra antes de que empiece a regir y le pide aceptarlo.
+Rige desde el 30 de diciembre de 2026. Si cambia quién responde por sus datos o para qué se usan, la app se lo muestra antes de que empiece a regir y le pide aceptarlo.

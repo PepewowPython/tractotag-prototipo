@@ -100,8 +100,14 @@ const conTiempo = (segundos) => {
 const medida = conTiempo(95);
 const tiempo = await push([medida, conTiempo(-1)]);
 ok(tiempo.json.aplicados === 1 && tiempo.json.rechazados.length === 1, 'acepta los segundos que tardó el registro, y no un tiempo negativo');
-const desde = (await llamar('GET', '/v1/sync/pull?cursor=0&limite=2000', { token: tecnico.token })).json;
-ok(desde.cambios.intervenciones?.find((x) => x.id === medida.id)?.segundos_registro === 95, 'el tiempo baja en la descarga');
+const intervenciones = [];
+for (let cursor = 0, mas = true; mas;) {
+  const r = (await llamar('GET', `/v1/sync/pull?cursor=${cursor}&limite=2000`, { token: tecnico.token })).json;
+  intervenciones.push(...(r.cambios?.intervenciones ?? []));
+  cursor = r.siguiente_cursor;
+  mas = r.hay_mas;
+}
+ok(intervenciones.find((x) => x.id === medida.id)?.segundos_registro === 95, 'el tiempo baja en la descarga');
 
 console.log(fallas === 0 ? '\nREGLAS OK' : `\n${fallas} prueba(s) fallaron`);
 process.exit(fallas === 0 ? 0 : 1);

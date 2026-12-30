@@ -65,7 +65,7 @@ class BaseLocal extends _$BaseLocal {
   static const _propias = {'outbox', 'estado_sync', 'fotos_pendientes', 'avisados'};
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -95,17 +95,27 @@ class BaseLocal extends _$BaseLocal {
         await m.addColumn(intervenciones, intervenciones.segundosRegistro);
         await m.addColumn(novedades, novedades.segundosRegistro);
       }
-      // 8: herramientas del administrador. La 7 está en otra rama. La versión vieja dejó pasar los papeles, compras y gastos que
-      // no conocía: olvidar por dónde iba hace que se descargue todo otra vez. La cola no se toca.
-      if (desde < 8) {
-        await m.createTable(documentos);
-        await m.createTable(solicitudes);
-        await m.createTable(gastos);
-        await m.addColumn(empresas, empresas.aprobarDesde);
-        await m.addColumn(vehiculos, vehiculos.paradoDesde);
-        await m.addColumn(vehiculos, vehiculos.paradoMotivo);
-        await m.addColumn(tiposPieza, tiposPieza.minimoBodega);
-        await m.addColumn(usuarios, usuarios.jefeId);
+      // 7: lista de precios (RF-50). 8: herramientas del administrador. 9: factura (RF-62). Dos ramas usaron la 8 para cosas distintas,
+      // así que se agrega solo lo que falte. Al que venía de antes se le olvida por dónde iba, para descargar todo otra vez: su versión
+      // dejó pasar los papeles, compras, gastos y precios que no conocía. La cola no se toca.
+      if (desde < 9) {
+        for (final t in <TableInfo>[preciosRepuesto, documentos, solicitudes, gastos]) {
+          await m.createTable(t);
+        }
+        for (final (tabla, columna) in <(TableInfo, GeneratedColumn)>[
+          (empresas, empresas.aprobarDesde),
+          (vehiculos, vehiculos.paradoDesde),
+          (vehiculos, vehiculos.paradoMotivo),
+          (tiposPieza, tiposPieza.minimoBodega),
+          (usuarios, usuarios.jefeId),
+          (piezas, piezas.factura),
+        ]) {
+          final hay = await customSelect(
+            'SELECT 1 FROM pragma_table_info(?) WHERE name = ?',
+            variables: [Variable.withString(tabla.actualTableName), Variable.withString(columna.name)],
+          ).get();
+          if (hay.isEmpty) await m.addColumn(tabla, columna);
+        }
         await delete(estadoSync).go();
       }
     },

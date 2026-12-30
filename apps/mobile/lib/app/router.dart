@@ -27,7 +27,9 @@ import '../features/flota/formulario_vehiculo.dart';
 import '../features/flota/pantalla_flota.dart';
 import '../features/piezas/costos.dart';
 import '../features/piezas/formulario_pieza.dart';
+import '../features/piezas/informe_costos.dart';
 import '../features/piezas/piezas.dart';
+import '../features/piezas/precios.dart';
 import '../features/registros/pantalla_cambio.dart';
 import '../features/registros/pantalla_fotos.dart';
 import '../features/registros/pantalla_inspeccion.dart';
@@ -124,6 +126,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/gasto-nuevo', builder: (_, _) => const FormularioGasto()),
       GoRoute(path: '/inventario', builder: (_, _) => const PantallaInventario()),
       GoRoute(path: '/bitacora', builder: (_, _) => const PantallaBitacora()),
+      GoRoute(path: '/costos', builder: (_, _) => const PantallaCostos()),
+      GoRoute(path: '/precios', builder: (_, _) => const PantallaPrecios()),
+      GoRoute(
+        path: '/precios/:id',
+        builder: (_, s) => FormularioPrecio(id: s.pathParameters['id'] == 'nuevo' ? null : s.pathParameters['id']),
+      ),
       GoRoute(path: '/duracion', builder: (_, _) => const PantallaDuracion()),
       GoRoute(path: '/datos-desgaste', builder: (_, _) => const PantallaDatosDesgaste()),
       GoRoute(path: '/pieza-nueva', builder: (_, _) => const FormularioPieza()),
@@ -169,7 +177,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 /// Las pantallas para registrar trabajo, cerradas mientras la cuenta tenga un pago atrasado (RF-44). Editar usuarios queda
 /// abierto: siempre se puede desactivar a alguien.
 final _registra = RegExp(
-  r'^/(vehiculo-nuevo|tarea-nueva|pieza-nueva|papel-nuevo|compra-nueva|gasto-nuevo|usuarios/nuevo|(tarea|cambio|inspeccion|novedad)/.+|(vehiculo|pieza|papel)/[^/]+/editar|catalogo/.+)$',
+  r'^/(vehiculo-nuevo|tarea-nueva|pieza-nueva|papel-nuevo|compra-nueva|gasto-nuevo|usuarios/nuevo|(tarea|cambio|inspeccion|novedad)/.+|(vehiculo|pieza|papel)/[^/]+/editar|(catalogo|precios)/.+)$',
 );
 
 /// "nueva" en la ruta es un registro que todavía no existe.

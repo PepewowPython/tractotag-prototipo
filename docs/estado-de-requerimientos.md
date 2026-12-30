@@ -13,7 +13,7 @@ De los 31 requerimientos funcionales del MVP (los 18 iniciales, RF-21 y 12 agreg
 | --- | --- | --- |
 | RF-01 Vehículos | Cumple | El jefe y el administrador registran, editan, dan de baja y reactivan desde la app (`app-pruebas`, `app-api`). Registrar necesita señal, porque el servidor crea las posiciones y las primeras tareas; lo demás, no |
 | RF-02 Acoples | Cumple | Enganchar, cambiar y soltar sin señal; un remolque nunca queda en dos tractos (`app-pruebas`, `app-api`). El diagrama muestra el remolque |
-| RF-03 Kilometraje | Cumple | En línea rechaza un valor menor; sin señal lo deja por revisar y los vencimientos se recalculan (`api-reglas`, `app-api`) |
+| RF-03 Kilometraje | Cumple | En línea rechaza un valor menor; sin señal lo deja por revisar y los vencimientos se recalculan (`api-reglas`, `app-api`). Quien maneja suma la ruta o marca el tablero desde la pantalla principal (`app-pruebas`) |
 | RF-04 Diagrama | Cumple | Dibuja el 3S2, el remolque de 3 ejes y seis configuraciones de camión y bus; se toca por eje y abre la pieza instalada y sus trabajos (`app-pruebas`). Falta medir el tiempo en un celular (RNF-06) |
 | RF-05 Colores | Cumple | Los mismos colores que `estado_posiciones` (`app-pruebas`, `app-api`) |
 | RF-07 Catálogo | Cumple | El administrador edita y agrega tareas con su intervalo y clases de pieza, sin señal (`app-pruebas`). Una tarea nueva se programa en toda la flota (`api-roles`). Los intervalos son por km, días u horas de motor |
@@ -32,7 +32,7 @@ De los 31 requerimientos funcionales del MVP (los 18 iniciales, RF-21 y 12 agreg
 | RF-23 Varias empresas | Cumple | Sin fugas en 50 peticiones simultáneas (`api-aislamiento`). Pentest de aislamiento, fuerza bruta, inyección SQL, tokens y permisos: 45/45 (`api-seguridad`) |
 | RF-26 Gestión de tareas | Cumple | Crear, asignar, reprogramar y cancelar desde el camión, desde una pieza y desde la lista, sin señal (`app-pruebas`, `app-api`, `verificar-db`). El administrador hace todo menos asignar |
 | RF-27 Suspensión y motor | Cumple | Se elige al registrar o editar y el diagrama cambia (`app-pruebas`, `app-api`, `api-crud`, `verificar-db`). Los intervalos de las revisiones nuevas son de referencia: falta validarlos con un taller |
-| RF-28 Modelos y repuestos | Cumple | 60 modelos y 105 repuestos, con fuente donde la hay ([lista](repuestos-y-modelos.md)). Las referencias vienen de catálogos y tiendas en línea; ninguna se comprobó en un camión |
+| RF-28 Modelos y repuestos | Cumple | 60 modelos y 175 repuestos, con fuente donde la hay ([lista](repuestos-y-modelos.md)). Las referencias se contrastaron el 27 de diciembre de 2026 con guías de fabricantes y vendedores; ninguna se comprobó en un camión |
 | RF-30 Actualizaciones | Parcial | La app avisa y abre la descarga (`app-pruebas`, `api-crud`). La demo ya se firma con una llave fija; falta comprobar que una versión se instala encima de otra y crear la llave de la app definitiva |
 | RF-31 Novedades | Cumple | Con foto y sin señal; el técnico o el jefe la marca atendida (`app-pruebas`, `api-servidor`) |
 | RF-32 Inspecciones | Cumple | Cualquier posición; rechazada queda en rojo hasta que otra la apruebe (`app-pruebas`) |
@@ -63,9 +63,13 @@ El usuario puede conectar su propio Claude y pedirle que registre la flota desde
 
 La prueba gratis, el pago mensual o anual y el límite a quien no paga ya están (RF-44, `verificar-db`, `api-cobros`, `app-pruebas`), apagados hasta poner `COBROS=1`. El dueño anota cada pago con `make pago`; el pago automático por PSE necesita una cuenta en una pasarela. Falta probarlo en un celular y que el contador confirme el IVA (CAM-03).
 
+El técnico escribe la referencia y ve cuánto cobra cada proveedor (RF-50). El jefe y el administrador llevan esa lista y ven los costos por vehículo, clase, marca y proveedor, con descarga en PDF y Excel (RF-51). Ambas con `verificar-db`, `api-roles`, `api-servidor` y `app-pruebas`.
+
 El administrador tiene papeles que vencen, resumen del mes, compras por aprobar, mínimos en bodega, gastos, quién cambió qué y un grupo de técnicos para cada jefe (RF-55 a RF-61, `verificar-db`, `api-servidor`, `app-pruebas`, `app-api`, CAM-19). Todo funciona sin señal, menos la bitácora y el valor de aprobación. Falta verlo en un celular y con una empresa real.
 
-RF-21 entró al MVP después de la propuesta. De RF-06 ya están los remolques de 3 ejes (3S3); falta el tractocamión de 2 ejes (2S2). RF-17, el checklist de RF-18, el resto de RF-20, RF-24 y RF-25 son de la fase Crecimiento y no se han empezado.
+Cada repuesto guarda su número de factura y cada proveedor su NIT o cédula. El jefe y el administrador descargan la lista de compras para el contador, en PDF o Excel (RF-62, `api-servidor`, `app-pruebas`, CAM-21). No es un documento oficial ni separa el IVA; falta que un contador diga si le sirve.
+
+RF-21 entró al MVP después de la propuesta. De RF-06 ya están los remolques de 3 ejes (3S3); falta el tractocamión de 2 ejes (2S2). De RF-20 ya está el costo en repuestos por kilómetro; la mano de obra se anota aparte, en Gastos, y no entra en ese costo. RF-17, el checklist de RF-18, RF-24 y RF-25 son de la fase Crecimiento y no se han empezado.
 
 ## Reglas de negocio
 

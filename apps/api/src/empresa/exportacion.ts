@@ -36,9 +36,13 @@ const HOJAS: [string, string][] = [
       u.nombre AS "Reportó", n.estado::text AS "Estado"
     FROM tt.novedades n JOIN tt.vehiculos v ON v.id = n.vehiculo_id JOIN tt.usuarios u ON u.id = n.reportado_por
     JOIN tt.empresas e ON e.id = n.empresa_id LEFT JOIN tt.posiciones p ON p.id = n.posicion_id ORDER BY n.reportado_en`],
-  ['Repuestos', `SELECT tp.nombre AS "Clase", z.codigo AS "Código", z.marca AS "Marca", z.referencia AS "Referencia", pr.nombre AS "Proveedor", z.lote AS "Lote",
+  ['Repuestos', `SELECT tp.nombre AS "Clase", z.codigo AS "Código", z.marca AS "Marca", z.referencia AS "Referencia", pr.nombre AS "Proveedor", pr.nit AS "NIT del proveedor", z.factura AS "Factura", z.lote AS "Lote",
       z.costo_cop::float8 AS "Costo", z.fecha_compra::text AS "Comprado", z.estado::text AS "Estado"
     FROM tt.piezas z JOIN tt.tipos_pieza tp ON tp.id = z.tipo_pieza_id LEFT JOIN tt.proveedores pr ON pr.id = z.proveedor_id ORDER BY tp.nombre, z.creado_en`],
+  ['Lista de precios', `SELECT tp.nombre AS "Clase", x.marca AS "Marca", x.referencia AS "Referencia", pr.nombre AS "Proveedor", x.precio_cop::float8 AS "Precio",
+      x.fecha::text AS "Fecha", x.activo AS "Activo"
+    FROM tt.precios_repuesto x JOIN tt.tipos_pieza tp ON tp.id = x.tipo_pieza_id LEFT JOIN tt.proveedores pr ON pr.id = x.proveedor_id
+    ORDER BY tp.nombre, x.marca, x.referencia, x.creado_en`],
   ['Dónde ha estado cada uno', `SELECT v.placa AS "Placa", p.nombre AS "Posición", tp.nombre AS "Clase", concat_ws(' ', z.marca, z.referencia, z.codigo) AS "Repuesto",
       ${hora('i.desde')} AS "Desde", i.km_desde AS "Desde (km)", ${hora('i.hasta')} AS "Hasta", i.km_hasta AS "Hasta (km)", i.motivo_retiro AS "Motivo del retiro"
     FROM tt.instalaciones i JOIN tt.piezas z ON z.id = i.pieza_id JOIN tt.tipos_pieza tp ON tp.id = z.tipo_pieza_id

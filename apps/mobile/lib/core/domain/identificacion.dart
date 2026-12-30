@@ -24,3 +24,10 @@ Map<String, String> get tiposDocumento => {'CC': tr('Cédula'), 'CE': tr('Cédul
 String? errorDeDocumento(String escrito) => RegExp(r'^[1-9]\d{3,9}$').hasMatch(escrito.replaceAll(RegExp(r'[.\s]'), ''))
     ? null
     : tr('Escriba el número de documento, de 4 a 10 cifras.');
+
+/// Un proveedor puede tener NIT o vender con su cédula. Con dígito de verificación, se revisa; vacío está bien.
+String? errorDeNitDeProveedor(String escrito) => escrito.trim().isEmpty
+    ? null
+    : escrito.contains('-')
+    ? errorDeNit(escrito)
+    : errorDeDocumento(escrito);
