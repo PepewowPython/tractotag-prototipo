@@ -146,6 +146,19 @@ class CampoPlaca extends StatelessWidget {
 }
 
 /// Opción que se marca: un filtro o una respuesta.
+/// Botones en una sola fila que se desliza de lado: lo que importa de la pantalla es la lista de abajo.
+class FilaDeslizante extends StatelessWidget {
+  const FilaDeslizante(this.hijos, {super.key});
+  final List<Widget> hijos;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: Medidas.margen, vertical: 4),
+    child: Row(spacing: 8, children: hijos),
+  );
+}
+
 class Pildora extends StatelessWidget {
   const Pildora(this.texto, {required this.elegida, required this.alTocar, super.key});
   final String texto;

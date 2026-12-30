@@ -182,27 +182,20 @@ class _ListaState extends State<_Lista> {
           child: CampoPlaca(alCambiar: (p) => setState(() => _busca = p)),
         ),
       if (flota.length > 2 || filtro != null)
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: Medidas.margen, vertical: 4),
-          child: Row(
-            spacing: 8,
-            children: [
-              for (final (e, nombre) in [
-                (null, tr('Todos')),
-                (Estado.rojo, tr('Con vencidas')),
-                (Estado.amarillo, tr('Con próximas')),
-                (Estado.verde, tr('Al día')),
-              ])
-                if (e == null || flota.any((v) => v.estado == e))
-                  Pildora(
-                    '$nombre ${e == null ? flota.length : flota.where((v) => v.estado == e).length}',
-                    elegida: filtro == e,
-                    alTocar: () => setState(() => _filtro = e),
-                  ),
-            ],
-          ),
-        ),
+        FilaDeslizante([
+          for (final (e, nombre) in [
+            (null, tr('Todos')),
+            (Estado.rojo, tr('Con vencidas')),
+            (Estado.amarillo, tr('Con próximas')),
+            (Estado.verde, tr('Al día')),
+          ])
+            if (e == null || flota.any((v) => v.estado == e))
+              Pildora(
+                '$nombre ${e == null ? flota.length : flota.where((v) => v.estado == e).length}',
+                elegida: filtro == e,
+                alTocar: () => setState(() => _filtro = e),
+              ),
+        ]),
       if (vistos.isEmpty)
         Padding(padding: EdgeInsets.all(Medidas.margen), child: Text(tr('Ningún vehículo coincide. Revise la placa o el filtro.'))),
       for (final MapEntry(key: titulo, value: lista) in grupos.entries)

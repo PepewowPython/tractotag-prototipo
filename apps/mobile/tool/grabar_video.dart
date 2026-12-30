@@ -293,6 +293,7 @@ void main() {
     await e.tocar(find.text('Instaladas'), cuadros: 14);
     await e.deslizar(-300, cuadros: 30);
     await e.deslizar(320, cuadros: 20);
+    await e.mostrar(find.text('Cuánto duran'));
     await e.tocar(find.text('Cuánto duran'), cuadros: 24);
   });
 

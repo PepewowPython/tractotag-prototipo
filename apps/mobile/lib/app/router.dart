@@ -203,19 +203,31 @@ class _Marco extends ConsumerWidget {
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: Colores.borde)),
         ),
-        child: NavigationBar(
-          selectedIndex: ramas.contains(marco.currentIndex) ? ramas.indexOf(marco.currentIndex) : 0,
-          onDestinationSelected: (i) => marco.goBranch(ramas[i], initialLocation: ramas[i] == marco.currentIndex),
-          destinations: [
-            NavigationDestination(icon: Icon(Icons.local_shipping_outlined), selectedIcon: Icon(Icons.local_shipping), label: tr('Flota')),
-            if (ramas.contains(1))
-              NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: tr('Tareas')),
-            if (ramas.contains(2))
-              NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: tr('Repuestos')),
-            if (ramas.contains(4))
-              NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: tr('Resumen')),
-            NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: tr('Perfil')),
-          ],
+        // Con la letra grande los nombres se partían en dos renglones: aquí crecen solo hasta donde caben. El ícono no cambia.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: ramas.length > 4 ? 1 : 1.2,
+          child: NavigationBar(
+            selectedIndex: ramas.contains(marco.currentIndex) ? ramas.indexOf(marco.currentIndex) : 0,
+            onDestinationSelected: (i) => marco.goBranch(ramas[i], initialLocation: ramas[i] == marco.currentIndex),
+            destinations: [
+              NavigationDestination(
+                icon: Icon(Icons.local_shipping_outlined),
+                selectedIcon: Icon(Icons.local_shipping),
+                label: tr('Flota'),
+              ),
+              if (ramas.contains(1))
+                NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: tr('Tareas')),
+              if (ramas.contains(2))
+                NavigationDestination(
+                  icon: Icon(Icons.inventory_2_outlined),
+                  selectedIcon: Icon(Icons.inventory_2),
+                  label: tr('Repuestos'),
+                ),
+              if (ramas.contains(4))
+                NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: tr('Resumen')),
+              NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: tr('Perfil')),
+            ],
+          ),
         ),
       ),
     );

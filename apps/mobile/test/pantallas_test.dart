@@ -262,6 +262,13 @@ void probar(String nombre, Future<void> Function(WidgetTester) cuerpo) => testWi
   await t.runAsync(_espacio.cerrar);
 }, timeout: const Timeout(Duration(seconds: 60)));
 
+/// Toca algo que puede estar más allá del borde de una fila que se desliza.
+Future<void> tocarFuera(WidgetTester t, String texto) async {
+  await t.ensureVisible(find.text(texto));
+  await t.pump();
+  await t.tap(find.text(texto));
+}
+
 void main() {
   final carpetaCapturas = Platform.environment['CAPTURAS'];
 
@@ -1645,7 +1652,7 @@ void main() {
     final base = await abrir(t, sesion: _admin, antes: paraAdministrar, linea: linea);
     await t.tap(find.text('Repuestos'));
     await _asentar(t);
-    await t.tap(find.text('Pedir una compra o ver las pedidas'));
+    await tocarFuera(t, 'Compras');
     await _asentar(t);
     await captura(t, 'compras');
     await t.tap(find.text('Aprobar').first);
@@ -1677,7 +1684,7 @@ void main() {
     final base = await abrir(t, antes: paraAdministrar);
     await t.tap(find.text('Repuestos'));
     await _asentar(t);
-    await t.tap(find.text('Pedir una compra o ver las pedidas'));
+    await tocarFuera(t, 'Pedir una compra o ver las pedidas');
     await _asentar(t);
     expect(find.text('Aprobar'), findsNothing);
     await t.tap(find.text('Pedir una compra'));
@@ -1722,11 +1729,25 @@ void main() {
     expect(jsonDecode(c.last.datos), allOf(containsPair('categoria', 'mano_de_obra'), containsPair('valor_cop', 350000)));
   });
 
+  probar('repuestos: en un celular pequeño la lista se ve sin bajar', (t) async {
+    await abrir(t, sesion: _admin, antes: paraAdministrar);
+    t.view.physicalSize = const Size(720, 1280);
+    await t.tap(find.text('Repuestos'));
+    await _asentar(t);
+    await captura(t, 'repuestos-pequeno');
+    final primero = find.textContaining('Llanta, ').first;
+    expect(primero.hitTestable(), findsOneWidget);
+    for (final b in ['Costos', 'Lista de precios', 'En bodega']) {
+      expect(find.text(b).hitTestable(), findsOneWidget, reason: b);
+    }
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+  });
+
   probar('bodega: pone un mínimo, y se registran varios repuestos iguales de una vez', (t) async {
     final base = await abrir(t, sesion: _admin, antes: paraAdministrar);
     await t.tap(find.text('Repuestos'));
     await _asentar(t);
-    await t.tap(find.text('Bodega y mínimos'));
+    await tocarFuera(t, 'Bodega y mínimos');
     await _asentar(t);
     expect(find.text('Quedan pocos: el mínimo es 4'), findsOneWidget);
     await captura(t, 'inventario');
@@ -2399,11 +2420,11 @@ void main() {
     expect(find.text('\$ 1.500.000'), findsNWidgets(2)); // el total y el único con precio
     expect(find.text('2 repuestos'), findsOneWidget);
     await captura(t, 'repuestos');
-    await t.tap(find.text('Sin precio 1'));
+    await tocarFuera(t, 'Sin precio 1');
     await _asentar(t);
     expect(find.text('LL-092'), findsNothing);
     expect(find.text('LL-090'), findsOneWidget);
-    await t.tap(find.text('Cuánto duran'));
+    await tocarFuera(t, 'Cuánto duran');
     await _asentar(t);
     expect(find.text('80.000 km'), findsOneWidget);
     expect(find.text('\$ 20.000 cada 1.000 km'), findsOneWidget);
@@ -2540,7 +2561,7 @@ void main() {
     );
     await t.tap(find.text('Repuestos'));
     await _asentar(t);
-    await t.tap(find.text('Lista de precios'));
+    await tocarFuera(t, 'Lista de precios');
     await _asentar(t);
     await captura(t, 'precios');
     await t.enterText(find.byKey(const Key('buscar-precio')), 'muestra');

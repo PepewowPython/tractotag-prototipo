@@ -72,12 +72,6 @@ class _PantallaTareasState extends ConsumerState<PantallaTareas> {
         if ((sistema == null || t.p.sistema == sistema) && t.vehiculo.placa.contains(_placa)) t,
     ];
 
-    Widget pildoras(List<Widget> hijos) => SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: Medidas.margen, vertical: 4),
-      child: Row(spacing: 8, children: hijos),
-    );
-
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
@@ -114,7 +108,7 @@ class _PantallaTareasState extends ConsumerState<PantallaTareas> {
                   padding: const EdgeInsets.fromLTRB(Medidas.margen, 0, Medidas.margen, 8),
                   child: CampoPlaca(alCambiar: (p) => setState(() => _placa = p)),
                 ),
-              pildoras([
+              FilaDeslizante([
                 for (final l in listas)
                   Pildora(
                     '${l.nombre} ${todas.where((t) => l.incluye(t, sesion.usuarioId)).length}',
@@ -123,7 +117,7 @@ class _PantallaTareasState extends ConsumerState<PantallaTareas> {
                   ),
               ]),
               if (!tecnico && sistemas.length > 1)
-                pildoras([
+                FilaDeslizante([
                   Pildora(tr('Todos los sistemas'), elegida: sistema == null, alTocar: () => setState(() => _sistema = null)),
                   for (final s in sistemas)
                     Pildora(catalogo.sistemas[s] ?? s, elegida: s == sistema, alTocar: () => setState(() => _sistema = s)),

@@ -8,7 +8,6 @@ import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/vencimientos.dart';
-import '../registros/formulario.dart';
 import 'costos.dart';
 import '../../core/idioma.dart';
 
@@ -30,6 +29,7 @@ class _PantallaPiezasState extends ConsumerState<PantallaPiezas> {
     final textos = Theme.of(context).textTheme;
     final piezas = ref.watch(piezasProvider((_texto, _lugar, _sinPrecio))).value;
     final verPrecios = ref.watch(sesionProvider)?.editaFlota ?? false;
+    final pideCompras = !(ref.watch(sesionProvider)?.individual ?? true);
     final resumen = ref.watch(resumenRepuestosProvider).value?.where((r) => r.lugar == _lugar).firstOrNull;
     final sinPrecio = resumen?.sinPrecio ?? 0;
     return Scaffold(
@@ -62,49 +62,63 @@ class _PantallaPiezasState extends ConsumerState<PantallaPiezas> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Opciones(
-                    opciones: {'en_bodega': tr('En bodega'), 'instalada': tr('Instaladas'), 'retirada': tr('Retiradas')},
-                    elegida: _lugar,
-                    alElegir: (l) => setState(() {
-                      _lugar = l;
-                      _sinPrecio = false;
-                    }),
-                  ),
-                  if (!(ref.watch(sesionProvider)?.individual ?? true))
-                    TextButton(
-                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                      onPressed: () => context.push('/compras'),
-                      child: Text(tr('Pedir una compra o ver las pedidas')),
-                    ),
-                  if (verPrecios) ...[
-                    const SizedBox(height: 20),
+                ],
+              ),
+            ),
+            FilaDeslizante([
+              for (final (lugar, nombre) in [
+                ('en_bodega', tr('En bodega')),
+                ('instalada', tr('Instaladas')),
+                ('retirada', tr('Retiradas')),
+              ])
+                Pildora(
+                  nombre,
+                  elegida: _lugar == lugar,
+                  alTocar: () => setState(() {
+                    _lugar = lugar;
+                    _sinPrecio = false;
+                  }),
+                ),
+              if (verPrecios && (sinPrecio > 0 || _sinPrecio))
+                Pildora(tr('Sin precio {0}', [sinPrecio]), elegida: _sinPrecio, alTocar: () => setState(() => _sinPrecio = !_sinPrecio)),
+            ]),
+            if (verPrecios) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Medidas.margen, 8, Medidas.margen, 4),
+                child: Wrap(
+                  spacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
                     Text(pesos(resumen?.costo ?? 0), style: cifraGrande),
                     Text(switch (resumen?.cuantos ?? 0) {
                       1 => tr('1 repuesto'),
                       final n => tr('{0} repuestos', [miles(n)]),
                     }, style: textos.bodySmall),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        if (sinPrecio > 0 || _sinPrecio)
-                          Pildora(
-                            tr('Sin precio {0}', [sinPrecio]),
-                            elegida: _sinPrecio,
-                            alTocar: () => setState(() => _sinPrecio = !_sinPrecio),
-                          ),
-                        Pildora(tr('Bodega y mínimos'), elegida: false, alTocar: () => context.push('/inventario')),
-                        Pildora(tr('Costos'), elegida: false, alTocar: () => context.push('/costos')),
-                        Pildora(tr('Lista de precios'), elegida: false, alTocar: () => context.push('/precios')),
-                        Pildora(tr('Cuánto duran'), elegida: false, alTocar: () => context.push('/duracion')),
-                      ],
-                    ),
                   ],
-                ],
+                ),
               ),
-            ),
+              FilaDeslizante([
+                for (final (nombre, ruta) in [
+                  (tr('Costos'), '/costos'),
+                  (tr('Lista de precios'), '/precios'),
+                  (tr('Bodega y mínimos'), '/inventario'),
+                  (tr('Cuánto duran'), '/duracion'),
+                  if (pideCompras) (tr('Compras'), '/compras'),
+                ])
+                  Pildora(nombre, elegida: false, alTocar: () => context.push(ruta)),
+              ]),
+            ] else if (pideCompras)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Medidas.margen),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    onPressed: () => context.push('/compras'),
+                    child: Text(tr('Pedir una compra o ver las pedidas')),
+                  ),
+                ),
+              ),
             if (piezas != null && piezas.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(Medidas.margen),
