@@ -22,6 +22,15 @@ tocar() { # texto
   read -r x1 y1 x2 y2 <<< "$b"
   "${ADB[@]}" shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
+# Desliza la pantalla hasta que aparezca: en una baja, lo de abajo no está a la vista.
+bajar_hasta() {
+  local ancho alto; read -r ancho alto <<< "$("${ADB[@]}" shell wm size | tail -1 | grep -o '[0-9]\+' | tr '\n' ' ')"
+  for _ in $(seq 8); do
+    pantalla && grep -q "$1" "$SALIDA/pantalla.xml" && return
+    "${ADB[@]}" shell input swipe $((ancho / 2)) $((alto * 65 / 100)) $((ancho / 2)) $((alto * 35 / 100)) 400; sleep 1
+  done
+  fallar "no apareció \"$1\""
+}
 abrir() { "${ADB[@]}" shell am start -W -n "$APP/co.tractotag.tractotag.MainActivity" >/dev/null; }
 
 "${ADB[@]}" uninstall "$APP" >/dev/null 2>&1 || true
@@ -54,7 +63,7 @@ abrir
 ver '412.500 km'; foto 5-otra-vez
 # Lo que ve quien administra (CAM-19).
 tocar 'content-desc="Resumen'
-ver 'Gasto de'; ver 'Papeles'; foto 5b-resumen
+ver 'Gasto de'; bajar_hasta 'Papeles'; foto 5b-resumen
 # Lo que solo tiene la demostración (CAM-11): el aviso de ejemplo, trabajar sin señal, el reporte en pantalla y los pagos.
 tocar 'Perfil'
 tocar 'Ver un aviso de ejemplo'
@@ -81,7 +90,7 @@ tocar 'Atrás'; tocar 'Lista de precios'
 ver 'AM-8300'; foto 8-precios
 tocar 'Atrás'; tocar 'Perfil'
 # Tema oscuro y millas: cambian al tocarlos y siguen al reabrir (CAM-13, CAM-14).
-tocar 'Configuración'
+bajar_hasta 'Configuración'; tocar 'Configuración'
 tocar 'Oscuro'; tocar 'Millas'
 sleep 1; foto 9-configuracion
 "${ADB[@]}" shell am force-stop "$APP"
