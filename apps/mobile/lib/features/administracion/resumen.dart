@@ -183,6 +183,19 @@ class PantallaInventario extends ConsumerWidget {
                 ? tr('Toque una clase para decir cuántos debe haber como mínimo. La app avisa cuando haya menos.')
                 : tr('Cuántos repuestos hay de cada clase. El mínimo lo pone el administrador.'),
           ),
+          if (ref.watch(sesionProvider)?.editaFlota ?? false)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 12),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (hay.any((i) => i.hay > 0))
+                    OutlinedButton(onPressed: () => context.push('/inventario/contar'), child: Text(tr('Hacer inventario'))),
+                  TextButton(onPressed: () => context.push('/inventarios'), child: Text(tr('Inventarios anteriores'))),
+                ],
+              ),
+            ),
           if (hay.isEmpty) Padding(padding: const EdgeInsets.all(Medidas.margen), child: Text(tr('No hay repuestos en bodega.'))),
           for (final i in orden)
             FilaValor(

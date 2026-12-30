@@ -40,10 +40,12 @@ class PantallaUsuarios extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 8),
             child: Text(tr('Usuarios'), style: textos.headlineLarge),
           ),
+          if (ref.watch(soySuperusuarioProvider)) const _PermisoVehiculos(),
           if (usuarios == null) const Center(child: CircularProgressIndicator()),
           for (final u in usuarios ?? const <Usuario>[])
             Fila(
-              alTocar: () => context.push('/usuarios/${u.id}'),
+              // Al superusuario nadie más le cambia la cuenta (RN-25).
+              alTocar: _editable(u, ref) ? () => context.push('/usuarios/${u.id}') : null,
               child: Row(
                 children: [
                   Expanded(
@@ -54,16 +56,17 @@ class PantallaUsuarios extends ConsumerWidget {
                         Text(
                           [
                             nombresDeRol[u.rol] ?? u.rol,
+                            if (u.superusuario) tr('superusuario'),
                             if (usuarios!.where((j) => j.id == u.jefeId).firstOrNull case final j?) tr('grupo de {0}', [j.nombre]),
                             ?u.correo ?? u.telefono,
-                            if (!u.activo) 'desactivado',
+                            if (!u.activo) tr('desactivado'),
                           ].join(', '),
                           style: textos.bodySmall,
                         ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right),
+                  if (_editable(u, ref)) const Icon(Icons.chevron_right),
                 ],
               ),
             ),
@@ -71,6 +74,39 @@ class PantallaUsuarios extends ConsumerWidget {
       ),
     );
   }
+}
+
+bool _editable(Usuario u, WidgetRef ref) => !u.superusuario || u.id == ref.watch(sesionProvider)?.usuarioId;
+
+/// Lo ve solo el superusuario: si los demás administradores pueden agregar vehículos (RF-64).
+class _PermisoVehiculos extends ConsumerStatefulWidget {
+  const _PermisoVehiculos();
+
+  @override
+  ConsumerState<_PermisoVehiculos> createState() => _PermisoVehiculosState();
+}
+
+class _PermisoVehiculosState extends ConsumerState<_PermisoVehiculos> {
+  bool _guardando = false;
+
+  Future<void> _cambiar(bool si) async {
+    setState(() => _guardando = true);
+    final mensajes = ScaffoldMessenger.of(context);
+    final error = await intentar(() => ref.read(enLineaProvider).permitirVehiculos(si));
+    if (error == null) await (await ref.read(espacioProvider.future)).motor.sincronizar();
+    if (error != null) mensajes.showSnackBar(SnackBar(content: Text(error)));
+    if (mounted) setState(() => _guardando = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    key: const Key('admin-agrega'),
+    contentPadding: const EdgeInsets.symmetric(horizontal: Medidas.margen),
+    value: ref.watch(adminAgregaVehiculosProvider).value ?? true,
+    onChanged: _guardando ? null : _cambiar,
+    title: Text(tr('Los administradores pueden agregar vehículos'), style: Theme.of(context).textTheme.titleSmall),
+    subtitle: Text(tr('Usted siempre puede, porque es el superusuario. No cambia lo que hace el jefe de taller. Necesita señal.')),
+  );
 }
 
 /// Una contraseña fácil de dictar. El usuario la cambia después de entrar.

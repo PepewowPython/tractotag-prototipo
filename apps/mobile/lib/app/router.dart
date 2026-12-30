@@ -9,6 +9,7 @@ import '../features/admin/catalogo.dart';
 import '../features/administracion/bitacora.dart';
 import '../features/administracion/compras.dart';
 import '../features/administracion/gastos.dart';
+import '../features/administracion/inventario.dart';
 import '../features/administracion/papeles.dart';
 import '../features/administracion/resumen.dart';
 import '../features/admin/usuarios.dart';
@@ -125,6 +126,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/gastos', builder: (_, _) => const PantallaGastos()),
       GoRoute(path: '/gasto-nuevo', builder: (_, _) => const FormularioGasto()),
       GoRoute(path: '/inventario', builder: (_, _) => const PantallaInventario()),
+      GoRoute(path: '/inventario/contar', builder: (_, _) => const PantallaConteo()),
+      GoRoute(path: '/inventarios', builder: (_, _) => const PantallaInventarios()),
+      GoRoute(path: '/inventarios/:id', builder: (_, s) => PantallaInventarioHecho(s.pathParameters['id']!)),
       GoRoute(path: '/bitacora', builder: (_, _) => const PantallaBitacora()),
       GoRoute(path: '/costos', builder: (_, _) => const PantallaCostos()),
       GoRoute(path: '/precios', builder: (_, _) => const PantallaPrecios()),
@@ -177,7 +181,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 /// Las pantallas para registrar trabajo, cerradas mientras la cuenta tenga un pago atrasado (RF-44). Editar usuarios queda
 /// abierto: siempre se puede desactivar a alguien.
 final _registra = RegExp(
-  r'^/(vehiculo-nuevo|tarea-nueva|pieza-nueva|papel-nuevo|compra-nueva|gasto-nuevo|usuarios/nuevo|(tarea|cambio|inspeccion|novedad)/.+|(vehiculo|pieza|papel)/[^/]+/editar|(catalogo|precios)/.+)$',
+  r'^/(vehiculo-nuevo|tarea-nueva|pieza-nueva|papel-nuevo|compra-nueva|gasto-nuevo|inventario/contar|usuarios/nuevo|(tarea|cambio|inspeccion|novedad)/.+|(vehiculo|pieza|papel)/[^/]+/editar|(catalogo|precios)/.+)$',
 );
 
 /// "nueva" en la ruta es un registro que todavía no existe.

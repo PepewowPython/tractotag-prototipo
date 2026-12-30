@@ -49,12 +49,24 @@ class Empresas extends Table with TableInfo<Empresas, Empresa> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _adminAgregaVehiculosMeta =
+      const VerificationMeta('adminAgregaVehiculos');
+  late final GeneratedColumn<bool> adminAgregaVehiculos = GeneratedColumn<bool>(
+    'admin_agrega_vehiculos',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 1',
+    defaultValue: const CustomExpression('1'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
     nombre,
     comparteDesgaste,
     aprobarDesde,
+    adminAgregaVehiculos,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -99,6 +111,15 @@ class Empresas extends Table with TableInfo<Empresas, Empresa> {
         ),
       );
     }
+    if (data.containsKey('admin_agrega_vehiculos')) {
+      context.handle(
+        _adminAgregaVehiculosMeta,
+        adminAgregaVehiculos.isAcceptableOrUnknown(
+          data['admin_agrega_vehiculos']!,
+          _adminAgregaVehiculosMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -124,6 +145,10 @@ class Empresas extends Table with TableInfo<Empresas, Empresa> {
         DriftSqlType.int,
         data['${effectivePrefix}aprobar_desde'],
       ),
+      adminAgregaVehiculos: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}admin_agrega_vehiculos'],
+      )!,
     );
   }
 
@@ -141,11 +166,13 @@ class Empresa extends DataClass implements Insertable<Empresa> {
   final String nombre;
   final bool comparteDesgaste;
   final int? aprobarDesde;
+  final bool adminAgregaVehiculos;
   const Empresa({
     required this.id,
     required this.nombre,
     required this.comparteDesgaste,
     this.aprobarDesde,
+    required this.adminAgregaVehiculos,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -156,6 +183,7 @@ class Empresa extends DataClass implements Insertable<Empresa> {
     if (!nullToAbsent || aprobarDesde != null) {
       map['aprobar_desde'] = Variable<int>(aprobarDesde);
     }
+    map['admin_agrega_vehiculos'] = Variable<bool>(adminAgregaVehiculos);
     return map;
   }
 
@@ -167,6 +195,7 @@ class Empresa extends DataClass implements Insertable<Empresa> {
       aprobarDesde: aprobarDesde == null && nullToAbsent
           ? const Value.absent()
           : Value(aprobarDesde),
+      adminAgregaVehiculos: Value(adminAgregaVehiculos),
     );
   }
 
@@ -180,6 +209,9 @@ class Empresa extends DataClass implements Insertable<Empresa> {
       nombre: serializer.fromJson<String>(json['nombre']),
       comparteDesgaste: serializer.fromJson<bool>(json['comparte_desgaste']),
       aprobarDesde: serializer.fromJson<int?>(json['aprobar_desde']),
+      adminAgregaVehiculos: serializer.fromJson<bool>(
+        json['admin_agrega_vehiculos'],
+      ),
     );
   }
   @override
@@ -190,6 +222,7 @@ class Empresa extends DataClass implements Insertable<Empresa> {
       'nombre': serializer.toJson<String>(nombre),
       'comparte_desgaste': serializer.toJson<bool>(comparteDesgaste),
       'aprobar_desde': serializer.toJson<int?>(aprobarDesde),
+      'admin_agrega_vehiculos': serializer.toJson<bool>(adminAgregaVehiculos),
     };
   }
 
@@ -198,11 +231,13 @@ class Empresa extends DataClass implements Insertable<Empresa> {
     String? nombre,
     bool? comparteDesgaste,
     Value<int?> aprobarDesde = const Value.absent(),
+    bool? adminAgregaVehiculos,
   }) => Empresa(
     id: id ?? this.id,
     nombre: nombre ?? this.nombre,
     comparteDesgaste: comparteDesgaste ?? this.comparteDesgaste,
     aprobarDesde: aprobarDesde.present ? aprobarDesde.value : this.aprobarDesde,
+    adminAgregaVehiculos: adminAgregaVehiculos ?? this.adminAgregaVehiculos,
   );
   Empresa copyWithCompanion(EmpresasCompanion data) {
     return Empresa(
@@ -214,6 +249,9 @@ class Empresa extends DataClass implements Insertable<Empresa> {
       aprobarDesde: data.aprobarDesde.present
           ? data.aprobarDesde.value
           : this.aprobarDesde,
+      adminAgregaVehiculos: data.adminAgregaVehiculos.present
+          ? data.adminAgregaVehiculos.value
+          : this.adminAgregaVehiculos,
     );
   }
 
@@ -223,13 +261,20 @@ class Empresa extends DataClass implements Insertable<Empresa> {
           ..write('id: $id, ')
           ..write('nombre: $nombre, ')
           ..write('comparteDesgaste: $comparteDesgaste, ')
-          ..write('aprobarDesde: $aprobarDesde')
+          ..write('aprobarDesde: $aprobarDesde, ')
+          ..write('adminAgregaVehiculos: $adminAgregaVehiculos')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, nombre, comparteDesgaste, aprobarDesde);
+  int get hashCode => Object.hash(
+    id,
+    nombre,
+    comparteDesgaste,
+    aprobarDesde,
+    adminAgregaVehiculos,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -237,7 +282,8 @@ class Empresa extends DataClass implements Insertable<Empresa> {
           other.id == this.id &&
           other.nombre == this.nombre &&
           other.comparteDesgaste == this.comparteDesgaste &&
-          other.aprobarDesde == this.aprobarDesde);
+          other.aprobarDesde == this.aprobarDesde &&
+          other.adminAgregaVehiculos == this.adminAgregaVehiculos);
 }
 
 class EmpresasCompanion extends UpdateCompanion<Empresa> {
@@ -245,12 +291,14 @@ class EmpresasCompanion extends UpdateCompanion<Empresa> {
   final Value<String> nombre;
   final Value<bool> comparteDesgaste;
   final Value<int?> aprobarDesde;
+  final Value<bool> adminAgregaVehiculos;
   final Value<int> rowid;
   const EmpresasCompanion({
     this.id = const Value.absent(),
     this.nombre = const Value.absent(),
     this.comparteDesgaste = const Value.absent(),
     this.aprobarDesde = const Value.absent(),
+    this.adminAgregaVehiculos = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   EmpresasCompanion.insert({
@@ -258,6 +306,7 @@ class EmpresasCompanion extends UpdateCompanion<Empresa> {
     required String nombre,
     this.comparteDesgaste = const Value.absent(),
     this.aprobarDesde = const Value.absent(),
+    this.adminAgregaVehiculos = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        nombre = Value(nombre);
@@ -266,6 +315,7 @@ class EmpresasCompanion extends UpdateCompanion<Empresa> {
     Expression<String>? nombre,
     Expression<bool>? comparteDesgaste,
     Expression<int>? aprobarDesde,
+    Expression<bool>? adminAgregaVehiculos,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -273,6 +323,8 @@ class EmpresasCompanion extends UpdateCompanion<Empresa> {
       if (nombre != null) 'nombre': nombre,
       if (comparteDesgaste != null) 'comparte_desgaste': comparteDesgaste,
       if (aprobarDesde != null) 'aprobar_desde': aprobarDesde,
+      if (adminAgregaVehiculos != null)
+        'admin_agrega_vehiculos': adminAgregaVehiculos,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -282,6 +334,7 @@ class EmpresasCompanion extends UpdateCompanion<Empresa> {
     Value<String>? nombre,
     Value<bool>? comparteDesgaste,
     Value<int?>? aprobarDesde,
+    Value<bool>? adminAgregaVehiculos,
     Value<int>? rowid,
   }) {
     return EmpresasCompanion(
@@ -289,6 +342,7 @@ class EmpresasCompanion extends UpdateCompanion<Empresa> {
       nombre: nombre ?? this.nombre,
       comparteDesgaste: comparteDesgaste ?? this.comparteDesgaste,
       aprobarDesde: aprobarDesde ?? this.aprobarDesde,
+      adminAgregaVehiculos: adminAgregaVehiculos ?? this.adminAgregaVehiculos,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -308,6 +362,11 @@ class EmpresasCompanion extends UpdateCompanion<Empresa> {
     if (aprobarDesde.present) {
       map['aprobar_desde'] = Variable<int>(aprobarDesde.value);
     }
+    if (adminAgregaVehiculos.present) {
+      map['admin_agrega_vehiculos'] = Variable<bool>(
+        adminAgregaVehiculos.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -321,6 +380,7 @@ class EmpresasCompanion extends UpdateCompanion<Empresa> {
           ..write('nombre: $nombre, ')
           ..write('comparteDesgaste: $comparteDesgaste, ')
           ..write('aprobarDesde: $aprobarDesde, ')
+          ..write('adminAgregaVehiculos: $adminAgregaVehiculos, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -398,6 +458,18 @@ class Usuarios extends Table with TableInfo<Usuarios, Usuario> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _superusuarioMeta = const VerificationMeta(
+    'superusuario',
+  );
+  late final GeneratedColumn<bool> superusuario = GeneratedColumn<bool>(
+    'superusuario',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -407,6 +479,7 @@ class Usuarios extends Table with TableInfo<Usuarios, Usuario> {
     correo,
     telefono,
     jefeId,
+    superusuario,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -465,6 +538,15 @@ class Usuarios extends Table with TableInfo<Usuarios, Usuario> {
         jefeId.isAcceptableOrUnknown(data['jefe_id']!, _jefeIdMeta),
       );
     }
+    if (data.containsKey('superusuario')) {
+      context.handle(
+        _superusuarioMeta,
+        superusuario.isAcceptableOrUnknown(
+          data['superusuario']!,
+          _superusuarioMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -502,6 +584,10 @@ class Usuarios extends Table with TableInfo<Usuarios, Usuario> {
         DriftSqlType.string,
         data['${effectivePrefix}jefe_id'],
       ),
+      superusuario: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}superusuario'],
+      )!,
     );
   }
 
@@ -522,6 +608,7 @@ class Usuario extends DataClass implements Insertable<Usuario> {
   final String? correo;
   final String? telefono;
   final String? jefeId;
+  final bool superusuario;
   const Usuario({
     required this.id,
     required this.nombre,
@@ -530,6 +617,7 @@ class Usuario extends DataClass implements Insertable<Usuario> {
     this.correo,
     this.telefono,
     this.jefeId,
+    required this.superusuario,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -547,6 +635,7 @@ class Usuario extends DataClass implements Insertable<Usuario> {
     if (!nullToAbsent || jefeId != null) {
       map['jefe_id'] = Variable<String>(jefeId);
     }
+    map['superusuario'] = Variable<bool>(superusuario);
     return map;
   }
 
@@ -565,6 +654,7 @@ class Usuario extends DataClass implements Insertable<Usuario> {
       jefeId: jefeId == null && nullToAbsent
           ? const Value.absent()
           : Value(jefeId),
+      superusuario: Value(superusuario),
     );
   }
 
@@ -581,6 +671,7 @@ class Usuario extends DataClass implements Insertable<Usuario> {
       correo: serializer.fromJson<String?>(json['correo']),
       telefono: serializer.fromJson<String?>(json['telefono']),
       jefeId: serializer.fromJson<String?>(json['jefe_id']),
+      superusuario: serializer.fromJson<bool>(json['superusuario']),
     );
   }
   @override
@@ -594,6 +685,7 @@ class Usuario extends DataClass implements Insertable<Usuario> {
       'correo': serializer.toJson<String?>(correo),
       'telefono': serializer.toJson<String?>(telefono),
       'jefe_id': serializer.toJson<String?>(jefeId),
+      'superusuario': serializer.toJson<bool>(superusuario),
     };
   }
 
@@ -605,6 +697,7 @@ class Usuario extends DataClass implements Insertable<Usuario> {
     Value<String?> correo = const Value.absent(),
     Value<String?> telefono = const Value.absent(),
     Value<String?> jefeId = const Value.absent(),
+    bool? superusuario,
   }) => Usuario(
     id: id ?? this.id,
     nombre: nombre ?? this.nombre,
@@ -613,6 +706,7 @@ class Usuario extends DataClass implements Insertable<Usuario> {
     correo: correo.present ? correo.value : this.correo,
     telefono: telefono.present ? telefono.value : this.telefono,
     jefeId: jefeId.present ? jefeId.value : this.jefeId,
+    superusuario: superusuario ?? this.superusuario,
   );
   Usuario copyWithCompanion(UsuariosCompanion data) {
     return Usuario(
@@ -623,6 +717,9 @@ class Usuario extends DataClass implements Insertable<Usuario> {
       correo: data.correo.present ? data.correo.value : this.correo,
       telefono: data.telefono.present ? data.telefono.value : this.telefono,
       jefeId: data.jefeId.present ? data.jefeId.value : this.jefeId,
+      superusuario: data.superusuario.present
+          ? data.superusuario.value
+          : this.superusuario,
     );
   }
 
@@ -635,14 +732,23 @@ class Usuario extends DataClass implements Insertable<Usuario> {
           ..write('activo: $activo, ')
           ..write('correo: $correo, ')
           ..write('telefono: $telefono, ')
-          ..write('jefeId: $jefeId')
+          ..write('jefeId: $jefeId, ')
+          ..write('superusuario: $superusuario')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, nombre, rol, activo, correo, telefono, jefeId);
+  int get hashCode => Object.hash(
+    id,
+    nombre,
+    rol,
+    activo,
+    correo,
+    telefono,
+    jefeId,
+    superusuario,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -653,7 +759,8 @@ class Usuario extends DataClass implements Insertable<Usuario> {
           other.activo == this.activo &&
           other.correo == this.correo &&
           other.telefono == this.telefono &&
-          other.jefeId == this.jefeId);
+          other.jefeId == this.jefeId &&
+          other.superusuario == this.superusuario);
 }
 
 class UsuariosCompanion extends UpdateCompanion<Usuario> {
@@ -664,6 +771,7 @@ class UsuariosCompanion extends UpdateCompanion<Usuario> {
   final Value<String?> correo;
   final Value<String?> telefono;
   final Value<String?> jefeId;
+  final Value<bool> superusuario;
   final Value<int> rowid;
   const UsuariosCompanion({
     this.id = const Value.absent(),
@@ -673,6 +781,7 @@ class UsuariosCompanion extends UpdateCompanion<Usuario> {
     this.correo = const Value.absent(),
     this.telefono = const Value.absent(),
     this.jefeId = const Value.absent(),
+    this.superusuario = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   UsuariosCompanion.insert({
@@ -683,6 +792,7 @@ class UsuariosCompanion extends UpdateCompanion<Usuario> {
     this.correo = const Value.absent(),
     this.telefono = const Value.absent(),
     this.jefeId = const Value.absent(),
+    this.superusuario = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        nombre = Value(nombre),
@@ -695,6 +805,7 @@ class UsuariosCompanion extends UpdateCompanion<Usuario> {
     Expression<String>? correo,
     Expression<String>? telefono,
     Expression<String>? jefeId,
+    Expression<bool>? superusuario,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -705,6 +816,7 @@ class UsuariosCompanion extends UpdateCompanion<Usuario> {
       if (correo != null) 'correo': correo,
       if (telefono != null) 'telefono': telefono,
       if (jefeId != null) 'jefe_id': jefeId,
+      if (superusuario != null) 'superusuario': superusuario,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -717,6 +829,7 @@ class UsuariosCompanion extends UpdateCompanion<Usuario> {
     Value<String?>? correo,
     Value<String?>? telefono,
     Value<String?>? jefeId,
+    Value<bool>? superusuario,
     Value<int>? rowid,
   }) {
     return UsuariosCompanion(
@@ -727,6 +840,7 @@ class UsuariosCompanion extends UpdateCompanion<Usuario> {
       correo: correo ?? this.correo,
       telefono: telefono ?? this.telefono,
       jefeId: jefeId ?? this.jefeId,
+      superusuario: superusuario ?? this.superusuario,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -755,6 +869,9 @@ class UsuariosCompanion extends UpdateCompanion<Usuario> {
     if (jefeId.present) {
       map['jefe_id'] = Variable<String>(jefeId.value);
     }
+    if (superusuario.present) {
+      map['superusuario'] = Variable<bool>(superusuario.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -771,6 +888,7 @@ class UsuariosCompanion extends UpdateCompanion<Usuario> {
           ..write('correo: $correo, ')
           ..write('telefono: $telefono, ')
           ..write('jefeId: $jefeId, ')
+          ..write('superusuario: $superusuario, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11393,6 +11511,787 @@ class GastosCompanion extends UpdateCompanion<Gasto> {
   }
 }
 
+class Inventarios extends Table with TableInfo<Inventarios, Inventario> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Inventarios(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _contadoEnMeta = const VerificationMeta(
+    'contadoEn',
+  );
+  late final GeneratedColumn<String> contadoEn = GeneratedColumn<String>(
+    'contado_en',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _lineasMeta = const VerificationMeta('lineas');
+  late final GeneratedColumn<String> lineas = GeneratedColumn<String>(
+    'lineas',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'[]\'',
+    defaultValue: const CustomExpression('\'[]\''),
+  );
+  static const VerificationMeta _notaMeta = const VerificationMeta('nota');
+  late final GeneratedColumn<String> nota = GeneratedColumn<String>(
+    'nota',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _creadoPorMeta = const VerificationMeta(
+    'creadoPor',
+  );
+  late final GeneratedColumn<String> creadoPor = GeneratedColumn<String>(
+    'creado_por',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _anuladoPorMeta = const VerificationMeta(
+    'anuladoPor',
+  );
+  late final GeneratedColumn<String> anuladoPor = GeneratedColumn<String>(
+    'anulado_por',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _motivoAnulacionMeta = const VerificationMeta(
+    'motivoAnulacion',
+  );
+  late final GeneratedColumn<String> motivoAnulacion = GeneratedColumn<String>(
+    'motivo_anulacion',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    contadoEn,
+    lineas,
+    nota,
+    creadoPor,
+    anuladoPor,
+    motivoAnulacion,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'inventarios';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Inventario> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('contado_en')) {
+      context.handle(
+        _contadoEnMeta,
+        contadoEn.isAcceptableOrUnknown(data['contado_en']!, _contadoEnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contadoEnMeta);
+    }
+    if (data.containsKey('lineas')) {
+      context.handle(
+        _lineasMeta,
+        lineas.isAcceptableOrUnknown(data['lineas']!, _lineasMeta),
+      );
+    }
+    if (data.containsKey('nota')) {
+      context.handle(
+        _notaMeta,
+        nota.isAcceptableOrUnknown(data['nota']!, _notaMeta),
+      );
+    }
+    if (data.containsKey('creado_por')) {
+      context.handle(
+        _creadoPorMeta,
+        creadoPor.isAcceptableOrUnknown(data['creado_por']!, _creadoPorMeta),
+      );
+    }
+    if (data.containsKey('anulado_por')) {
+      context.handle(
+        _anuladoPorMeta,
+        anuladoPor.isAcceptableOrUnknown(data['anulado_por']!, _anuladoPorMeta),
+      );
+    }
+    if (data.containsKey('motivo_anulacion')) {
+      context.handle(
+        _motivoAnulacionMeta,
+        motivoAnulacion.isAcceptableOrUnknown(
+          data['motivo_anulacion']!,
+          _motivoAnulacionMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Inventario map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Inventario(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      contadoEn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}contado_en'],
+      )!,
+      lineas: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lineas'],
+      )!,
+      nota: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}nota'],
+      ),
+      creadoPor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}creado_por'],
+      ),
+      anuladoPor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}anulado_por'],
+      ),
+      motivoAnulacion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}motivo_anulacion'],
+      ),
+    );
+  }
+
+  @override
+  Inventarios createAlias(String alias) {
+    return Inventarios(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class Inventario extends DataClass implements Insertable<Inventario> {
+  final String id;
+  final String contadoEn;
+  final String lineas;
+  final String? nota;
+  final String? creadoPor;
+  final String? anuladoPor;
+  final String? motivoAnulacion;
+  const Inventario({
+    required this.id,
+    required this.contadoEn,
+    required this.lineas,
+    this.nota,
+    this.creadoPor,
+    this.anuladoPor,
+    this.motivoAnulacion,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['contado_en'] = Variable<String>(contadoEn);
+    map['lineas'] = Variable<String>(lineas);
+    if (!nullToAbsent || nota != null) {
+      map['nota'] = Variable<String>(nota);
+    }
+    if (!nullToAbsent || creadoPor != null) {
+      map['creado_por'] = Variable<String>(creadoPor);
+    }
+    if (!nullToAbsent || anuladoPor != null) {
+      map['anulado_por'] = Variable<String>(anuladoPor);
+    }
+    if (!nullToAbsent || motivoAnulacion != null) {
+      map['motivo_anulacion'] = Variable<String>(motivoAnulacion);
+    }
+    return map;
+  }
+
+  InventariosCompanion toCompanion(bool nullToAbsent) {
+    return InventariosCompanion(
+      id: Value(id),
+      contadoEn: Value(contadoEn),
+      lineas: Value(lineas),
+      nota: nota == null && nullToAbsent ? const Value.absent() : Value(nota),
+      creadoPor: creadoPor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creadoPor),
+      anuladoPor: anuladoPor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(anuladoPor),
+      motivoAnulacion: motivoAnulacion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(motivoAnulacion),
+    );
+  }
+
+  factory Inventario.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Inventario(
+      id: serializer.fromJson<String>(json['id']),
+      contadoEn: serializer.fromJson<String>(json['contado_en']),
+      lineas: serializer.fromJson<String>(json['lineas']),
+      nota: serializer.fromJson<String?>(json['nota']),
+      creadoPor: serializer.fromJson<String?>(json['creado_por']),
+      anuladoPor: serializer.fromJson<String?>(json['anulado_por']),
+      motivoAnulacion: serializer.fromJson<String?>(json['motivo_anulacion']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'contado_en': serializer.toJson<String>(contadoEn),
+      'lineas': serializer.toJson<String>(lineas),
+      'nota': serializer.toJson<String?>(nota),
+      'creado_por': serializer.toJson<String?>(creadoPor),
+      'anulado_por': serializer.toJson<String?>(anuladoPor),
+      'motivo_anulacion': serializer.toJson<String?>(motivoAnulacion),
+    };
+  }
+
+  Inventario copyWith({
+    String? id,
+    String? contadoEn,
+    String? lineas,
+    Value<String?> nota = const Value.absent(),
+    Value<String?> creadoPor = const Value.absent(),
+    Value<String?> anuladoPor = const Value.absent(),
+    Value<String?> motivoAnulacion = const Value.absent(),
+  }) => Inventario(
+    id: id ?? this.id,
+    contadoEn: contadoEn ?? this.contadoEn,
+    lineas: lineas ?? this.lineas,
+    nota: nota.present ? nota.value : this.nota,
+    creadoPor: creadoPor.present ? creadoPor.value : this.creadoPor,
+    anuladoPor: anuladoPor.present ? anuladoPor.value : this.anuladoPor,
+    motivoAnulacion: motivoAnulacion.present
+        ? motivoAnulacion.value
+        : this.motivoAnulacion,
+  );
+  Inventario copyWithCompanion(InventariosCompanion data) {
+    return Inventario(
+      id: data.id.present ? data.id.value : this.id,
+      contadoEn: data.contadoEn.present ? data.contadoEn.value : this.contadoEn,
+      lineas: data.lineas.present ? data.lineas.value : this.lineas,
+      nota: data.nota.present ? data.nota.value : this.nota,
+      creadoPor: data.creadoPor.present ? data.creadoPor.value : this.creadoPor,
+      anuladoPor: data.anuladoPor.present
+          ? data.anuladoPor.value
+          : this.anuladoPor,
+      motivoAnulacion: data.motivoAnulacion.present
+          ? data.motivoAnulacion.value
+          : this.motivoAnulacion,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Inventario(')
+          ..write('id: $id, ')
+          ..write('contadoEn: $contadoEn, ')
+          ..write('lineas: $lineas, ')
+          ..write('nota: $nota, ')
+          ..write('creadoPor: $creadoPor, ')
+          ..write('anuladoPor: $anuladoPor, ')
+          ..write('motivoAnulacion: $motivoAnulacion')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    contadoEn,
+    lineas,
+    nota,
+    creadoPor,
+    anuladoPor,
+    motivoAnulacion,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Inventario &&
+          other.id == this.id &&
+          other.contadoEn == this.contadoEn &&
+          other.lineas == this.lineas &&
+          other.nota == this.nota &&
+          other.creadoPor == this.creadoPor &&
+          other.anuladoPor == this.anuladoPor &&
+          other.motivoAnulacion == this.motivoAnulacion);
+}
+
+class InventariosCompanion extends UpdateCompanion<Inventario> {
+  final Value<String> id;
+  final Value<String> contadoEn;
+  final Value<String> lineas;
+  final Value<String?> nota;
+  final Value<String?> creadoPor;
+  final Value<String?> anuladoPor;
+  final Value<String?> motivoAnulacion;
+  final Value<int> rowid;
+  const InventariosCompanion({
+    this.id = const Value.absent(),
+    this.contadoEn = const Value.absent(),
+    this.lineas = const Value.absent(),
+    this.nota = const Value.absent(),
+    this.creadoPor = const Value.absent(),
+    this.anuladoPor = const Value.absent(),
+    this.motivoAnulacion = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InventariosCompanion.insert({
+    required String id,
+    required String contadoEn,
+    this.lineas = const Value.absent(),
+    this.nota = const Value.absent(),
+    this.creadoPor = const Value.absent(),
+    this.anuladoPor = const Value.absent(),
+    this.motivoAnulacion = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       contadoEn = Value(contadoEn);
+  static Insertable<Inventario> custom({
+    Expression<String>? id,
+    Expression<String>? contadoEn,
+    Expression<String>? lineas,
+    Expression<String>? nota,
+    Expression<String>? creadoPor,
+    Expression<String>? anuladoPor,
+    Expression<String>? motivoAnulacion,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (contadoEn != null) 'contado_en': contadoEn,
+      if (lineas != null) 'lineas': lineas,
+      if (nota != null) 'nota': nota,
+      if (creadoPor != null) 'creado_por': creadoPor,
+      if (anuladoPor != null) 'anulado_por': anuladoPor,
+      if (motivoAnulacion != null) 'motivo_anulacion': motivoAnulacion,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InventariosCompanion copyWith({
+    Value<String>? id,
+    Value<String>? contadoEn,
+    Value<String>? lineas,
+    Value<String?>? nota,
+    Value<String?>? creadoPor,
+    Value<String?>? anuladoPor,
+    Value<String?>? motivoAnulacion,
+    Value<int>? rowid,
+  }) {
+    return InventariosCompanion(
+      id: id ?? this.id,
+      contadoEn: contadoEn ?? this.contadoEn,
+      lineas: lineas ?? this.lineas,
+      nota: nota ?? this.nota,
+      creadoPor: creadoPor ?? this.creadoPor,
+      anuladoPor: anuladoPor ?? this.anuladoPor,
+      motivoAnulacion: motivoAnulacion ?? this.motivoAnulacion,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (contadoEn.present) {
+      map['contado_en'] = Variable<String>(contadoEn.value);
+    }
+    if (lineas.present) {
+      map['lineas'] = Variable<String>(lineas.value);
+    }
+    if (nota.present) {
+      map['nota'] = Variable<String>(nota.value);
+    }
+    if (creadoPor.present) {
+      map['creado_por'] = Variable<String>(creadoPor.value);
+    }
+    if (anuladoPor.present) {
+      map['anulado_por'] = Variable<String>(anuladoPor.value);
+    }
+    if (motivoAnulacion.present) {
+      map['motivo_anulacion'] = Variable<String>(motivoAnulacion.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InventariosCompanion(')
+          ..write('id: $id, ')
+          ..write('contadoEn: $contadoEn, ')
+          ..write('lineas: $lineas, ')
+          ..write('nota: $nota, ')
+          ..write('creadoPor: $creadoPor, ')
+          ..write('anuladoPor: $anuladoPor, ')
+          ..write('motivoAnulacion: $motivoAnulacion, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class Conteo extends Table with TableInfo<Conteo, ConteoData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Conteo(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _lineaMeta = const VerificationMeta('linea');
+  late final GeneratedColumn<String> linea = GeneratedColumn<String>(
+    'linea',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _contadaMeta = const VerificationMeta(
+    'contada',
+  );
+  late final GeneratedColumn<int> contada = GeneratedColumn<int>(
+    'contada',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _motivoMeta = const VerificationMeta('motivo');
+  late final GeneratedColumn<String> motivo = GeneratedColumn<String>(
+    'motivo',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _faltanMeta = const VerificationMeta('faltan');
+  late final GeneratedColumn<String> faltan = GeneratedColumn<String>(
+    'faltan',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'[]\'',
+    defaultValue: const CustomExpression('\'[]\''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [linea, contada, motivo, faltan];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'conteo';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ConteoData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('linea')) {
+      context.handle(
+        _lineaMeta,
+        linea.isAcceptableOrUnknown(data['linea']!, _lineaMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lineaMeta);
+    }
+    if (data.containsKey('contada')) {
+      context.handle(
+        _contadaMeta,
+        contada.isAcceptableOrUnknown(data['contada']!, _contadaMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contadaMeta);
+    }
+    if (data.containsKey('motivo')) {
+      context.handle(
+        _motivoMeta,
+        motivo.isAcceptableOrUnknown(data['motivo']!, _motivoMeta),
+      );
+    }
+    if (data.containsKey('faltan')) {
+      context.handle(
+        _faltanMeta,
+        faltan.isAcceptableOrUnknown(data['faltan']!, _faltanMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {linea};
+  @override
+  ConteoData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ConteoData(
+      linea: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}linea'],
+      )!,
+      contada: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}contada'],
+      )!,
+      motivo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}motivo'],
+      ),
+      faltan: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}faltan'],
+      )!,
+    );
+  }
+
+  @override
+  Conteo createAlias(String alias) {
+    return Conteo(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class ConteoData extends DataClass implements Insertable<ConteoData> {
+  final String linea;
+  final int contada;
+  final String? motivo;
+  final String faltan;
+  const ConteoData({
+    required this.linea,
+    required this.contada,
+    this.motivo,
+    required this.faltan,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['linea'] = Variable<String>(linea);
+    map['contada'] = Variable<int>(contada);
+    if (!nullToAbsent || motivo != null) {
+      map['motivo'] = Variable<String>(motivo);
+    }
+    map['faltan'] = Variable<String>(faltan);
+    return map;
+  }
+
+  ConteoCompanion toCompanion(bool nullToAbsent) {
+    return ConteoCompanion(
+      linea: Value(linea),
+      contada: Value(contada),
+      motivo: motivo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(motivo),
+      faltan: Value(faltan),
+    );
+  }
+
+  factory ConteoData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ConteoData(
+      linea: serializer.fromJson<String>(json['linea']),
+      contada: serializer.fromJson<int>(json['contada']),
+      motivo: serializer.fromJson<String?>(json['motivo']),
+      faltan: serializer.fromJson<String>(json['faltan']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'linea': serializer.toJson<String>(linea),
+      'contada': serializer.toJson<int>(contada),
+      'motivo': serializer.toJson<String?>(motivo),
+      'faltan': serializer.toJson<String>(faltan),
+    };
+  }
+
+  ConteoData copyWith({
+    String? linea,
+    int? contada,
+    Value<String?> motivo = const Value.absent(),
+    String? faltan,
+  }) => ConteoData(
+    linea: linea ?? this.linea,
+    contada: contada ?? this.contada,
+    motivo: motivo.present ? motivo.value : this.motivo,
+    faltan: faltan ?? this.faltan,
+  );
+  ConteoData copyWithCompanion(ConteoCompanion data) {
+    return ConteoData(
+      linea: data.linea.present ? data.linea.value : this.linea,
+      contada: data.contada.present ? data.contada.value : this.contada,
+      motivo: data.motivo.present ? data.motivo.value : this.motivo,
+      faltan: data.faltan.present ? data.faltan.value : this.faltan,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConteoData(')
+          ..write('linea: $linea, ')
+          ..write('contada: $contada, ')
+          ..write('motivo: $motivo, ')
+          ..write('faltan: $faltan')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(linea, contada, motivo, faltan);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ConteoData &&
+          other.linea == this.linea &&
+          other.contada == this.contada &&
+          other.motivo == this.motivo &&
+          other.faltan == this.faltan);
+}
+
+class ConteoCompanion extends UpdateCompanion<ConteoData> {
+  final Value<String> linea;
+  final Value<int> contada;
+  final Value<String?> motivo;
+  final Value<String> faltan;
+  final Value<int> rowid;
+  const ConteoCompanion({
+    this.linea = const Value.absent(),
+    this.contada = const Value.absent(),
+    this.motivo = const Value.absent(),
+    this.faltan = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ConteoCompanion.insert({
+    required String linea,
+    required int contada,
+    this.motivo = const Value.absent(),
+    this.faltan = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : linea = Value(linea),
+       contada = Value(contada);
+  static Insertable<ConteoData> custom({
+    Expression<String>? linea,
+    Expression<int>? contada,
+    Expression<String>? motivo,
+    Expression<String>? faltan,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (linea != null) 'linea': linea,
+      if (contada != null) 'contada': contada,
+      if (motivo != null) 'motivo': motivo,
+      if (faltan != null) 'faltan': faltan,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ConteoCompanion copyWith({
+    Value<String>? linea,
+    Value<int>? contada,
+    Value<String?>? motivo,
+    Value<String>? faltan,
+    Value<int>? rowid,
+  }) {
+    return ConteoCompanion(
+      linea: linea ?? this.linea,
+      contada: contada ?? this.contada,
+      motivo: motivo ?? this.motivo,
+      faltan: faltan ?? this.faltan,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (linea.present) {
+      map['linea'] = Variable<String>(linea.value);
+    }
+    if (contada.present) {
+      map['contada'] = Variable<int>(contada.value);
+    }
+    if (motivo.present) {
+      map['motivo'] = Variable<String>(motivo.value);
+    }
+    if (faltan.present) {
+      map['faltan'] = Variable<String>(faltan.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConteoCompanion(')
+          ..write('linea: $linea, ')
+          ..write('contada: $contada, ')
+          ..write('motivo: $motivo, ')
+          ..write('faltan: $faltan, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class Outbox extends Table with TableInfo<Outbox, OutboxData> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -12839,6 +13738,8 @@ abstract class _$BaseLocal extends GeneratedDatabase {
   late final Documentos documentos = Documentos(this);
   late final Solicitudes solicitudes = Solicitudes(this);
   late final Gastos gastos = Gastos(this);
+  late final Inventarios inventarios = Inventarios(this);
+  late final Conteo conteo = Conteo(this);
   late final Outbox outbox = Outbox(this);
   late final FotosPendientes fotosPendientes = FotosPendientes(this);
   late final Avisados avisados = Avisados(this);
@@ -13492,6 +14393,43 @@ abstract class _$BaseLocal extends GeneratedDatabase {
     );
   }
 
+  Selectable<EnBodegaResult> enBodega() {
+    return customSelect(
+      'SELECT p.id, p.tipo_pieza_id, tp.nombre AS clase, p.codigo, p.marca, p.referencia, p.costo_cop FROM piezas AS p INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id WHERE p.estado = \'en_bodega\' AND NOT EXISTS (SELECT 1 AS _c0 FROM instalaciones AS i WHERE i.pieza_id = p.id AND i.hasta IS NULL) ORDER BY tp.nombre, p.marca, p.referencia, p.fecha_compra, p.id',
+      variables: [],
+      readsFrom: {this.piezas, this.tiposPieza, this.instalaciones},
+    ).map(
+      (QueryRow row) => EnBodegaResult(
+        id: row.read<String>('id'),
+        tipoPiezaId: row.read<String>('tipo_pieza_id'),
+        clase: row.read<String>('clase'),
+        codigo: row.readNullable<String>('codigo'),
+        marca: row.readNullable<String>('marca'),
+        referencia: row.readNullable<String>('referencia'),
+        costoCop: row.readNullable<double>('costo_cop'),
+      ),
+    );
+  }
+
+  Selectable<LosInventariosResult> losInventarios() {
+    return customSelect(
+      'SELECT i.*, u.nombre AS quien FROM inventarios AS i LEFT JOIN usuarios AS u ON u.id = i.creado_por ORDER BY i.contado_en DESC',
+      variables: [],
+      readsFrom: {this.usuarios, this.inventarios},
+    ).map(
+      (QueryRow row) => LosInventariosResult(
+        id: row.read<String>('id'),
+        contadoEn: row.read<String>('contado_en'),
+        lineas: row.read<String>('lineas'),
+        nota: row.readNullable<String>('nota'),
+        creadoPor: row.readNullable<String>('creado_por'),
+        anuladoPor: row.readNullable<String>('anulado_por'),
+        motivoAnulacion: row.readNullable<String>('motivo_anulacion'),
+        quien: row.readNullable<String>('quien'),
+      ),
+    );
+  }
+
   Selectable<FotosPorSubirResult> fotosPorSubir() {
     return customSelect(
       'SELECT id, error FROM fotos_pendientes',
@@ -13567,6 +14505,8 @@ abstract class _$BaseLocal extends GeneratedDatabase {
     documentos,
     solicitudes,
     gastos,
+    inventarios,
+    conteo,
     outbox,
     fotosPendientes,
     avisados,
@@ -13580,6 +14520,7 @@ typedef $EmpresasCreateCompanionBuilder =
       required String nombre,
       Value<bool> comparteDesgaste,
       Value<int?> aprobarDesde,
+      Value<bool> adminAgregaVehiculos,
       Value<int> rowid,
     });
 typedef $EmpresasUpdateCompanionBuilder =
@@ -13588,6 +14529,7 @@ typedef $EmpresasUpdateCompanionBuilder =
       Value<String> nombre,
       Value<bool> comparteDesgaste,
       Value<int?> aprobarDesde,
+      Value<bool> adminAgregaVehiculos,
       Value<int> rowid,
     });
 
@@ -13616,6 +14558,11 @@ class $EmpresasFilterComposer extends Composer<_$BaseLocal, Empresas> {
 
   ColumnFilters<int> get aprobarDesde => $composableBuilder(
     column: $table.aprobarDesde,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get adminAgregaVehiculos => $composableBuilder(
+    column: $table.adminAgregaVehiculos,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -13647,6 +14594,11 @@ class $EmpresasOrderingComposer extends Composer<_$BaseLocal, Empresas> {
     column: $table.aprobarDesde,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get adminAgregaVehiculos => $composableBuilder(
+    column: $table.adminAgregaVehiculos,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $EmpresasAnnotationComposer extends Composer<_$BaseLocal, Empresas> {
@@ -13670,6 +14622,11 @@ class $EmpresasAnnotationComposer extends Composer<_$BaseLocal, Empresas> {
 
   GeneratedColumn<int> get aprobarDesde => $composableBuilder(
     column: $table.aprobarDesde,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get adminAgregaVehiculos => $composableBuilder(
+    column: $table.adminAgregaVehiculos,
     builder: (column) => column,
   );
 }
@@ -13706,12 +14663,14 @@ class $EmpresasTableManager
                 Value<String> nombre = const Value.absent(),
                 Value<bool> comparteDesgaste = const Value.absent(),
                 Value<int?> aprobarDesde = const Value.absent(),
+                Value<bool> adminAgregaVehiculos = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EmpresasCompanion(
                 id: id,
                 nombre: nombre,
                 comparteDesgaste: comparteDesgaste,
                 aprobarDesde: aprobarDesde,
+                adminAgregaVehiculos: adminAgregaVehiculos,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -13720,12 +14679,14 @@ class $EmpresasTableManager
                 required String nombre,
                 Value<bool> comparteDesgaste = const Value.absent(),
                 Value<int?> aprobarDesde = const Value.absent(),
+                Value<bool> adminAgregaVehiculos = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EmpresasCompanion.insert(
                 id: id,
                 nombre: nombre,
                 comparteDesgaste: comparteDesgaste,
                 aprobarDesde: aprobarDesde,
+                adminAgregaVehiculos: adminAgregaVehiculos,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -13764,6 +14725,7 @@ typedef $UsuariosCreateCompanionBuilder =
       Value<String?> correo,
       Value<String?> telefono,
       Value<String?> jefeId,
+      Value<bool> superusuario,
       Value<int> rowid,
     });
 typedef $UsuariosUpdateCompanionBuilder =
@@ -13775,6 +14737,7 @@ typedef $UsuariosUpdateCompanionBuilder =
       Value<String?> correo,
       Value<String?> telefono,
       Value<String?> jefeId,
+      Value<bool> superusuario,
       Value<int> rowid,
     });
 
@@ -13818,6 +14781,11 @@ class $UsuariosFilterComposer extends Composer<_$BaseLocal, Usuarios> {
 
   ColumnFilters<String> get jefeId => $composableBuilder(
     column: $table.jefeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get superusuario => $composableBuilder(
+    column: $table.superusuario,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -13864,6 +14832,11 @@ class $UsuariosOrderingComposer extends Composer<_$BaseLocal, Usuarios> {
     column: $table.jefeId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get superusuario => $composableBuilder(
+    column: $table.superusuario,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $UsuariosAnnotationComposer extends Composer<_$BaseLocal, Usuarios> {
@@ -13894,6 +14867,11 @@ class $UsuariosAnnotationComposer extends Composer<_$BaseLocal, Usuarios> {
 
   GeneratedColumn<String> get jefeId =>
       $composableBuilder(column: $table.jefeId, builder: (column) => column);
+
+  GeneratedColumn<bool> get superusuario => $composableBuilder(
+    column: $table.superusuario,
+    builder: (column) => column,
+  );
 }
 
 class $UsuariosTableManager
@@ -13931,6 +14909,7 @@ class $UsuariosTableManager
                 Value<String?> correo = const Value.absent(),
                 Value<String?> telefono = const Value.absent(),
                 Value<String?> jefeId = const Value.absent(),
+                Value<bool> superusuario = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => UsuariosCompanion(
                 id: id,
@@ -13940,6 +14919,7 @@ class $UsuariosTableManager
                 correo: correo,
                 telefono: telefono,
                 jefeId: jefeId,
+                superusuario: superusuario,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -13951,6 +14931,7 @@ class $UsuariosTableManager
                 Value<String?> correo = const Value.absent(),
                 Value<String?> telefono = const Value.absent(),
                 Value<String?> jefeId = const Value.absent(),
+                Value<bool> superusuario = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => UsuariosCompanion.insert(
                 id: id,
@@ -13960,6 +14941,7 @@ class $UsuariosTableManager
                 correo: correo,
                 telefono: telefono,
                 jefeId: jefeId,
+                superusuario: superusuario,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -19193,6 +20175,426 @@ typedef $GastosProcessedTableManager =
       Gasto,
       PrefetchHooks Function()
     >;
+typedef $InventariosCreateCompanionBuilder =
+    InventariosCompanion Function({
+      required String id,
+      required String contadoEn,
+      Value<String> lineas,
+      Value<String?> nota,
+      Value<String?> creadoPor,
+      Value<String?> anuladoPor,
+      Value<String?> motivoAnulacion,
+      Value<int> rowid,
+    });
+typedef $InventariosUpdateCompanionBuilder =
+    InventariosCompanion Function({
+      Value<String> id,
+      Value<String> contadoEn,
+      Value<String> lineas,
+      Value<String?> nota,
+      Value<String?> creadoPor,
+      Value<String?> anuladoPor,
+      Value<String?> motivoAnulacion,
+      Value<int> rowid,
+    });
+
+class $InventariosFilterComposer extends Composer<_$BaseLocal, Inventarios> {
+  $InventariosFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get contadoEn => $composableBuilder(
+    column: $table.contadoEn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lineas => $composableBuilder(
+    column: $table.lineas,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nota => $composableBuilder(
+    column: $table.nota,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get creadoPor => $composableBuilder(
+    column: $table.creadoPor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get anuladoPor => $composableBuilder(
+    column: $table.anuladoPor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get motivoAnulacion => $composableBuilder(
+    column: $table.motivoAnulacion,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $InventariosOrderingComposer extends Composer<_$BaseLocal, Inventarios> {
+  $InventariosOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get contadoEn => $composableBuilder(
+    column: $table.contadoEn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lineas => $composableBuilder(
+    column: $table.lineas,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nota => $composableBuilder(
+    column: $table.nota,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get creadoPor => $composableBuilder(
+    column: $table.creadoPor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get anuladoPor => $composableBuilder(
+    column: $table.anuladoPor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get motivoAnulacion => $composableBuilder(
+    column: $table.motivoAnulacion,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $InventariosAnnotationComposer
+    extends Composer<_$BaseLocal, Inventarios> {
+  $InventariosAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get contadoEn =>
+      $composableBuilder(column: $table.contadoEn, builder: (column) => column);
+
+  GeneratedColumn<String> get lineas =>
+      $composableBuilder(column: $table.lineas, builder: (column) => column);
+
+  GeneratedColumn<String> get nota =>
+      $composableBuilder(column: $table.nota, builder: (column) => column);
+
+  GeneratedColumn<String> get creadoPor =>
+      $composableBuilder(column: $table.creadoPor, builder: (column) => column);
+
+  GeneratedColumn<String> get anuladoPor => $composableBuilder(
+    column: $table.anuladoPor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get motivoAnulacion => $composableBuilder(
+    column: $table.motivoAnulacion,
+    builder: (column) => column,
+  );
+}
+
+class $InventariosTableManager
+    extends
+        RootTableManager<
+          _$BaseLocal,
+          Inventarios,
+          Inventario,
+          $InventariosFilterComposer,
+          $InventariosOrderingComposer,
+          $InventariosAnnotationComposer,
+          $InventariosCreateCompanionBuilder,
+          $InventariosUpdateCompanionBuilder,
+          (Inventario, BaseReferences<_$BaseLocal, Inventarios, Inventario>),
+          Inventario,
+          PrefetchHooks Function()
+        > {
+  $InventariosTableManager(_$BaseLocal db, Inventarios table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $InventariosFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $InventariosOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $InventariosAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> contadoEn = const Value.absent(),
+                Value<String> lineas = const Value.absent(),
+                Value<String?> nota = const Value.absent(),
+                Value<String?> creadoPor = const Value.absent(),
+                Value<String?> anuladoPor = const Value.absent(),
+                Value<String?> motivoAnulacion = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => InventariosCompanion(
+                id: id,
+                contadoEn: contadoEn,
+                lineas: lineas,
+                nota: nota,
+                creadoPor: creadoPor,
+                anuladoPor: anuladoPor,
+                motivoAnulacion: motivoAnulacion,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String contadoEn,
+                Value<String> lineas = const Value.absent(),
+                Value<String?> nota = const Value.absent(),
+                Value<String?> creadoPor = const Value.absent(),
+                Value<String?> anuladoPor = const Value.absent(),
+                Value<String?> motivoAnulacion = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => InventariosCompanion.insert(
+                id: id,
+                contadoEn: contadoEn,
+                lineas: lineas,
+                nota: nota,
+                creadoPor: creadoPor,
+                anuladoPor: anuladoPor,
+                motivoAnulacion: motivoAnulacion,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<Inventarios, Inventario>(table),
+                  BaseReferences<_$BaseLocal, Inventarios, Inventario>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $InventariosProcessedTableManager =
+    ProcessedTableManager<
+      _$BaseLocal,
+      Inventarios,
+      Inventario,
+      $InventariosFilterComposer,
+      $InventariosOrderingComposer,
+      $InventariosAnnotationComposer,
+      $InventariosCreateCompanionBuilder,
+      $InventariosUpdateCompanionBuilder,
+      (Inventario, BaseReferences<_$BaseLocal, Inventarios, Inventario>),
+      Inventario,
+      PrefetchHooks Function()
+    >;
+typedef $ConteoCreateCompanionBuilder =
+    ConteoCompanion Function({
+      required String linea,
+      required int contada,
+      Value<String?> motivo,
+      Value<String> faltan,
+      Value<int> rowid,
+    });
+typedef $ConteoUpdateCompanionBuilder =
+    ConteoCompanion Function({
+      Value<String> linea,
+      Value<int> contada,
+      Value<String?> motivo,
+      Value<String> faltan,
+      Value<int> rowid,
+    });
+
+class $ConteoFilterComposer extends Composer<_$BaseLocal, Conteo> {
+  $ConteoFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get linea => $composableBuilder(
+    column: $table.linea,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get contada => $composableBuilder(
+    column: $table.contada,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get motivo => $composableBuilder(
+    column: $table.motivo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get faltan => $composableBuilder(
+    column: $table.faltan,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $ConteoOrderingComposer extends Composer<_$BaseLocal, Conteo> {
+  $ConteoOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get linea => $composableBuilder(
+    column: $table.linea,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get contada => $composableBuilder(
+    column: $table.contada,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get motivo => $composableBuilder(
+    column: $table.motivo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get faltan => $composableBuilder(
+    column: $table.faltan,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $ConteoAnnotationComposer extends Composer<_$BaseLocal, Conteo> {
+  $ConteoAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get linea =>
+      $composableBuilder(column: $table.linea, builder: (column) => column);
+
+  GeneratedColumn<int> get contada =>
+      $composableBuilder(column: $table.contada, builder: (column) => column);
+
+  GeneratedColumn<String> get motivo =>
+      $composableBuilder(column: $table.motivo, builder: (column) => column);
+
+  GeneratedColumn<String> get faltan =>
+      $composableBuilder(column: $table.faltan, builder: (column) => column);
+}
+
+class $ConteoTableManager
+    extends
+        RootTableManager<
+          _$BaseLocal,
+          Conteo,
+          ConteoData,
+          $ConteoFilterComposer,
+          $ConteoOrderingComposer,
+          $ConteoAnnotationComposer,
+          $ConteoCreateCompanionBuilder,
+          $ConteoUpdateCompanionBuilder,
+          (ConteoData, BaseReferences<_$BaseLocal, Conteo, ConteoData>),
+          ConteoData,
+          PrefetchHooks Function()
+        > {
+  $ConteoTableManager(_$BaseLocal db, Conteo table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $ConteoFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $ConteoOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $ConteoAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> linea = const Value.absent(),
+                Value<int> contada = const Value.absent(),
+                Value<String?> motivo = const Value.absent(),
+                Value<String> faltan = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ConteoCompanion(
+                linea: linea,
+                contada: contada,
+                motivo: motivo,
+                faltan: faltan,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String linea,
+                required int contada,
+                Value<String?> motivo = const Value.absent(),
+                Value<String> faltan = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ConteoCompanion.insert(
+                linea: linea,
+                contada: contada,
+                motivo: motivo,
+                faltan: faltan,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<Conteo, ConteoData>(table),
+                  BaseReferences<_$BaseLocal, Conteo, ConteoData>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $ConteoProcessedTableManager =
+    ProcessedTableManager<
+      _$BaseLocal,
+      Conteo,
+      ConteoData,
+      $ConteoFilterComposer,
+      $ConteoOrderingComposer,
+      $ConteoAnnotationComposer,
+      $ConteoCreateCompanionBuilder,
+      $ConteoUpdateCompanionBuilder,
+      (ConteoData, BaseReferences<_$BaseLocal, Conteo, ConteoData>),
+      ConteoData,
+      PrefetchHooks Function()
+    >;
 typedef $OutboxCreateCompanionBuilder =
     OutboxCompanion Function({
       Value<int> n,
@@ -20021,6 +21423,9 @@ class $BaseLocalManager {
   $SolicitudesTableManager get solicitudes =>
       $SolicitudesTableManager(_db, _db.solicitudes);
   $GastosTableManager get gastos => $GastosTableManager(_db, _db.gastos);
+  $InventariosTableManager get inventarios =>
+      $InventariosTableManager(_db, _db.inventarios);
+  $ConteoTableManager get conteo => $ConteoTableManager(_db, _db.conteo);
   $OutboxTableManager get outbox => $OutboxTableManager(_db, _db.outbox);
   $FotosPendientesTableManager get fotosPendientes =>
       $FotosPendientesTableManager(_db, _db.fotosPendientes);
@@ -20603,6 +22008,46 @@ class InventarioResult {
     this.minimoBodega,
     required this.hay,
     required this.costo,
+  });
+}
+
+class EnBodegaResult {
+  final String id;
+  final String tipoPiezaId;
+  final String clase;
+  final String? codigo;
+  final String? marca;
+  final String? referencia;
+  final double? costoCop;
+  EnBodegaResult({
+    required this.id,
+    required this.tipoPiezaId,
+    required this.clase,
+    this.codigo,
+    this.marca,
+    this.referencia,
+    this.costoCop,
+  });
+}
+
+class LosInventariosResult {
+  final String id;
+  final String contadoEn;
+  final String lineas;
+  final String? nota;
+  final String? creadoPor;
+  final String? anuladoPor;
+  final String? motivoAnulacion;
+  final String? quien;
+  LosInventariosResult({
+    required this.id,
+    required this.contadoEn,
+    required this.lineas,
+    this.nota,
+    this.creadoPor,
+    this.anuladoPor,
+    this.motivoAnulacion,
+    this.quien,
   });
 }
 

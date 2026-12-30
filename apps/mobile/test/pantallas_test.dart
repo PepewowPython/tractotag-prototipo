@@ -110,6 +110,14 @@ class _Linea implements EnLinea {
   @override
   Future<void> aprobarDesde(int? valor) => _pedir('aprobar desde', {'valor': valor});
 
+  @override
+  Future<void> permitirVehiculos(bool si) => _pedir('vehiculos', {'si': si});
+  @override
+  Future<String> inventario(String id, Map<String, Object?> opciones) async {
+    await _pedir('inventario', opciones);
+    return 'https://ejemplo/inventario';
+  }
+
   List<PaginaDeHechos> hechos = const [];
   @override
   Future<PaginaDeHechos> bitacora({String? pagina}) async {
@@ -1771,6 +1779,168 @@ void main() {
     expect({for (final p in piezas) p.grupo}, hasLength(1));
   });
 
+  probar('inventario: se cuenta sin señal, lo que falta sale de bodega, se descarga y se anula', (t) async {
+    final linea = _Linea((_) async {});
+    final base = await abrir(
+      t,
+      sesion: _admin,
+      linea: linea,
+      antes: (b) => b.aplicarPagina(
+        {
+          'piezas': [
+            for (final (n, costo) in [(1, 900000), (2, 1000000), (3, 1100000)])
+              {
+                'id': 'b$n',
+                'tipo_pieza_id': 'tl',
+                'codigo': 'BO-$n',
+                'marca': 'Marca C',
+                'estado': 'en_bodega',
+                'costo_cop': costo,
+                'fecha_compra': '2026-11-0$n',
+              },
+          ],
+        },
+        9,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    Finder en(String clave, Finder f) => find.descendant(of: find.byKey(Key('conteo-$clave')), matching: f);
+    const b = 'tl|MARCA B|';
+    const c = 'tl|MARCA C|';
+    Future<void> tocar(Finder f) async {
+      await t.ensureVisible(f);
+      await _asentar(t);
+      await t.tap(f);
+      await _asentar(t);
+    }
+
+    await t.tap(find.text('Repuestos'));
+    await _asentar(t);
+    await tocarFuera(t, 'Bodega y mínimos');
+    await _asentar(t);
+    await tocar(find.text('Hacer inventario'));
+    expect(find.text('0 de 2 contados'), findsOneWidget);
+    await tocar(find.text('Terminar inventario'));
+    expect(find.text('Falta contarlo'), findsNWidgets(2));
+    await tocar(en(b, find.text('Están todos')));
+
+    await tocar(en(c, find.text('Contar')));
+    await t.enterText(find.byKey(const Key('cuantos')), '2');
+    await _asentar(t);
+    await tocar(find.text('Guardar'));
+    expect(en(c, find.text('Falta 1')), findsOneWidget);
+    expect(en(c, find.text('Marque cuáles faltan')), findsOneWidget);
+    await tocar(en(c, find.text('BO-1')));
+    await tocar(en(c, find.text('BO-2'))); // solo falta uno: queda el último que se marcó
+    expect(en(c, find.text('Elija qué pasó')), findsOneWidget);
+    await tocar(en(c, find.text('Se perdió')));
+    expect(find.text('Elija qué pasó'), findsNothing);
+    await t.drag(find.byType(ListView).last, const Offset(0, 1500));
+    await _asentar(t);
+    expect(find.text('2 de 2 contados'), findsOneWidget);
+    await captura(t, 'inventario-contar');
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+
+    // A la mitad se puede salir: lo contado sigue ahí.
+    await t.tap(find.byType(BackButton).last);
+    await _asentar(t);
+    await tocar(find.text('Hacer inventario'));
+    expect(find.text('2 de 2 contados'), findsOneWidget);
+    await tocar(find.text('Terminar inventario'));
+    await tocar(find.text('Terminar'));
+
+    final enviado = (await cola(t, base)).single;
+    expect((enviado.tabla, enviado.operacion), ('inventarios', 'insert'));
+    final lineas = (jsonDecode(enviado.datos) as Map)['lineas'] as List;
+    expect(lineas, hasLength(2));
+    expect(
+      lineas.last,
+      allOf(
+        containsPair('esperada', 3),
+        containsPair('contada', 2),
+        containsPair('valor', 2000000),
+        containsPair('motivo', 'Se perdió'),
+        containsPair('faltan', ['b2']),
+      ),
+    );
+    final quedan = (await t.runAsync(() => base.enBodega().get()))!;
+    expect({for (final p in quedan) p.id}, {'ll2', 'b1', 'b3'});
+    expect((await t.runAsync(() => base.select(base.conteo).get())), isEmpty);
+    expect(find.text('Debía haber 3 y había 2'), findsOneWidget);
+    await captura(t, 'inventario-hecho');
+
+    await tocar(find.text('PDF'));
+    expect(linea.pedidos.last.$1, 'inventario');
+    expect(linea.abiertos, ['https://ejemplo/inventario']);
+    await tocar(find.text('Anular inventario'));
+    await t.enterText(find.byKey(const Key('texto')), 'Estaba en otro estante');
+    await _asentar(t);
+    await tocar(find.text('Anular').last);
+    expect((await cola(t, base)).last.datos, '{"motivo_anulacion":"Estaba en otro estante"}');
+    expect(find.text('Anulado: Estaba en otro estante'), findsOneWidget);
+    await t.tap(find.byType(BackButton).last);
+    await _asentar(t);
+    await tocar(find.text('Inventarios anteriores'));
+    await captura(t, 'inventarios');
+    expect(find.text('Anulado: Estaba en otro estante'), findsOneWidget);
+  });
+
+  // RF-64
+  Future<void> Function(BaseLocal) empresa({required String superusuario, required bool permite}) =>
+      (b) => b.aplicarPagina(
+        {
+          'empresas': [
+            {'id': 'e', 'nombre': 'Transportes Demo', 'admin_agrega_vehiculos': permite},
+          ],
+          'usuarios': [
+            {
+              'id': _admin.usuarioId,
+              'nombre': _admin.nombre,
+              'rol': 'administrador',
+              'activo': true,
+              'superusuario': superusuario == _admin.usuarioId,
+            },
+            {'id': 'otra', 'nombre': 'Luz Marina', 'rol': 'administrador', 'activo': true, 'superusuario': superusuario == 'otra'},
+          ],
+        },
+        9,
+        ultima: true,
+        dispositivoId: 'd1',
+      );
+
+  probar('superusuario: decide si los administradores agregan vehículos, y a él nada se lo impide', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(
+      t,
+      sesion: _admin,
+      linea: linea,
+      antes: empresa(superusuario: _admin.usuarioId, permite: false),
+    );
+    expect(find.byTooltip('Registrar vehículo'), findsOneWidget);
+    await _ir(t, '/usuarios');
+    await captura(t, 'superusuario');
+    expect(t.widget<SwitchListTile>(find.byKey(const Key('admin-agrega'))).value, isFalse);
+    await t.tap(find.byKey(const Key('admin-agrega')));
+    await _asentar(t);
+    expect(linea.pedidos.single.$1, 'vehiculos');
+    expect(linea.pedidos.single.$2, {'si': true});
+  });
+
+  probar('superusuario: el administrador sin permiso no ve cómo agregar vehículos ni le edita la cuenta', (t) async {
+    await abrir(
+      t,
+      sesion: _admin,
+      antes: empresa(superusuario: 'otra', permite: false),
+    );
+    expect(find.byTooltip('Registrar vehículo'), findsNothing);
+    await _ir(t, '/usuarios');
+    expect(find.byKey(const Key('admin-agrega')), findsNothing);
+    await t.tap(find.text('Luz Marina'));
+    await _asentar(t);
+    expect(find.text('Editar usuario'), findsNothing);
+  });
+
   probar('fuera de servicio: se marca con el motivo, se ve en Flota y vuelve', (t) async {
     final base = await abrir(t, sesion: _admin, antes: paraAdministrar);
     await t.tap(find.text('TTA 001'));
@@ -3232,4 +3402,10 @@ class _ApiGoogle extends ClienteApi {
     recibido = quien.token;
     throw const ErrorApi(404, 'ana@gmail.com no está registrado.');
   }
+}
+
+/// Abre una pantalla por su dirección, sin recorrer el menú.
+Future<void> _ir(WidgetTester t, String ruta) async {
+  GoRouter.of(t.element(find.byType(Scaffold).first)).push(ruta).ignore();
+  await _asentar(t);
 }

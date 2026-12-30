@@ -28,10 +28,14 @@ Map<String, (String, String)> get _acciones => {
   'documentos': (tr('Agregó un papel'), tr('Cambió un papel')),
   'solicitudes': (tr('Pidió una compra'), tr('Respondió una compra')),
   'gastos': (tr('Anotó un gasto'), tr('Anuló un gasto')),
+  'inventarios': (tr('Hizo el inventario'), tr('Anuló un inventario')),
+  'empresas': (tr('Creó la empresa'), tr('Cambió la empresa')),
 };
 
 Map<String, String> get _campos => {
   'activo': tr('Activo'),
+  'admin_agrega_vehiculos': tr('Los administradores pueden agregar vehículos'),
+  'superusuario': tr('Superusuario'),
   'anio': tr('Año'),
   'asignada_a': tr('Asignada a'),
   'cantidad': tr('Cantidad'),

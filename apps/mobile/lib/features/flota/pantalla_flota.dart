@@ -51,7 +51,7 @@ class PantallaFlota extends ConsumerWidget {
                             style: textos.headlineLarge,
                           ),
                         ),
-                        if (ref.watch(sesionProvider)?.editaFlota ?? false)
+                        if (ref.watch(agregaVehiculosProvider))
                           IconButton.filled(
                             tooltip: tr('Registrar vehículo'),
                             constraints: const BoxConstraints.tightFor(width: Medidas.tactil, height: Medidas.tactil),
@@ -111,7 +111,7 @@ class _Vacia extends ConsumerWidget {
         conductor
             ? tr('Todavía no tiene un vehículo a cargo. Pida al jefe de taller que se lo asigne.')
             : tr('Todavía no hay vehículos registrados en la empresa.'),
-        accion: ref.watch(sesionProvider)?.editaFlota ?? false
+        accion: ref.watch(agregaVehiculosProvider)
             ? TextButton(onPressed: () => context.push('/vehiculo-nuevo'), child: Text(tr('Registrar el primero')))
             : null,
       );

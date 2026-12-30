@@ -1,5 +1,6 @@
 // La versión de demostración: sin servidor, con la flota del paquete y los efectos que normalmente hace la base.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -11,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tractotag/app/proveedores.dart';
 import 'package:tractotag/core/db/base_local.dart';
+import 'package:tractotag/core/domain/inventario.dart';
 import 'package:tractotag/core/domain/vencimientos.dart';
 import 'package:tractotag/core/sync/motor_sync.dart';
 import 'package:tractotag/demo/demo.dart';
@@ -56,6 +58,34 @@ void main() {
       await e.motor.sincronizar();
       expect(await e.base.cola().get(), isEmpty);
     }
+
+    test('inventario: lo que falta sale de bodega y vuelve al anularlo', () async {
+      final r = renglones(await e.base.enBodega().get()).firstWhere((r) => r.conCodigo.isNotEmpty);
+      final falta = r.conCodigo.first.id;
+      final linea = LineaContada.de(r, ConteoData(linea: r.clave, contada: r.esperada - 1, motivo: 'Otro', faltan: jsonEncode([falta])));
+      final id = nuevoId();
+      await e.base.guardar(
+        [
+          CambioLocal('inventarios', 'insert', id, {
+            'contado_en': DateTime.now().toUtc().toIso8601String(),
+            'lineas': [linea.json],
+          }),
+        ],
+        titulo: 't',
+        detalle: '',
+        soloAqui: [
+          CambioLocal('piezas', 'update', falta, const {'estado': 'desechada'}),
+        ],
+      );
+      await e.motor.sincronizar();
+      Future<bool> esta() async => (await e.base.enBodega().get()).any((p) => p.id == falta);
+      expect(await esta(), isFalse);
+      await guardar([
+        CambioLocal('inventarios', 'anular', id, {'motivo_anulacion': 'Mal contado'}),
+      ]);
+      expect(await esta(), isTrue);
+      expect((await e.base.losInventarios().get()).single.motivoAnulacion, 'Mal contado');
+    });
 
     test('la flota trae vencidas, próximas y al día, sin importar en qué fecha se abra', () async {
       for (final dias in [0, 400]) {

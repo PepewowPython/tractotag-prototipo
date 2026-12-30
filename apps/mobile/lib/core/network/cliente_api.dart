@@ -146,6 +146,9 @@ class ClienteApi implements ApiSync {
   /// Las compras de menos de este valor se aprueban solas. null: todas esperan al administrador.
   Future<void> aprobarDesde(int? valor) => _conSesion('PATCH', '/empresa', cuerpo: {'aprobar_desde': valor});
 
+  /// Si los demás administradores pueden agregar vehículos. Solo lo cambia el superusuario (RF-64).
+  Future<void> permitirVehiculos(bool si) => _conSesion('PATCH', '/empresa', cuerpo: {'admin_agrega_vehiculos': si});
+
   Future<PaginaDeHechos> bitacora({String? pagina}) async {
     final r = await _conSesion('GET', '/bitacora${pagina == null ? '' : '?pagina=$pagina'}');
     return (

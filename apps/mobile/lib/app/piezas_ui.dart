@@ -145,7 +145,6 @@ class CampoPlaca extends StatelessWidget {
   );
 }
 
-/// Opción que se marca: un filtro o una respuesta.
 /// Botones en una sola fila que se desliza de lado: lo que importa de la pantalla es la lista de abajo.
 class FilaDeslizante extends StatelessWidget {
   const FilaDeslizante(this.hijos, {super.key});
@@ -159,6 +158,7 @@ class FilaDeslizante extends StatelessWidget {
   );
 }
 
+/// Opción que se marca: un filtro o una respuesta.
 class Pildora extends StatelessWidget {
   const Pildora(this.texto, {required this.elegida, required this.alTocar, super.key});
   final String texto;

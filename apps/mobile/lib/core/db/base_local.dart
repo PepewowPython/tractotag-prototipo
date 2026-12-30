@@ -62,10 +62,10 @@ class BaseLocal extends _$BaseLocal {
     );
   }
 
-  static const _propias = {'outbox', 'estado_sync', 'fotos_pendientes', 'avisados'};
+  static const _propias = {'outbox', 'estado_sync', 'fotos_pendientes', 'avisados', 'conteo'};
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -118,6 +118,14 @@ class BaseLocal extends _$BaseLocal {
         }
         await delete(estadoSync).go();
       }
+      // 10: inventarios y superusuario. También se descarga todo otra vez: la versión anterior dejó pasar esas columnas.
+      if (desde < 10) {
+        await m.createTable(inventarios);
+        await m.createTable(conteo);
+        await m.addColumn(empresas, empresas.adminAgregaVehiculos);
+        await m.addColumn(usuarios, usuarios.superusuario);
+        await delete(estadoSync).go();
+      }
     },
   );
 
@@ -127,13 +135,18 @@ class BaseLocal extends _$BaseLocal {
   };
 
   /// Guarda en el celular y en la cola, todo o nada. [fotos] se adjuntan al registro [fotosDe], que va en [cambios].
+  /// [soloAqui] son efectos que hará el servidor al recibir los cambios: se ven ya en el celular, pero no se envían.
   Future<void> guardar(
     List<CambioLocal> cambios, {
     required String titulo,
     required String detalle,
     List<FotoTomada> fotos = const [],
     (String, String)? fotosDe,
+    List<CambioLocal> soloAqui = const [],
   }) => transaction(() async {
+    for (final c in soloAqui) {
+      await _cambiar(c.tabla, c.id, c.datos);
+    }
     if (fotos.isNotEmpty) {
       final (columna, registro) = fotosDe!;
       cambios = [...cambios];
@@ -211,6 +224,8 @@ class BaseLocal extends _$BaseLocal {
           updates: {t},
           updateKind: UpdateKind.delete,
         );
+        // Los repuestos que ese inventario sacó de bodega siguen allá.
+        if (c.tabla == 'inventarios') await delete(estadoSync).go();
       } else {
         // El celular muestra un cambio que el servidor no hizo: se descarga todo otra vez para corregirlo.
         await delete(estadoSync).go();

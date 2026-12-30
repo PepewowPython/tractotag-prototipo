@@ -197,6 +197,9 @@ class _FormularioVehiculoState extends ConsumerState<FormularioVehiculo> {
   }
 
   Future<void> _reactivar() async {
+    if (!ref.read(agregaVehiculosProvider)) {
+      return _fallar(tr('El superusuario de su empresa no permite que los administradores agreguen vehículos'));
+    }
     final espacio = await ref.read(espacioProvider.future);
     await _enviar(espacio, _deBaja!, {'activo': true}, tr('Volver a activar'), _placa.text);
     _salir(tr('{0} volvió a la flota', [placa(_placa.text)]));

@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import '../app/proveedores.dart';
 import '../core/domain/administracion.dart';
 import '../core/domain/cuenta.dart';
+import '../core/domain/inventario.dart';
 import '../core/db/base_local.dart';
 import '../core/domain/plantilla.dart';
 import '../core/domain/vehiculo.dart';
@@ -104,6 +105,7 @@ Map<String, Object?> datosDemo(Uint8List comprimido, DateTime hoy) {
             for (final MapEntry(:key, :value) in (f as Map<String, dynamic>).entries) key: correr(value),
             // CAM-19: una clase con pocas existencias y un vehículo parado.
             if (tabla == 'tipos_pieza' && f['codigo'] == 'FIL-ACE') 'minimo_bodega': 6,
+            if (tabla == 'usuarios' && f['id'] == personasDemo[3].$1.usuarioId) 'superusuario': true, // CAM-24
             if (tabla == 'vehiculos' && f['placa'] == 'BSA310') ...{
               'parado_desde': _dia(dia(hoy).subtract(const Duration(days: 4))),
               'parado_motivo': 'Espera repuesto del embrague',
@@ -255,6 +257,19 @@ class ApiDemo implements ApiSync {
               _base.solicitudes,
             )..where((x) => x.id.equals(id))).write(const SolicitudesCompanion(estado: Value('aprobada')));
           }
+        case ('inventarios', 'anular'):
+          // Como tt.aplicar_inventario: lo que faltaba vuelve a bodega, salvo que otro inventario también lo eche de menos.
+          final todos = await _base.losInventarios().get();
+          Set<String> faltan(bool Function(LosInventariosResult) de) => {
+            for (final i in todos)
+              if (de(i))
+                for (final l in LineaContada.leer(i.lineas)) ...l.faltan,
+          };
+          final vuelven = faltan((i) => i.id == id).difference(faltan((i) => i.id != id && i.anuladoPor == null));
+          (efectos['piezas'] ??= []).addAll([
+            for (final p in await _base.select(_base.piezas).get())
+              if (vuelven.contains(p.id) && p.estado == 'desechada') {'id': p.id, 'tipo_pieza_id': p.tipoPiezaId, 'estado': 'en_bodega'},
+          ]);
         case ('plantillas_tarea', 'insert'):
           (efectos['tareas_programadas'] ??= []).addAll(await _enLaFlota(id));
       }
@@ -585,6 +600,17 @@ class EnLineaDemo implements EnLinea {
   }
 
   @override
+  Future<void> permitirVehiculos(bool si) async {
+    final base = (await _espacio()).base;
+    final e = await base.select(base.empresas).getSingle();
+    await _escribir({
+      'empresas': [
+        {'id': e.id, 'nombre': e.nombre, 'admin_agrega_vehiculos': si},
+      ],
+    });
+  }
+
+  @override
   Future<PaginaDeHechos> bitacora({String? pagina}) async {
     _exigirSenal();
     final tecnicos = {for (final t in await (await _espacio()).base.tecnicos().get()) t.nombre};
@@ -637,6 +663,9 @@ class EnLineaDemo implements EnLinea {
   @override
   Future<String> compras(Map<String, Object?> opciones) async =>
       throw const ErrorApi(400, 'En la demostración no se descargan archivos: el PDF y el Excel los arma el servidor.');
+
+  @override
+  Future<String> inventario(String id, Map<String, Object?> opciones) => compras(opciones);
 
   @override
   Future<String> costos(Map<String, Object?> opciones) async =>

@@ -2,10 +2,11 @@
 -- Las fechas con hora se guardan en UTC (ISO 8601), para poder ordenarlas como texto.
 -- No hay llaves foráneas: las páginas del pull pueden traer un hijo antes que su padre.
 
-CREATE TABLE empresas (id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, comparte_desgaste BOOLEAN NOT NULL DEFAULT 0, aprobar_desde INTEGER);
+CREATE TABLE empresas (id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, comparte_desgaste BOOLEAN NOT NULL DEFAULT 0, aprobar_desde INTEGER,
+  admin_agrega_vehiculos BOOLEAN NOT NULL DEFAULT 1);
 CREATE TABLE usuarios (
   id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, rol TEXT NOT NULL, activo BOOLEAN NOT NULL DEFAULT 1,
-  correo TEXT, telefono TEXT, jefe_id TEXT
+  correo TEXT, telefono TEXT, jefe_id TEXT, superusuario BOOLEAN NOT NULL DEFAULT 0
 );
 CREATE TABLE vehiculos (
   id TEXT NOT NULL PRIMARY KEY, tipo TEXT NOT NULL, placa TEXT NOT NULL, marca TEXT, modelo TEXT, anio INTEGER, vin TEXT,
@@ -89,6 +90,14 @@ CREATE TABLE gastos (
   id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT, categoria TEXT NOT NULL, descripcion TEXT, valor_cop INTEGER NOT NULL, fecha TEXT NOT NULL,
   proveedor TEXT, factura TEXT, anulado_por TEXT, motivo_anulacion TEXT
 );
+
+-- Un inventario terminado (RF-63). lineas: lista JSON, como en PostgreSQL.
+CREATE TABLE inventarios (
+  id TEXT NOT NULL PRIMARY KEY, contado_en TEXT NOT NULL, lineas TEXT NOT NULL DEFAULT '[]', nota TEXT, creado_por TEXT,
+  anulado_por TEXT, motivo_anulacion TEXT
+);
+-- El inventario que se está haciendo en este celular. No se envía hasta terminarlo. faltan: lista JSON de ids de pieza.
+CREATE TABLE conteo (linea TEXT NOT NULL PRIMARY KEY, contada INTEGER NOT NULL, motivo TEXT, faltan TEXT NOT NULL DEFAULT '[]');
 
 -- Cola de envío. Los cambios con el mismo grupo se guardaron juntos y viajan en el mismo lote (RN-08).
 CREATE TABLE outbox (
@@ -265,6 +274,13 @@ inventario: SELECT tp.id, tp.nombre, tp.minimo_bodega, count(p.id) AS hay, coale
   FROM tipos_pieza tp LEFT JOIN piezas p ON p.tipo_pieza_id = tp.id AND p.estado = 'en_bodega'
     AND NOT EXISTS (SELECT 1 FROM instalaciones i WHERE i.pieza_id = p.id AND i.hasta IS NULL)
   WHERE tp.activo GROUP BY tp.id HAVING hay > 0 OR tp.minimo_bodega IS NOT NULL ORDER BY tp.nombre;
+
+-- Pieza por pieza, lo que un inventario debería encontrar. Primero las más viejas.
+enBodega: SELECT p.id, p.tipo_pieza_id, tp.nombre AS clase, p.codigo, p.marca, p.referencia, p.costo_cop
+  FROM piezas p INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id
+  WHERE p.estado = 'en_bodega' AND NOT EXISTS (SELECT 1 FROM instalaciones i WHERE i.pieza_id = p.id AND i.hasta IS NULL)
+  ORDER BY tp.nombre, p.marca, p.referencia, p.fecha_compra, p.id;
+losInventarios: SELECT i.*, u.nombre AS quien FROM inventarios i LEFT JOIN usuarios u ON u.id = i.creado_por ORDER BY i.contado_en DESC;
 
 fotosPorSubir: SELECT id, error FROM fotos_pendientes;
 -- La fila va primero: mientras siga en la cola, el servidor no conoce la foto.

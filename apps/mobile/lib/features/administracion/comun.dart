@@ -18,10 +18,11 @@ Future<void> guardarYAvisar(
   required String titulo,
   required String detalle,
   required String aviso,
+  List<CambioLocal> soloAqui = const [],
 }) async {
   final mensajes = ScaffoldMessenger.of(context);
   final espacio = await ref.read(espacioProvider.future);
-  await espacio.base.guardar(cambios, titulo: titulo, detalle: detalle);
+  await espacio.base.guardar(cambios, titulo: titulo, detalle: detalle, soloAqui: soloAqui);
   espacio.motor.sincronizar().ignore();
   mensajes.showSnackBar(SnackBar(content: Text(aviso)));
 }

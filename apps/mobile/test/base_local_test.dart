@@ -4,6 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sql;
 import 'package:tractotag/core/db/base_local.dart';
 
+/// Lo que agregó la versión 10.
+const _diez = [
+  'DROP TABLE inventarios',
+  'DROP TABLE conteo',
+  'ALTER TABLE empresas DROP COLUMN admin_agrega_vehiculos',
+  'ALTER TABLE usuarios DROP COLUMN superusuario',
+];
+
 void main() {
   test('la base queda cifrada y solo abre con su llave', () async {
     final dir = Directory.systemTemp.createTempSync('tractotag');
@@ -50,6 +58,7 @@ void main() {
       detalle: 'd',
     );
     for (final sql in [
+      ..._diez,
       'DROP TABLE avisados',
       'DROP TABLE precios_repuesto',
       'ALTER TABLE piezas DROP COLUMN factura',
@@ -89,9 +98,11 @@ void main() {
   });
 
   // La 8 salió de dos ramas con cosas distintas: la demo publicada no tiene la lista de precios, y la otra no tiene lo del administrador.
-  for (final (nombre, quitar) in [
-    ('la demo publicada', ['DROP TABLE precios_repuesto', 'ALTER TABLE piezas DROP COLUMN factura']),
+  for (final (version, nombre, quitar) in [
+    (9, 'la 0.5.1', const <String>[]),
+    (8, 'la demo publicada', ['DROP TABLE precios_repuesto', 'ALTER TABLE piezas DROP COLUMN factura']),
     (
+      8,
       'la rama de precios',
       [
         'DROP TABLE documentos',
@@ -105,7 +116,7 @@ void main() {
       ],
     ),
   ]) {
-    test('pasa de la versión 8 de $nombre a la 9 sin perder lo que falta enviar', () async {
+    test('pasa de la versión $version de $nombre a la actual sin perder lo que falta enviar', () async {
       final dir = Directory.systemTemp.createTempSync('tractotag');
       addTearDown(() => dir.deleteSync(recursive: true));
       final archivo = File('${dir.path}/ocho.db');
@@ -118,7 +129,7 @@ void main() {
         titulo: 'x',
         detalle: 'y',
       );
-      for (final sql in [...quitar, 'PRAGMA user_version = 8']) {
+      for (final sql in [..._diez, ...quitar, 'PRAGMA user_version = $version']) {
         await base.customStatement(sql);
       }
       await base.close();
@@ -127,9 +138,12 @@ void main() {
       expect((await base.select(base.piezas).getSingle()).factura, isNull);
       expect(await base.listaPrecios().get(), isEmpty);
       expect(await base.select(base.gastos).get(), isEmpty);
+      expect(await base.losInventarios().get(), isEmpty);
+      expect(await base.select(base.conteo).get(), isEmpty);
+      expect(await base.select(base.estadoSync).get(), isEmpty, reason: 'descarga todo otra vez');
       await base
           .customSelect(
-            'SELECT e.aprobar_desde, v.parado_desde, v.parado_motivo, t.minimo_bodega, u.jefe_id FROM empresas e, vehiculos v, tipos_pieza t, usuarios u',
+            'SELECT e.aprobar_desde, v.parado_desde, v.parado_motivo, t.minimo_bodega, u.jefe_id, u.superusuario, e.admin_agrega_vehiculos FROM empresas e, vehiculos v, tipos_pieza t, usuarios u',
           )
           .get();
       await base.close();

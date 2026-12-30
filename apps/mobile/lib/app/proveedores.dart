@@ -215,8 +215,12 @@ class EnLinea {
 
   /// Los repuestos comprados, con factura y NIT, para el contador (RF-62).
   Future<String> compras(Map<String, Object?> opciones) => _api.reporte('compras', opciones);
+
+  /// Un inventario terminado, para firmarlo o entregarlo al contador (RF-63).
+  Future<String> inventario(String id, Map<String, Object?> opciones) => _api.reporte('inventario/$id', opciones);
   Future<void> compartirDesgaste(bool comparte) => _api.compartirDesgaste(comparte);
   Future<void> aprobarDesde(int? valor) => _api.aprobarDesde(valor);
+  Future<void> permitirVehiculos(bool si) => _api.permitirVehiculos(si);
   Future<PaginaDeHechos> bitacora({String? pagina}) => _api.bitacora(pagina: pagina);
 
   Future<void> registrar(Map<String, Object?> datos) => _api.registrar(datos);
@@ -321,10 +325,28 @@ final comprasProvider = _consulta((b) => b.compras().watch());
 final gastosProvider = _consulta((b) => b.pagos().watch());
 final repuestosPuestosProvider = _consulta((b) => b.repuestosPuestos().watch());
 final inventarioProvider = _consulta((b) => b.inventario().watch());
+final enBodegaProvider = _consulta((b) => b.enBodega().watch());
+final inventariosProvider = _consulta((b) => b.losInventarios().watch());
+final conteoProvider = _consulta((b) => b.select(b.conteo).watch());
 final novedadesAbiertasProvider = _consulta((b) => b.novedadesAbiertas().watch());
 
 /// Desde qué valor una compra necesita aprobación. null: todas.
 final aprobarDesdeProvider = _consulta((b) => b.select(b.empresas).watch().map((l) => l.firstOrNull?.aprobarDesde));
+
+/// Si el superusuario deja que los demás administradores agreguen vehículos (RF-64).
+final adminAgregaVehiculosProvider = _consulta((b) => b.select(b.empresas).watch().map((l) => l.firstOrNull?.adminAgregaVehiculos ?? true));
+
+final soySuperusuarioProvider = Provider<bool>((ref) {
+  final yo = ref.watch(sesionProvider.select((s) => s?.usuarioId));
+  return ref.watch(usuariosProvider).value?.any((u) => u.id == yo && u.superusuario) ?? false;
+});
+
+/// Registrar un vehículo o reactivar uno dado de baja. La base vuelve a comprobarlo (RN-25).
+final agregaVehiculosProvider = Provider<bool>((ref) {
+  final s = ref.watch(sesionProvider);
+  if (s == null || !s.editaFlota) return false;
+  return !s.esAdministrador || (ref.watch(adminAgregaVehiculosProvider).value ?? true) || ref.watch(soySuperusuarioProvider);
+});
 
 final resumenRepuestosProvider = _consulta((b) => b.resumenRepuestos().watch());
 final duracionProvider = _consulta((b) => b.duracionPorMarca().watch());
