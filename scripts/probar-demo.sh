@@ -84,14 +84,14 @@ tocar 'Simular que no hay señal'
 for _ in $(seq 20); do pantalla && ! grep -q '1 por enviar' "$SALIDA/pantalla.xml" && break; sleep 1; done
 ! grep -q '1 por enviar' "$SALIDA/pantalla.xml" || fallar "lo guardado sin señal no se envió al volver"
 # El informe de costos y la lista de precios (CAM-16).
-tocar 'Repuestos'; tocar 'Costos'
-ver 'Costos en repuestos'; ver 'cada 1.000 km'; foto 7-costos
-tocar 'Atrás'; tocar 'Lista de precios'
-ver 'AM-8300'; foto 8-precios
+tocar 'Repuestos'; bajar_hasta 'Costos'; tocar 'Costos'
+ver 'Costos en repuestos'; bajar_hasta 'cada 1.000 km'; foto 7-costos
+tocar 'Atrás'; bajar_hasta 'Lista de precios'; tocar 'Lista de precios'
+bajar_hasta 'AM-8300'; foto 8-precios
 tocar 'Atrás'; tocar 'Perfil'
 # Tema oscuro y millas: cambian al tocarlos y siguen al reabrir (CAM-13, CAM-14).
 bajar_hasta 'Configuración'; tocar 'Configuración'
-tocar 'Oscuro'; tocar 'Millas'
+bajar_hasta 'Oscuro'; tocar 'Oscuro'; bajar_hasta 'Millas'; tocar 'Millas'
 sleep 1; foto 9-configuracion
 "${ADB[@]}" shell am force-stop "$APP"
 sleep 1
