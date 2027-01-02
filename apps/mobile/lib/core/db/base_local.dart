@@ -62,10 +62,10 @@ class BaseLocal extends _$BaseLocal {
     );
   }
 
-  static const _propias = {'outbox', 'estado_sync', 'fotos_pendientes', 'avisados', 'conteo'};
+  static const _propias = {'outbox', 'estado_sync', 'fotos_pendientes', 'avisados', 'conteo', 'cambios_vistos'};
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -145,7 +145,13 @@ class BaseLocal extends _$BaseLocal {
         }
         await delete(estadoSync).go();
       }
+      if (desde < 12) await m.createTable(cambiosVistos); // 12: registros ya avisados sobre el dibujo (CAM-31)
     },
+  );
+
+  /// Anota que ya se avisó de estos registros en este celular (CAM-31).
+  Future<void> marcarVistos(Iterable<String> ids) => batch(
+    (b) => b.insertAll(cambiosVistos, [for (final id in ids) CambiosVistosCompanion.insert(id: id)], mode: InsertMode.insertOrIgnore),
   );
 
   late final Map<String, TableInfo> _tablas = {

@@ -28,6 +28,7 @@ class Diagrama extends StatelessWidget {
     required this.alTocar,
     this.zona,
     this.pieza,
+    this.avisada,
     super.key,
   });
 
@@ -41,6 +42,9 @@ class Diagrama extends StatelessWidget {
 
   /// Código de la pieza abierta.
   final String? pieza;
+
+  /// Código de la pieza del aviso que se está viendo (CAM-31): se marca para que se vea qué cambió.
+  final String? avisada;
   final ValueChanged<int> alTocar;
 
   // Del remolque se dibuja la parte de atrás, donde están los ejes; el resto es una plataforma sin piezas.
@@ -87,6 +91,7 @@ class Diagrama extends StatelessWidget {
                     origen: origen,
                     resaltada: zona == null || zona == zonaChasis ? null : franjas[zona],
                     pieza: pieza,
+                    avisada: avisada,
                   ),
                 ),
               ),
@@ -131,6 +136,7 @@ class _Pintor extends CustomPainter {
     required this.origen,
     required this.resaltada,
     required this.pieza,
+    required this.avisada,
   });
 
   final List<PiezaDibujo> piezas;
@@ -141,6 +147,7 @@ class _Pintor extends CustomPainter {
   final Offset origen;
   final Rect? resaltada;
   final String? pieza;
+  final String? avisada;
 
   final _carroceria = Paint()..color = Colores.superficie;
   final _contorno = Paint()
@@ -300,6 +307,16 @@ class _Pintor extends CustomPainter {
       }
     }
     if (e != Estado.verde) _marca(canvas, p.forma!.center, e);
+    if (p.codigo == avisada) {
+      // Un halo suave, distinto del borde de la pieza abierta.
+      canvas.drawRRect(
+        r.inflate(6),
+        Paint()
+          ..color = Colores.marca.withValues(alpha: .35)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 6,
+      );
+    }
     if (p.codigo == pieza) {
       canvas.drawRRect(
         r.inflate(3),
@@ -335,6 +352,7 @@ class _Pintor extends CustomPainter {
       o.origen != origen ||
       o.resaltada != resaltada ||
       o.pieza != pieza ||
+      o.avisada != avisada ||
       o.tipo != tipo ||
       !_iguales(o.estados);
 

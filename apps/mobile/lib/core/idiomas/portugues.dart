@@ -1785,4 +1785,17 @@ const portugues = <String, String>{
   'Ya terminé': 'Já terminei',
   '¿Cuántos días más?': 'Quantos dias a mais?',
   'Lo llamaron para un trabajo: ve solo ese vehículo y manda su cotización': 'Foi chamado para um trabalho: vê só esse veículo e manda seu orçamento',
+  // CAM-31: avisos de lo que cambió en el vehículo.
+  'Y 1 cambio más': 'E mais 1 alteração',
+  'Y {0} cambios más': 'E mais {0} alterações',
+  'Están en Últimos trabajos de cada pieza.': 'Estão em Últimos trabalhos de cada peça.',
+  'Se cambió: {0}': 'Trocado: {0}',
+  'una pieza': 'uma peça',
+  'Revisado, no pasó: {0}': 'Inspecionado, não passou: {0}',
+  'Revisado con observación: {0}': 'Inspecionado com observação: {0}',
+  'Revisado, está bien: {0}': 'Inspecionado, está tudo bem: {0}',
+  'Hecho, no pasó: {0}': 'Feito, não passou: {0}',
+  'Hecho con observación: {0}': 'Feito com observação: {0}',
+  'Hecho: {0}': 'Feito: {0}',
+  'un trabajo': 'um trabalho',
 };

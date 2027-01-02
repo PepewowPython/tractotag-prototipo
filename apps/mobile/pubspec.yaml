@@ -1,7 +1,7 @@
 name: tractotag
 description: Mantenimiento de piezas y tareas de tractocamiones, camiones y buses, sin señal (offline).
 publish_to: "none"
-version: 0.5.4+1
+version: 0.5.5+1
 
 environment:
   sdk: ^3.10.0

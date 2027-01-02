@@ -1808,4 +1808,17 @@ const aleman = <String, String>{
   'Ya terminé': 'Ich bin fertig',
   '¿Cuántos días más?': 'Wie viele Tage mehr?',
   'Lo llamaron para un trabajo: ve solo ese vehículo y manda su cotización': 'Für einen Auftrag gerufen: sieht nur dieses Fahrzeug und schickt sein Angebot',
+  // CAM-31: avisos de lo que cambió en el vehículo.
+  'Y 1 cambio más': 'Und 1 weitere Änderung',
+  'Y {0} cambios más': 'Und {0} weitere Änderungen',
+  'Están en Últimos trabajos de cada pieza.': 'Sie stehen unter Letzte Arbeiten bei jedem Teil.',
+  'Se cambió: {0}': 'Gewechselt: {0}',
+  'una pieza': 'ein Teil',
+  'Revisado, no pasó: {0}': 'Geprüft, nicht bestanden: {0}',
+  'Revisado con observación: {0}': 'Geprüft mit Anmerkung: {0}',
+  'Revisado, está bien: {0}': 'Geprüft, alles in Ordnung: {0}',
+  'Hecho, no pasó: {0}': 'Erledigt, nicht bestanden: {0}',
+  'Hecho con observación: {0}': 'Erledigt mit Anmerkung: {0}',
+  'Hecho: {0}': 'Erledigt: {0}',
+  'un trabajo': 'eine Arbeit',
 };

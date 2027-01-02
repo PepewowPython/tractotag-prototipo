@@ -247,7 +247,7 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
 }
 
 /// La misma de pubspec.yaml; una prueba comprueba que coincidan.
-const versionApp = '0.5.4';
+const versionApp = '0.5.5';
 
 class _Grupo extends StatelessWidget {
   const _Grupo(this.titulo);

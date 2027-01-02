@@ -22,6 +22,8 @@ import 'package:tractotag/app/theme.dart';
 import 'package:tractotag/features/cuenta/pantalla_configuracion.dart';
 import 'package:tractotag/demo/pantalla_reporte_demo.dart';
 import 'package:tractotag/features/vehiculo/pantalla_reporte.dart';
+import 'package:tractotag/features/vehiculo/avisos_cambios.dart';
+import 'package:tractotag/features/vehiculo/diagrama.dart';
 import 'package:tractotag/features/cuenta/pantalla_datos_desgaste.dart';
 import 'package:tractotag/features/cuenta/pantalla_por_enviar.dart';
 import 'package:tractotag/core/ajustes.dart';
@@ -1058,6 +1060,126 @@ void main() {
     expect((jsonDecode(cola.first.datos) as Map)['codigo'], 'LL-200');
     final puesta = await t.runAsync(() => base.piezaInstalada('v1-T2-I-LLA-EXT').getSingle());
     expect(puesta!.codigo, 'LL-200');
+  });
+
+  // CAM-31: un aviso pequeño sobre el dibujo por cada cosa que cambió en el vehículo.
+  String? marcada(WidgetTester t) => t.widget<Diagrama>(find.byType(Diagrama)).avisada;
+  Future<void> esperarAviso(WidgetTester t) async {
+    await t.pump(duracionAviso);
+    await _asentar(t);
+  }
+
+  probar('avisos de cambios: la primera vez solo el último, y lo que llega sale de a uno con la pieza marcada (CAM-31)', (t) async {
+    String hace(int horas) => DateTime.now().subtract(Duration(hours: horas)).toUtc().toIso8601String();
+    Map<String, Object?> hecho(String id, String posicion, String tipo, int horas, {String? resultado, String? anulado}) => {
+      'id': id,
+      'vehiculo_id': 'v1',
+      'posicion_id': 'v1-$posicion',
+      'tipo': tipo,
+      'km': 150000,
+      'realizado_en': hace(horas),
+      'realizado_por': 'u2',
+      'resultado': resultado,
+      'anulado_por': anulado,
+    };
+    final base = await abrir(
+      t,
+      antes: (b) => b.aplicarPagina(
+        {
+          'intervenciones': [hecho('a1', 'T1-I-LLA', 'cambio_pieza', 50), hecho('a2', 'T2-D-FRE', 'inspeccion', 30, resultado: 'aprobado')],
+        },
+        6,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    // Es la primera vez que se abre en este celular: solo lo último, no todo el historial.
+    expect(find.text('Revisado, está bien: Freno (bandas, campana, racha), eje 2, lado derecho'), findsOneWidget);
+    expect(find.textContaining('Se cambió'), findsNothing);
+    expect(marcada(t), 'T2-D-FRE');
+    await esperarAviso(t);
+    expect(find.byKey(const Key('aviso-cambio')), findsNothing);
+    expect(marcada(t), isNull);
+
+    // Llegan al sincronizar: tres de a uno, del más viejo al más nuevo. El anulado no se avisa.
+    await t.runAsync(
+      () => base.aplicarPagina(
+        {
+          'intervenciones': [
+            hecho('b1', 'T2-I-BAL-GRA', 'cambio_pieza', 2),
+            hecho('b2', 'T2-D-BAL-GRA', 'cambio_pieza', 1),
+            hecho('b3', 'T3-I-LLA-EXT', 'inspeccion', 0, resultado: 'rechazado'),
+            hecho('b4', 'T1-D-LLA', 'cambio_pieza', 0, anulado: 'u3'),
+          ],
+        },
+        7,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await _asentar(t);
+    expect(find.text('Se cambió: Grapas en U, eje 2, lado izquierdo'), findsOneWidget);
+    expect(find.textContaining('Marta Ruiz, '), findsOneWidget);
+    expect(find.text('+2'), findsOneWidget);
+    // Las grapas no se dibujan: se marca su ballesta.
+    expect(marcada(t), 'T2-I-BAL');
+    // Tocarlo pasa al siguiente.
+    await t.tap(find.byKey(const Key('aviso-cambio')));
+    await _asentar(t);
+    expect(find.text('Se cambió: Grapas en U, eje 2, lado derecho'), findsOneWidget);
+    expect(find.text('+1'), findsOneWidget);
+    expect(marcada(t), 'T2-D-BAL');
+    await esperarAviso(t);
+    expect(find.text('Revisado, no pasó: Llanta exterior, eje 3, lado izquierdo'), findsOneWidget);
+    expect(find.textContaining('+'), findsNothing);
+    await esperarAviso(t);
+    expect(find.byKey(const Key('aviso-cambio')), findsNothing);
+    expect(find.textContaining('eje 1, lado derecho'), findsNothing);
+
+    // Lo que ya se avisó en este celular no se repite.
+    await t.binding.handlePopRoute();
+    await _asentar(t);
+    await t.tap(find.text('TTA 001'));
+    await _asentar(t);
+    expect(find.byKey(const Key('aviso-cambio')), findsNothing);
+
+    // La captura, con otros dos por delante. Va al final: mientras se toma, el aviso sigue su curso.
+    await t.runAsync(
+      () => base.aplicarPagina(
+        {
+          'intervenciones': [
+            hecho('c1', 'T2-I-BAL-GRA', 'cambio_pieza', 0),
+            hecho('c2', 'T2-D-BAL-GRA', 'cambio_pieza', 0),
+            hecho('c3', 'T2-I-FRE', 'inspeccion', 0, resultado: 'observacion'),
+          ],
+        },
+        8,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await _asentar(t);
+    expect(find.text('+2'), findsOneWidget);
+    await captura(t, 'aviso-de-cambio');
+  });
+
+  probar('avisos de cambios: el cambio que se guarda se avisa al volver al dibujo (CAM-31)', (t) async {
+    await abrir(t);
+    await irACambio(t);
+    await t.tap(find.text('Desgaste'));
+    await t.enterText(find.byKey(const Key('codigo')), 'll-300');
+    await _asentar(t);
+    await t.tap(find.text('Guardar cambio'));
+    await _asentar(t);
+    expect(find.text('Guardar cambio'), findsNothing);
+    expect(find.text('Se cambió: Llanta exterior, eje 2, lado izquierdo'), findsOneWidget);
+    expect(find.textContaining('Juan Pérez, '), findsOneWidget);
+    expect(marcada(t), 'T2-I-LLA-EXT');
+    await captura(t, 'aviso-al-guardar');
+    await esperarAviso(t);
+    expect(find.byKey(const Key('aviso-cambio')), findsNothing);
   });
 
   probar('cambio de pieza: usa la de bodega sin volver a crearla', (t) async {

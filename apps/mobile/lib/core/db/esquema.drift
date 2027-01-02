@@ -122,6 +122,9 @@ CREATE TABLE fotos_pendientes (id TEXT NOT NULL PRIMARY KEY, jpeg BLOB NOT NULL,
 -- De qué ya se avisó en este celular, para avisar una vez por cambio y no cada vez que se revisa. id '' marca que ya hubo una
 -- primera revisión, que no avisa: al entrar por primera vez todo parecería nuevo.
 CREATE TABLE avisados (id TEXT NOT NULL PRIMARY KEY, estado TEXT NOT NULL);
+-- Los registros del vehículo que ya se avisaron sobre su dibujo en este celular (CAM-31). 'v:' y el id del vehículo marca que ya se
+-- abrió una vez: la primera vez solo se avisa el último.
+CREATE TABLE cambios_vistos (id TEXT NOT NULL PRIMARY KEY);
 -- Una sola fila. dispositivo_id es el celular con el que se hizo la carga inicial.
 CREATE TABLE estado_sync (id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1), cursor INTEGER NOT NULL DEFAULT 0, dispositivo_id TEXT, ultima TEXT);
 
@@ -269,6 +272,15 @@ trabajosDe: SELECT i.id, i.tipo, i.km, i.realizado_en, i.resultado, i.observacio
   FROM intervenciones i LEFT JOIN tareas_programadas t ON t.id = i.tarea_id LEFT JOIN plantillas_tarea pt ON pt.id = t.plantilla_id
     LEFT JOIN usuarios u ON u.id = i.realizado_por
   WHERE i.posicion_id = :posicion AND i.anulado_por IS NULL ORDER BY i.realizado_en DESC LIMIT 10;
+
+-- Lo último que se hizo en un vehículo, para avisarlo sobre el dibujo (CAM-31). dibujada: la pieza que se ve en el dibujo; las grapas
+-- y los bujes no se dibujan y se marca la ballesta que los contiene.
+cambiosDe: SELECT i.id, i.tipo, i.resultado, i.realizado_en, pos.nombre AS posicion, coalesce(padre.codigo, pos.codigo) AS dibujada,
+    pt.nombre AS tarea, u.nombre AS quien, EXISTS (SELECT 1 FROM cambios_vistos c WHERE c.id = i.id) AS visto
+  FROM intervenciones i LEFT JOIN posiciones pos ON pos.id = i.posicion_id LEFT JOIN posiciones padre ON padre.id = pos.padre_id
+    LEFT JOIN tareas_programadas t ON t.id = i.tarea_id LEFT JOIN plantillas_tarea pt ON pt.id = t.plantilla_id
+    LEFT JOIN usuarios u ON u.id = i.realizado_por
+  WHERE i.vehiculo_id = :vehiculo AND i.anulado_por IS NULL ORDER BY i.realizado_en DESC, i.id DESC LIMIT 30;
 
 novedadesDe: SELECT n.id, n.descripcion, n.reportado_en, u.nombre AS quien, (SELECT count(*) FROM fotos f WHERE f.novedad_id = n.id) AS fotos
   FROM novedades n LEFT JOIN usuarios u ON u.id = n.reportado_por

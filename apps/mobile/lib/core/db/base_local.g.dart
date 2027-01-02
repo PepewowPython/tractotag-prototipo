@@ -14652,6 +14652,161 @@ class AvisadosCompanion extends UpdateCompanion<Avisado> {
   }
 }
 
+class CambiosVistos extends Table with TableInfo<CambiosVistos, CambiosVisto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  CambiosVistos(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cambios_vistos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CambiosVisto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CambiosVisto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CambiosVisto(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+    );
+  }
+
+  @override
+  CambiosVistos createAlias(String alias) {
+    return CambiosVistos(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class CambiosVisto extends DataClass implements Insertable<CambiosVisto> {
+  final String id;
+  const CambiosVisto({required this.id});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    return map;
+  }
+
+  CambiosVistosCompanion toCompanion(bool nullToAbsent) {
+    return CambiosVistosCompanion(id: Value(id));
+  }
+
+  factory CambiosVisto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CambiosVisto(id: serializer.fromJson<String>(json['id']));
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{'id': serializer.toJson<String>(id)};
+  }
+
+  CambiosVisto copyWith({String? id}) => CambiosVisto(id: id ?? this.id);
+  CambiosVisto copyWithCompanion(CambiosVistosCompanion data) {
+    return CambiosVisto(id: data.id.present ? data.id.value : this.id);
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CambiosVisto(')
+          ..write('id: $id')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => id.hashCode;
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || (other is CambiosVisto && other.id == this.id);
+}
+
+class CambiosVistosCompanion extends UpdateCompanion<CambiosVisto> {
+  final Value<String> id;
+  final Value<int> rowid;
+  const CambiosVistosCompanion({
+    this.id = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CambiosVistosCompanion.insert({
+    required String id,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id);
+  static Insertable<CambiosVisto> custom({
+    Expression<String>? id,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CambiosVistosCompanion copyWith({Value<String>? id, Value<int>? rowid}) {
+    return CambiosVistosCompanion(
+      id: id ?? this.id,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CambiosVistosCompanion(')
+          ..write('id: $id, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class EstadoSync extends Table with TableInfo<EstadoSync, EstadoSyncData> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -15006,6 +15161,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
   late final Outbox outbox = Outbox(this);
   late final FotosPendientes fotosPendientes = FotosPendientes(this);
   late final Avisados avisados = Avisados(this);
+  late final CambiosVistos cambiosVistos = CambiosVistos(this);
   late final EstadoSync estadoSync = EstadoSync(this);
   Selectable<FlotaResult> flota() {
     return customSelect(
@@ -15587,6 +15743,33 @@ abstract class _$BaseLocal extends GeneratedDatabase {
     );
   }
 
+  Selectable<CambiosDeResult> cambiosDe(String vehiculo) {
+    return customSelect(
+      'SELECT i.id, i.tipo, i.resultado, i.realizado_en, pos.nombre AS posicion, coalesce(padre.codigo, pos.codigo) AS dibujada, pt.nombre AS tarea, u.nombre AS quien, EXISTS (SELECT 1 AS _c0 FROM cambios_vistos AS c WHERE c.id = i.id) AS visto FROM intervenciones AS i LEFT JOIN posiciones AS pos ON pos.id = i.posicion_id LEFT JOIN posiciones AS padre ON padre.id = pos.padre_id LEFT JOIN tareas_programadas AS t ON t.id = i.tarea_id LEFT JOIN plantillas_tarea AS pt ON pt.id = t.plantilla_id LEFT JOIN usuarios AS u ON u.id = i.realizado_por WHERE i.vehiculo_id = ?1 AND i.anulado_por IS NULL ORDER BY i.realizado_en DESC, i.id DESC LIMIT 30',
+      variables: [Variable<String>(vehiculo)],
+      readsFrom: {
+        this.intervenciones,
+        this.posiciones,
+        this.plantillasTarea,
+        this.usuarios,
+        this.cambiosVistos,
+        this.tareasProgramadas,
+      },
+    ).map(
+      (QueryRow row) => CambiosDeResult(
+        id: row.read<String>('id'),
+        tipo: row.read<String>('tipo'),
+        resultado: row.readNullable<String>('resultado'),
+        realizadoEn: row.read<String>('realizado_en'),
+        posicion: row.readNullable<String>('posicion'),
+        dibujada: row.readNullable<String>('dibujada'),
+        tarea: row.readNullable<String>('tarea'),
+        quien: row.readNullable<String>('quien'),
+        visto: row.read<bool>('visto'),
+      ),
+    );
+  }
+
   Selectable<NovedadesDeResult> novedadesDe(String vehiculo) {
     return customSelect(
       'SELECT n.id, n.descripcion, n.reportado_en, u.nombre AS quien, (SELECT count(*) FROM fotos AS f WHERE f.novedad_id = n.id) AS fotos FROM novedades AS n LEFT JOIN usuarios AS u ON u.id = n.reportado_por WHERE n.vehiculo_id = ?1 AND n.estado = \'abierta\' ORDER BY n.reportado_en DESC',
@@ -15846,6 +16029,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
     outbox,
     fotosPendientes,
     avisados,
+    cambiosVistos,
     estadoSync,
   ];
 }
@@ -23095,6 +23279,122 @@ typedef $AvisadosProcessedTableManager =
       Avisado,
       PrefetchHooks Function()
     >;
+typedef $CambiosVistosCreateCompanionBuilder =
+    CambiosVistosCompanion Function({required String id, Value<int> rowid});
+typedef $CambiosVistosUpdateCompanionBuilder =
+    CambiosVistosCompanion Function({Value<String> id, Value<int> rowid});
+
+class $CambiosVistosFilterComposer
+    extends Composer<_$BaseLocal, CambiosVistos> {
+  $CambiosVistosFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $CambiosVistosOrderingComposer
+    extends Composer<_$BaseLocal, CambiosVistos> {
+  $CambiosVistosOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $CambiosVistosAnnotationComposer
+    extends Composer<_$BaseLocal, CambiosVistos> {
+  $CambiosVistosAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+}
+
+class $CambiosVistosTableManager
+    extends
+        RootTableManager<
+          _$BaseLocal,
+          CambiosVistos,
+          CambiosVisto,
+          $CambiosVistosFilterComposer,
+          $CambiosVistosOrderingComposer,
+          $CambiosVistosAnnotationComposer,
+          $CambiosVistosCreateCompanionBuilder,
+          $CambiosVistosUpdateCompanionBuilder,
+          (
+            CambiosVisto,
+            BaseReferences<_$BaseLocal, CambiosVistos, CambiosVisto>,
+          ),
+          CambiosVisto,
+          PrefetchHooks Function()
+        > {
+  $CambiosVistosTableManager(_$BaseLocal db, CambiosVistos table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $CambiosVistosFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $CambiosVistosOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $CambiosVistosAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CambiosVistosCompanion(id: id, rowid: rowid),
+          createCompanionCallback:
+              ({required String id, Value<int> rowid = const Value.absent()}) =>
+                  CambiosVistosCompanion.insert(id: id, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<CambiosVistos, CambiosVisto>(table),
+                  BaseReferences<_$BaseLocal, CambiosVistos, CambiosVisto>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $CambiosVistosProcessedTableManager =
+    ProcessedTableManager<
+      _$BaseLocal,
+      CambiosVistos,
+      CambiosVisto,
+      $CambiosVistosFilterComposer,
+      $CambiosVistosOrderingComposer,
+      $CambiosVistosAnnotationComposer,
+      $CambiosVistosCreateCompanionBuilder,
+      $CambiosVistosUpdateCompanionBuilder,
+      (CambiosVisto, BaseReferences<_$BaseLocal, CambiosVistos, CambiosVisto>),
+      CambiosVisto,
+      PrefetchHooks Function()
+    >;
 typedef $EstadoSyncCreateCompanionBuilder =
     EstadoSyncCompanion Function({
       Value<int> id,
@@ -23323,6 +23623,8 @@ class $BaseLocalManager {
       $FotosPendientesTableManager(_db, _db.fotosPendientes);
   $AvisadosTableManager get avisados =>
       $AvisadosTableManager(_db, _db.avisados);
+  $CambiosVistosTableManager get cambiosVistos =>
+      $CambiosVistosTableManager(_db, _db.cambiosVistos);
   $EstadoSyncTableManager get estadoSync =>
       $EstadoSyncTableManager(_db, _db.estadoSync);
 }
@@ -23821,6 +24123,29 @@ class TrabajosDeResult {
     this.tarea,
     this.quien,
     required this.fotos,
+  });
+}
+
+class CambiosDeResult {
+  final String id;
+  final String tipo;
+  final String? resultado;
+  final String realizadoEn;
+  final String? posicion;
+  final String? dibujada;
+  final String? tarea;
+  final String? quien;
+  final bool visto;
+  CambiosDeResult({
+    required this.id,
+    required this.tipo,
+    this.resultado,
+    required this.realizadoEn,
+    this.posicion,
+    this.dibujada,
+    this.tarea,
+    this.quien,
+    required this.visto,
   });
 }
 

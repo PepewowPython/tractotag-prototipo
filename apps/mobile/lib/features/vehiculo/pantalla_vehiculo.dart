@@ -22,6 +22,7 @@ import '../piezas/costos.dart';
 import '../registros/formulario.dart' show Opciones;
 import '../registros/pantalla_cambio.dart';
 import '../tareas/acciones_tarea.dart';
+import 'avisos_cambios.dart';
 import 'diagrama.dart';
 import 'remolque.dart';
 import '../../core/idioma.dart';
@@ -40,6 +41,9 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
   late String _id = widget.id;
   int? _zona;
   String? _posicionId;
+
+  /// La pieza del aviso de cambio que se está viendo (CAM-31).
+  String? _avisada;
 
   /// Un vehículo tiene decenas de tareas al día: se muestran solo si se piden, para no tapar lo urgente.
   bool _verProgramadas = false;
@@ -91,6 +95,8 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
           builder: (context, c) {
             final arriba = MediaQuery.paddingOf(context).top + 72;
             const panel = .48;
+            final avisoAbajo =
+                _avisada != null && unidad == 'T' && (posiciones.where((p) => p.codigo == _avisada).firstOrNull?.eje ?? zonaChasis) <= 1;
             return Stack(
               children: [
                 if (plantilla != null)
@@ -105,6 +111,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                       estados: estados,
                       zona: _zona,
                       pieza: dibujada?.codigo,
+                      avisada: _avisada,
                       alTocar: (z) => setState(() {
                         _zona = z;
                         _posicionId = null;
@@ -139,7 +146,7 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                           elegida: _id,
                           alElegir: (id) => setState(() {
                             _id = id;
-                            _zona = _posicionId = null;
+                            _zona = _posicionId = _avisada = null;
                           }),
                         ),
                     ],
@@ -175,6 +182,15 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
                       ),
                     ),
                   ),
+                ),
+                // Encima de todo, también del panel. Si lo que cambió está adelante (eje 1, motor), el aviso va abajo del dibujo para
+                // no taparlo.
+                Positioned(
+                  left: Medidas.margen,
+                  right: Medidas.margen,
+                  top: avisoAbajo ? null : arriba,
+                  bottom: avisoAbajo ? c.maxHeight * panel + 8 : null,
+                  child: AvisosDeCambios(key: ValueKey(_id), vehiculoId: _id, alMarcar: (codigo) => setState(() => _avisada = codigo)),
                 ),
               ],
             );

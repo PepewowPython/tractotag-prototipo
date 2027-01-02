@@ -1788,4 +1788,17 @@ const ingles = <String, String>{
   'Ya terminé': 'I am done',
   '¿Cuántos días más?': 'How many more days?',
   'Lo llamaron para un trabajo: ve solo ese vehículo y manda su cotización': 'Called in for one job: sees only that vehicle and sends a quote',
+  // CAM-31: avisos de lo que cambió en el vehículo.
+  'Y 1 cambio más': 'And 1 more change',
+  'Y {0} cambios más': 'And {0} more changes',
+  'Están en Últimos trabajos de cada pieza.': 'They are under Latest work for each part.',
+  'Se cambió: {0}': 'Replaced: {0}',
+  'una pieza': 'a part',
+  'Revisado, no pasó: {0}': 'Inspected, did not pass: {0}',
+  'Revisado con observación: {0}': 'Inspected with a note: {0}',
+  'Revisado, está bien: {0}': 'Inspected, all good: {0}',
+  'Hecho, no pasó: {0}': 'Done, did not pass: {0}',
+  'Hecho con observación: {0}': 'Done with a note: {0}',
+  'Hecho: {0}': 'Done: {0}',
+  'un trabajo': 'a job',
 };

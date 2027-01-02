@@ -480,6 +480,11 @@ final novedadesProvider = StreamProvider.autoDispose.family<List<NovedadesDeResu
   yield* (await ref.watch(espacioProvider.future)).base.novedadesDe(vehiculo).watch();
 }, retry: (_, _) => null);
 
+/// Lo último que se hizo en un vehículo, lo más nuevo primero, para avisarlo sobre el dibujo (CAM-31).
+final cambiosProvider = StreamProvider.autoDispose.family<List<CambiosDeResult>, String>((ref, vehiculo) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.cambiosDe(vehiculo).watch();
+}, retry: (_, _) => null);
+
 final fotosProvider = StreamProvider.autoDispose.family<List<FotosDeResult>, String>((ref, registro) async* {
   yield* (await ref.watch(espacioProvider.future)).base.fotosDe(registro).watch();
 }, retry: (_, _) => null);
