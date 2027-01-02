@@ -140,7 +140,7 @@ class _PantallaRegistroState extends ConsumerState<PantallaRegistro> {
       ),
       tr('Entrar'),
     );
-    if (entrar && mounted) await ref.read(almacenSesionProvider).guardar(personasDemo.last.$1);
+    if (entrar && mounted) await ref.read(almacenSesionProvider).guardar(personasDemo[3].$1);
   }
 
   @override

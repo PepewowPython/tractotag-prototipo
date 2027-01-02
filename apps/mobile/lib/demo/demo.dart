@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' show max;
+import 'dart:math' show Random, max;
 
 import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:dio/dio.dart';
@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import '../app/proveedores.dart';
 import '../core/domain/administracion.dart';
 import '../core/domain/cuenta.dart';
+import '../core/domain/externos.dart';
 import '../core/domain/inventario.dart';
 import '../core/db/base_local.dart';
 import '../core/domain/plantilla.dart';
@@ -73,6 +74,18 @@ const personasDemo = [
     ),
     'Administradora',
     'Ve los repuestos y sus precios, los usuarios y el catálogo',
+  ),
+  (
+    Sesion(
+      usuarioId: '00000000-0000-7000-8002-000000000101',
+      nombre: 'Taller Caja Fuerte',
+      rol: 'externo',
+      dispositivoId: 'demo',
+      tokenAcceso: '',
+      refreshToken: '',
+    ),
+    'Mecánico externo',
+    'Lo llamaron para un trabajo: ve solo ese vehículo y manda su cotización',
   ),
 ];
 
@@ -745,4 +758,184 @@ class EnLineaDemo implements EnLinea {
 
   @override
   Future<bool> abrir(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+
+  // Mecánico externo (CAM-30). En la demostración hay un trabajo de ejemplo con una cotización por decidir, y los que se abran se
+  // quedan esperando el código: nadie los va a usar. Viven en la memoria mientras la app esté abierta.
+  static final _externos = <String, TrabajoExterno>{};
+
+  Future<void> _sembrarExternos() async {
+    if (_externos.isNotEmpty) return;
+    final base = (await _espacio()).base;
+    final v =
+        await (base.select(base.vehiculos)
+              ..where((x) => x.tipo.equals('tractocamion'))
+              ..limit(1))
+            .getSingleOrNull();
+    if (v == null) return;
+    final ahora = DateTime.now();
+    _externos['externo-demo'] = TrabajoExterno(
+      id: 'externo-demo',
+      vehiculoId: v.id,
+      placa: v.placa,
+      tipo: v.tipo,
+      marca: v.marca,
+      modelo: v.modelo,
+      descripcion: 'Revisar la caja: se salen los cambios',
+      nombre: 'Taller Caja Fuerte',
+      celular: '3000000000',
+      estado: 'activo',
+      dias: 3,
+      creadoEn: ahora.subtract(const Duration(hours: 5)),
+      llamadoPor: 'Patricia Vega',
+      venceEn: ahora.add(const Duration(days: 2, hours: 19)),
+      porDecidir: 1,
+      cotizaciones: [
+        CotizacionExterna(
+          id: 'cotizacion-demo',
+          manoObra: 250000,
+          repuestos: 380000,
+          estado: 'enviada',
+          enviadaEn: ahora.subtract(const Duration(hours: 1)),
+          detalle: _queIncluyeDemo,
+          dias: 2,
+          novedades: const ['Se sale la tercera', 'Fuga de aceite en el retén trasero'],
+        ),
+      ],
+    );
+  }
+
+  // Lo que escribió el mecánico ficticio: es un dato, no un texto de la app.
+  static const _queIncluyeDemo = 'Sincronizador de tercera y aceite de caja';
+
+  TrabajoExterno _externo(String id) => _externos[id] ?? (throw const ErrorApi(404, 'El trabajo no existe en su empresa'));
+
+  String _codigoDemo() {
+    const letras = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    final r = Random.secure();
+    return [for (var i = 0; i < 8; i++) letras[r.nextInt(letras.length)]].join();
+  }
+
+  @override
+  Future<void> ingresarExterno(String codigo) async => throw const SinConexion();
+
+  /// El mecánico de la demostración siempre es el del trabajo sembrado, el del taller Caja Fuerte.
+  @override
+  Future<TrabajoExterno> miTrabajoExterno() async {
+    _exigirSenal();
+    await _sembrarExternos();
+    return _externo('externo-demo');
+  }
+
+  /// Como en el servidor: la cotización nueva reemplaza la que seguía por decidir, y mandarla dos veces no la duplica.
+  @override
+  Future<TrabajoExterno> cotizarExterno(Map<String, Object?> datos, List<(String, FotoTomada)> fotos) async {
+    final t = await miTrabajoExterno();
+    final id = datos['id']! as String;
+    if (t.cotizaciones.any((c) => c.id == id)) return t;
+    final nueva = CotizacionExterna(
+      id: id,
+      manoObra: (datos['mano_obra_cop']! as num).toDouble(),
+      repuestos: (datos['repuestos_cop']! as num).toDouble(),
+      estado: 'enviada',
+      enviadaEn: DateTime.now(),
+      detalle: datos['detalle'] as String?,
+      dias: datos['dias_estimados'] as int?,
+      novedades: [for (final n in datos['novedades'] as List? ?? const []) n as String],
+      fotos: [for (final (f, _) in fotos) f],
+    );
+    return _externos[t.id] = t.copiar(
+      cotizaciones: [nueva, for (final c in t.cotizaciones) c.porDecidir ? c.decidir('reemplazada', null, null) : c],
+    );
+  }
+
+  @override
+  Future<TrabajoExterno> avisarTermine() async {
+    final t = await miTrabajoExterno();
+    return _externos[t.id] = t.copiar(avisoTerminado: DateTime.now());
+  }
+
+  @override
+  Future<String> urlFotoExterna(String id) async => throw const SinConexion();
+
+  @override
+  Future<List<TrabajoExterno>> trabajosExternos() async {
+    _exigirSenal();
+    await _sembrarExternos();
+    return _externos.values.toList()..sort((a, b) => b.creadoEn.compareTo(a.creadoEn));
+  }
+
+  @override
+  Future<TrabajoExterno> trabajoExterno(String id) async {
+    _exigirSenal();
+    await _sembrarExternos();
+    return _externo(id);
+  }
+
+  @override
+  Future<TrabajoExterno> crearTrabajoExterno(Map<String, Object?> d) async {
+    _exigirSenal();
+    await _sembrarExternos();
+    final base = (await _espacio()).base;
+    final v = await (base.select(base.vehiculos)..where((x) => x.id.equals(d['vehiculo_id']! as String))).getSingle();
+    final ahora = DateTime.now();
+    final t = TrabajoExterno(
+      id: nuevoId(),
+      vehiculoId: v.id,
+      placa: v.placa,
+      tipo: v.tipo,
+      marca: v.marca,
+      modelo: v.modelo,
+      descripcion: d['descripcion']! as String,
+      nombre: d['nombre']! as String,
+      celular: d['celular']! as String,
+      estado: 'invitado',
+      dias: d['dias'] as int? ?? 3,
+      creadoEn: ahora,
+      codigoVenceEn: ahora.add(const Duration(hours: 24)),
+    );
+    _externos[t.id] = t;
+    return t.copiar(codigo: _codigoDemo());
+  }
+
+  @override
+  Future<TrabajoExterno> codigoNuevoExterno(String id) async {
+    _exigirSenal();
+    final t = _externo(id);
+    if (!t.esperaCodigo) throw const ErrorApi(409, 'Ese trabajo ya se activó o se cerró');
+    _externos[id] = t.copiar(estado: 'invitado', codigoVenceEn: DateTime.now().add(const Duration(hours: 24)));
+    return _externos[id]!.copiar(codigo: _codigoDemo());
+  }
+
+  @override
+  Future<TrabajoExterno> terminarTrabajoExterno(String id, String? motivo) async {
+    _exigirSenal();
+    final t = _externo(id);
+    return _externos[id] = t.copiar(
+      estado: t.esperaCodigo ? 'quitado' : 'terminado',
+      cotizaciones: [for (final c in t.cotizaciones) c.porDecidir ? c.decidir('reemplazada', null, null) : c],
+    );
+  }
+
+  @override
+  Future<TrabajoExterno> alargarTrabajoExterno(String id, int dias) async {
+    _exigirSenal();
+    final t = _externo(id);
+    final desde = t.venceEn != null && t.venceEn!.isAfter(DateTime.now()) ? t.venceEn! : DateTime.now();
+    return _externos[id] = t.copiar(
+      estado: 'activo',
+      venceEn: desde.add(Duration(days: dias)),
+    );
+  }
+
+  @override
+  Future<TrabajoExterno> decidirCotizacion(String id, bool aprobar, String? motivo) async {
+    _exigirSenal();
+    final t = _externos.values.firstWhere((t) => t.cotizaciones.any((c) => c.id == id));
+    return _externos[t.id] = t.copiar(
+      cotizaciones: [
+        for (final c in t.cotizaciones)
+          c.id == id ? c.decidir(aprobar ? 'aprobada' : 'rechazada', motivo, administra ? 'Laura Gil' : 'Patricia Vega') : c,
+      ],
+    );
+  }
 }

@@ -13,7 +13,8 @@ INSERT INTO grupo VALUES
   (4, 'Mantenimiento', 'La tarea es lo que hay que hacer; la intervención, lo que se hizo.', '{tareas_programadas,intervenciones,novedades,fotos}'),
   (5, 'Cobro', 'Solo las escribe la base o el dueño; la aplicación las lee.', '{periodos_vehiculo,precios,suscripciones,anos_pagados,cobros,pagos,uvt}'),
   (6, 'Administración', 'Papeles que vencen, compras por aprobar, inventarios y lo que se paga además de los repuestos.', '{documentos,solicitudes,gastos,inventarios}'),
-  (7, 'Control', 'Trazabilidad y sincronización.', '{bitacora,lotes_sync,ediciones_campo}');
+  (7, 'Mecánicos externos', 'Un trabajo da acceso a un solo vehículo por unos días. El mecánico manda cotizaciones con fotos, y quien lo llamó las aprueba o las rechaza.', '{trabajos_externos,cotizaciones_externas,fotos_externas}'),
+  (8, 'Control', 'Trazabilidad y sincronización.', '{bitacora,lotes_sync,ediciones_campo}');
 
 CREATE TEMP VIEW tabla AS
 SELECT c.oid, c.relname::text AS nombre FROM pg_class c WHERE c.relnamespace = 'tt'::regnamespace AND c.relkind = 'r';

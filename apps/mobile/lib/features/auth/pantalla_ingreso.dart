@@ -208,6 +208,16 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso> {
                           ],
                           const SizedBox(height: 12),
                           Text(tr('Necesita señal solo para la primera vez. Después puede trabajar sin ella.'), style: textos.bodySmall),
+                          // CAM-30: el mecánico de afuera entra con el código que le mandó quien lo llamó.
+                          if (ref.watch(sesionProvider) == null)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                key: const Key('tengo-codigo'),
+                                onPressed: _enviando ? null : () => context.push('/codigo-externo'),
+                                child: Text(tr('Tengo un código de trabajo')),
+                              ),
+                            ),
                         ],
                       ),
                     ),

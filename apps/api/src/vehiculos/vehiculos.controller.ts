@@ -182,7 +182,8 @@ export class VehiculosController {
     return this.db.registrar(sesion, async (c) => {
       const v = await c.query('SELECT tipo, km_actual, horas_actual FROM tt.vehiculos WHERE id = $1 FOR UPDATE', [vehiculoId]);
       if (v.rowCount === 0) throw new NotFoundException('El vehículo no existe en su empresa');
-      if (sesion.rol === 'conductor') {
+      exigirRol(sesion, ['conductor', 'tecnico', 'jefe_taller', 'administrador']);
+      if (!['tecnico', 'jefe_taller', 'administrador'].includes(sesion.rol)) {
         const suyo = await c.query('SELECT 1 FROM tt.vehiculos_de_conductor($1) x WHERE x = $2', [sesion.usuarioId, vehiculoId]);
         if (suyo.rowCount === 0) throw new ForbiddenException('Este vehículo no está a su cargo');
       }

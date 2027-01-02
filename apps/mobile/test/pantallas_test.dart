@@ -15,6 +15,7 @@ import 'package:tractotag/app/proveedores.dart';
 import 'package:tractotag/core/db/base_local.dart';
 import 'package:tractotag/core/domain/administracion.dart';
 import 'package:tractotag/core/domain/cuenta.dart';
+import 'package:tractotag/core/domain/externos.dart';
 import 'package:tractotag/core/domain/plantilla.dart';
 import 'package:tractotag/core/domain/vehiculo.dart';
 import 'package:tractotag/app/theme.dart';
@@ -148,6 +149,144 @@ class _Linea implements EnLinea {
     abiertos.add(url);
     return true;
   }
+
+  // Mecánico externo (CAM-30)
+  final externos = <String, Map<String, dynamic>>{'x1': _trabajoJson()};
+  Map<String, dynamic> miTrabajo = _trabajoJson(cotizaciones: const []);
+  TrabajoExterno _de(String id, [Map<String, dynamic> cambios = const {}]) =>
+      TrabajoExterno.deJson(externos[id] = {...externos[id]!, ...cambios});
+
+  @override
+  Future<void> ingresarExterno(String codigo) => _pedir('ingresar externo', {'codigo': codigo});
+  @override
+  Future<TrabajoExterno> miTrabajoExterno() async {
+    await _pedir('mi trabajo', const {});
+    return TrabajoExterno.deJson(miTrabajo);
+  }
+
+  @override
+  Future<TrabajoExterno> cotizarExterno(Map<String, Object?> datos, List<(String, FotoTomada)> fotos) async {
+    await _pedir('cotizar', {...datos, 'fotos': fotos.length});
+    miTrabajo = {
+      ...miTrabajo,
+      'cotizaciones': [_cotizacionJson(id: datos['id']! as String)],
+    };
+    return TrabajoExterno.deJson(miTrabajo);
+  }
+
+  @override
+  Future<TrabajoExterno> avisarTermine() async {
+    await _pedir('termine', const {});
+    return TrabajoExterno.deJson(miTrabajo = {...miTrabajo, 'aviso_terminado': DateTime.now().toIso8601String()});
+  }
+
+  @override
+  Future<List<TrabajoExterno>> trabajosExternos() async {
+    await _pedir('externos', const {});
+    return [for (final t in externos.values) TrabajoExterno.deJson(t)];
+  }
+
+  @override
+  Future<TrabajoExterno> trabajoExterno(String id) async {
+    await _pedir('externo $id', const {});
+    return _de(id);
+  }
+
+  @override
+  Future<TrabajoExterno> crearTrabajoExterno(Map<String, Object?> datos) async {
+    await _pedir('crear externo', datos);
+    externos['x2'] = _trabajoJson(
+      id: 'x2',
+      estado: 'invitado',
+      nombre: datos['nombre']! as String,
+      descripcion: datos['descripcion']! as String,
+      cotizaciones: const [],
+    );
+    return _de('x2', {'codigo': 'ABCD2345'});
+  }
+
+  @override
+  Future<TrabajoExterno> codigoNuevoExterno(String id) async {
+    await _pedir('codigo externo $id', const {});
+    return _de(id, {'codigo': 'WXYZ6789'});
+  }
+
+  @override
+  Future<TrabajoExterno> terminarTrabajoExterno(String id, String? motivo) async {
+    await _pedir('terminar $id', {'motivo': motivo});
+    return _de(id, {'estado': 'terminado', 'codigo': null});
+  }
+
+  @override
+  Future<TrabajoExterno> alargarTrabajoExterno(String id, int dias) async {
+    await _pedir('alargar $id', {'dias': dias});
+    return _de(id, {'codigo': null});
+  }
+
+  @override
+  Future<TrabajoExterno> decidirCotizacion(String id, bool aprobar, String? motivo) async {
+    await _pedir('decidir $id', {'aprobar': aprobar, 'motivo': motivo});
+    return _de('x1', {
+      'codigo': null,
+      'por_decidir': 0,
+      'cotizaciones': [_cotizacionJson(id: id, estado: aprobar ? 'aprobada' : 'rechazada', motivo: motivo, decididaPor: 'Ana Gómez')],
+    });
+  }
+
+  @override
+  Future<String> urlFotoExterna(String id) async => throw const SinConexion();
+}
+
+Map<String, dynamic> _cotizacionJson({String id = 'c1', String estado = 'enviada', String? motivo, String? decididaPor}) => {
+  'id': id,
+  'mano_obra_cop': 250000,
+  'repuestos_cop': 380000,
+  'detalle': 'Sincronizador de tercera y aceite de caja',
+  'dias_estimados': 2,
+  'estado': estado,
+  'enviada_en': DateTime.now().subtract(const Duration(hours: 1)).toIso8601String(),
+  'motivo': motivo,
+  'decidida_por': decididaPor,
+  'novedades': ['Se sale la tercera', 'Fuga de aceite en el retén trasero'],
+  'fotos': ['f1'],
+};
+
+Map<String, dynamic> _trabajoJson({
+  String id = 'x1',
+  String estado = 'activo',
+  String nombre = 'Taller Caja Fuerte',
+  String descripcion = 'Revisar caja, se salen los cambios',
+  List<Map<String, dynamic>>? cotizaciones,
+}) {
+  final ahora = DateTime.now();
+  final cots = cotizaciones ?? [_cotizacionJson()];
+  return {
+    'id': id,
+    'vehiculo_id': 'v1',
+    'placa': 'TTA001',
+    'tipo': 'tractocamion',
+    'marca': 'Kenworth',
+    'modelo': 'T800',
+    'descripcion': descripcion,
+    'nombre': nombre,
+    'celular': '3001234567',
+    'estado': estado,
+    'dias': 3,
+    'creado_en': ahora.subtract(const Duration(hours: 5)).toIso8601String(),
+    'codigo_vence_en': ahora.add(const Duration(hours: 24)).toIso8601String(),
+    'vence_en': estado == 'invitado' ? null : ahora.add(const Duration(days: 2, hours: 19)).toIso8601String(),
+    'llamado_por': 'Ana Gómez',
+    'por_decidir': cots.where((c) => c['estado'] == 'enviada').length,
+    'cotizaciones': cots,
+    'novedades': [
+      {
+        'id': 'n1',
+        'descripcion': 'Ruido en la caja al subir de tercera',
+        'reportado_en': ahora.subtract(const Duration(days: 1)).toIso8601String(),
+        'mia': false,
+      },
+    ],
+  };
 }
 
 const _admin = Sesion(
@@ -194,6 +333,15 @@ const _jefa = Sesion(
   tokenAcceso: 't',
   refreshToken: 'r',
   politica: versionPolitica,
+);
+
+const _externo = Sesion(
+  usuarioId: 'u7',
+  nombre: 'Taller Caja Fuerte',
+  rol: 'externo',
+  dispositivoId: 'd1',
+  tokenAcceso: 't',
+  refreshToken: 'r',
 );
 
 const _conductor = Sesion(
@@ -1308,7 +1456,10 @@ void main() {
     var cola = (await t.runAsync(() => base.cola().get()))!;
     expect(jsonDecode(cola.single.datos), {'marca': 'Kenworth', 'conductor_id': 'u4'});
     await bajarHasta(t, 'Datos del vehículo');
+    // El conductor está más arriba: con más filas abajo, el panel sube más.
+    await t.scrollUntilVisible(find.text('Luis Mora'), -100, scrollable: find.byType(Scrollable).last);
     expect(find.text('Luis Mora'), findsOneWidget);
+    await bajarHasta(t, 'Datos del vehículo');
     await t.tap(find.text('Datos del vehículo'));
     await _asentar(t);
     await t.ensureVisible(find.text('Dar de baja'));
@@ -3547,6 +3698,176 @@ void main() {
     for (final c in configuraciones.keys.map((c) => c.toLowerCase())) {
       expect(File('assets/plantillas/$c.json').readAsStringSync(), File('../../plantillas/$c.json').readAsStringSync());
     }
+  });
+  // Mecánico externo por trabajo (CAM-30).
+  probar('externo: el jefe llama a un mecánico desde el vehículo y recibe el código para WhatsApp', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(t, sesion: _jefa, linea: linea);
+    await _ir(t, '/vehiculo/v1');
+    await t.scrollUntilVisible(find.text('Mecánico externo'), 200, scrollable: find.byType(Scrollable).last);
+    await t.tap(find.text('Mecánico externo'));
+    await _asentar(t);
+    await t.tap(find.text('Crear el código'));
+    await t.pump();
+    expect(find.text('Escriba el nombre del mecánico o de su taller.'), findsOneWidget, reason: 'sin datos no crea nada');
+    await t.enterText(find.byKey(const Key('externo-nombre')), 'Taller Caja Fuerte');
+    await t.pump();
+    expect(find.text('Escriba el nombre del mecánico o de su taller.'), findsNothing, reason: 'al escribir se quita el aviso');
+    await t.enterText(find.byKey(const Key('externo-celular')), '300 123 4567');
+    await t.enterText(find.byKey(const Key('externo-que')), 'Revisar caja, se salen los cambios');
+    await t.ensureVisible(find.text('7 días'));
+    await t.tap(find.text('7 días'));
+    await _asentar(t);
+    await captura(t, 'externo-nuevo');
+    await t.tap(find.text('Crear el código'));
+    await _asentar(t);
+    final (_, datos) = linea.pedidos.firstWhere((p) => p.$1 == 'crear externo');
+    expect(datos, {
+      'vehiculo_id': 'v1',
+      'nombre': 'Taller Caja Fuerte',
+      'celular': '3001234567',
+      'descripcion': 'Revisar caja, se salen los cambios',
+      'dias': 7,
+    });
+    expect(find.text('ABCD-2345'), findsOneWidget);
+    await captura(t, 'externo-codigo');
+    await t.tap(find.text('Mandar por WhatsApp'));
+    await _asentar(t);
+    expect(linea.abiertos.single, startsWith('https://wa.me/573001234567?text='));
+    expect(Uri.decodeFull(linea.abiertos.single), contains('ABCD-2345'));
+  });
+
+  probar('externo: el jefe ve la cotización con sus novedades y la rechaza con motivo', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(t, sesion: _jefa, linea: linea);
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    await t.scrollUntilVisible(find.text('Mecánicos externos'), 200, scrollable: find.byType(Scrollable).last);
+    await t.tap(find.text('Mecánicos externos'));
+    await _asentar(t);
+    expect(find.text('Tiene una cotización por decidir'), findsOneWidget);
+    await captura(t, 'externos-lista');
+    await t.tap(find.text('Taller Caja Fuerte'));
+    await _asentar(t);
+    await t.ensureVisible(find.text('• Fuga de aceite en el retén trasero'));
+    await t.pump();
+    expect(find.text('\$ 630.000'), findsOneWidget);
+    await captura(t, 'externo-cotizacion');
+    await t.ensureVisible(find.byKey(const Key('rechazar-c1')));
+    await t.tap(find.byKey(const Key('rechazar-c1')));
+    await _asentar(t);
+    await t.tap(find.widgetWithText(TextButton, 'Rechazar'));
+    await _asentar(t);
+    expect(linea.pedidos.where((p) => p.$1.startsWith('decidir')), isEmpty, reason: 'sin motivo no rechaza');
+    expect(find.text('Escriba por qué la rechaza: el mecánico lo ve.'), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    await _asentar(t);
+    await t.ensureVisible(find.byKey(const Key('rechazar-c1')));
+    await t.tap(find.byKey(const Key('rechazar-c1')));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('motivo-rechazo')), 'La mano de obra está alta');
+    await t.tap(find.widgetWithText(TextButton, 'Rechazar'));
+    await _asentar(t);
+    expect(linea.pedidos.last.$1, 'decidir c1');
+    expect(linea.pedidos.last.$2, {'aprobar': false, 'motivo': 'La mano de obra está alta'});
+    expect(find.text('Motivo: La mano de obra está alta'), findsOneWidget);
+  });
+
+  probar('externo: el jefe aprueba la cotización y termina el trabajo', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(t, sesion: _jefa, linea: linea);
+    await _ir(t, '/externos/x1');
+    await t.ensureVisible(find.byKey(const Key('aprobar-c1')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('aprobar-c1')));
+    await _asentar(t);
+    expect(find.textContaining('usted aprobó \$ 630.000'), findsOneWidget);
+    await t.tap(find.widgetWithText(TextButton, 'Aprobar'));
+    await _asentar(t);
+    expect(linea.pedidos.last.$1, 'decidir c1');
+    expect(linea.pedidos.last.$2, {'aprobar': true, 'motivo': null});
+    expect(find.text('Aprobada'), findsOneWidget);
+    await t.tap(find.byKey(const Key('terminar-externo')));
+    await _asentar(t);
+    await t.tap(find.widgetWithText(TextButton, 'Terminar'));
+    await _asentar(t);
+    expect(linea.pedidos.last.$1, 'terminar x1');
+    expect(find.byKey(const Key('terminar-externo')), findsNothing, reason: 'terminado, ya no hay qué cerrar');
+  });
+
+  probar('externo: el técnico no llama mecánicos externos', (t) async {
+    await abrir(t);
+    await t.tap(find.text('Perfil'));
+    await _asentar(t);
+    expect(find.text('Mecánicos externos'), findsNothing);
+    await _ir(t, '/vehiculo/v1');
+    expect(find.text('Mecánico externo'), findsNothing);
+  });
+
+  probar('externo: entra con el código después de leer el texto para terceros', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(t, sesion: null, linea: linea);
+    await t.ensureVisible(find.byKey(const Key('tengo-codigo')));
+    await t.tap(find.byKey(const Key('tengo-codigo')));
+    await _asentar(t);
+    expect(find.textContaining('Esa empresa es la responsable de sus datos'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('codigo-trabajo')), 'abc');
+    await t.tap(find.text('Aceptar y entrar'));
+    await t.pump();
+    expect(find.text('Escriba las 8 letras y números del código.'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('codigo-trabajo')), 'abcd-2345');
+    await captura(t, 'externo-entrar');
+    await t.tap(find.text('Aceptar y entrar'));
+    await _asentar(t);
+    expect(linea.pedidos.last.$1, 'ingresar externo');
+    expect(linea.pedidos.last.$2, {'codigo': 'ABCD2345'});
+  });
+
+  probar('externo: solo ve su trabajo y manda la cotización con fotos y novedades', (t) async {
+    final linea = _Linea((_) async {});
+    await abrir(t, sesion: _externo, linea: linea);
+    expect(find.text('Su trabajo'), findsOneWidget);
+    expect(find.textContaining('Lo llamó Ana Gómez.'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing, reason: 'sin flota, tareas ni repuestos');
+    await captura(t, 'externo-su-trabajo');
+    // Cualquier otra pantalla lo devuelve a su trabajo.
+    GoRouter.of(t.element(find.text('Su trabajo'))).go('/piezas');
+    await _asentar(t);
+    expect(find.text('Su trabajo'), findsOneWidget);
+    await t.tap(find.byKey(const Key('mandar-cotizacion')));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('mano-obra')), '250.000');
+    await t.enterText(find.byKey(const Key('repuestos')), '380000');
+    await t.enterText(find.byKey(const Key('detalle-cotizacion')), 'Sincronizador de tercera y aceite de caja');
+    await t.enterText(find.byKey(const Key('dias-cotizacion')), '2');
+    await t.enterText(find.byKey(const Key('novedad-0')), 'Se sale la tercera');
+    await t.ensureVisible(find.text('Agregar otra novedad'));
+    await t.tap(find.text('Agregar otra novedad'));
+    await _asentar(t);
+    await t.enterText(find.byKey(const Key('novedad-1')), 'Fuga de aceite en el retén trasero');
+    await t.ensureVisible(find.byKey(const Key('tomar-foto-externa')));
+    await t.tap(find.byKey(const Key('tomar-foto-externa')));
+    await _asentar(t);
+    await captura(t, 'externo-cotizar');
+    await t.tap(find.widgetWithText(FilledButton, 'Mandar cotización'));
+    await _asentar(t);
+    final (_, datos) = linea.pedidos.firstWhere((p) => p.$1 == 'cotizar');
+    expect({...datos}..remove('id'), {
+      'mano_obra_cop': 250000,
+      'repuestos_cop': 380000,
+      'detalle': 'Sincronizador de tercera y aceite de caja',
+      'dias_estimados': 2,
+      'novedades': ['Se sale la tercera', 'Fuga de aceite en el retén trasero'],
+      'fotos': 1,
+    });
+    expect(find.text('Por decidir'), findsOneWidget);
+  });
+
+  probar('externo: con el trabajo terminado solo puede salir', (t) async {
+    final linea = _Linea((_) async => throw const ErrorApi(401, 'Su trabajo ya terminó'));
+    await abrir(t, sesion: _externo, linea: linea);
+    expect(find.textContaining('Su trabajo terminó o se venció el plazo'), findsOneWidget);
+    expect(find.byKey(const Key('mandar-cotizacion')), findsNothing);
   });
 }
 

@@ -131,6 +131,8 @@ jobs:
         run: node apps/api/test/roles.mjs
       - name: Conductor por vehículo, sesiones, usuarios, fotos, historiales y reportes
         run: node apps/api/test/servidor.mjs
+      - name: Mecánico externo por trabajo (código, qué ve, cotizaciones y cierre)
+        run: node apps/api/test/externos.mjs
       - name: Pentest (aislamiento, fuerza bruta, inyección SQL, tokens, permisos)
         run: node apps/api/test/seguridad.mjs
         env:

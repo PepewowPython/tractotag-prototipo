@@ -350,6 +350,11 @@ class _PantallaVehiculoState extends ConsumerState<PantallaVehiculo> {
         dato(tr('Ficha técnica'), tr('Torques, motor y repuestos que le sirven'), alTocar: () => context.push('/vehiculo/${d.id}/ficha')),
       if (sesion.editaFlota) ...[
         dato(tr('Repuestos instalados'), _resumenRepuestos(d.id), alTocar: () => context.push('/vehiculo/${d.id}/repuestos')),
+        dato(
+          tr('Mecánico externo'),
+          tr('Darle acceso a este vehículo por unos días para que cotice'),
+          alTocar: () => context.push('/externos/nuevo?vehiculo=${d.id}'),
+        ),
         dato(tr('Reporte para auditoría'), tr('Historial en PDF o Excel'), alTocar: () => context.push('/reporte/${d.id}'), linea: false),
       ],
     ];

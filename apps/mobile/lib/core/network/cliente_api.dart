@@ -91,6 +91,39 @@ class ClienteApi implements ApiSync {
   Future<void> recuperar(String correo, String codigo, String nueva) =>
       _pedir('POST', '/auth/recuperar', cuerpo: {'correo': correo.trim(), 'codigo': codigo, 'nueva': nueva});
 
+  /// CAM-30: el mecánico externo entra con el código de su trabajo. Aceptó el texto para terceros en la pantalla del código.
+  Future<void> ingresarExterno(String codigo) async {
+    final limpio = codigo.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
+    final dispositivo = await _sesion.dispositivoPara('externo:$limpio');
+    final r = await _pedir('POST', '/auth/externo', cuerpo: {'codigo': limpio, 'dispositivo_id': dispositivo});
+    await _sesion.guardar(Sesion.deRespuesta(r, dispositivo));
+  }
+
+  Future<Map<String, dynamic>> miTrabajoExterno() => _conSesion('GET', '/externo/trabajo');
+
+  /// Anuncia la foto y la sube enseguida: el externo trabaja en línea.
+  Future<void> subirFotoExterna(String id, Uint8List jpeg) async {
+    final permiso = await _conSesion('POST', '/externo/fotos', cuerpo: {'foto_id': id, 'bytes': jpeg.length});
+    await _pedir('PUT', permiso['url'] as String, cuerpo: jpeg, tipo: 'image/jpeg');
+  }
+
+  Future<Map<String, dynamic>> cotizarExterno(Map<String, Object?> datos) => _conSesion('POST', '/externo/cotizaciones', cuerpo: datos);
+  Future<Map<String, dynamic>> avisarTermine() => _conSesion('POST', '/externo/termine');
+
+  Future<List<Map<String, dynamic>>> trabajosExternos() async => [
+    for (final t in (await _conSesion('GET', '/trabajos-externos'))['datos'] as List) t as Map<String, dynamic>,
+  ];
+  Future<Map<String, dynamic>> trabajoExterno(String id) => _conSesion('GET', '/trabajos-externos/$id');
+  Future<Map<String, dynamic>> crearTrabajoExterno(Map<String, Object?> datos) => _conSesion('POST', '/trabajos-externos', cuerpo: datos);
+  Future<Map<String, dynamic>> codigoNuevoExterno(String id) => _conSesion('POST', '/trabajos-externos/$id/codigo');
+  Future<Map<String, dynamic>> terminarTrabajoExterno(String id, String? motivo) =>
+      _conSesion('POST', '/trabajos-externos/$id/terminar', cuerpo: {'motivo': ?motivo});
+  Future<Map<String, dynamic>> alargarTrabajoExterno(String id, int dias) =>
+      _conSesion('POST', '/trabajos-externos/$id/alargar', cuerpo: {'dias': dias});
+  Future<Map<String, dynamic>> decidirCotizacion(String id, bool aprobar, String? motivo) =>
+      _conSesion('POST', '/trabajos-externos/cotizaciones/$id/decision', cuerpo: {'aprobar': aprobar, 'motivo': ?motivo});
+  Future<String> urlFotoExterna(String id) async => (await _conSesion('GET', '/trabajos-externos/fotos/$id/url'))['url'] as String;
+
   Future<void> _abrir(Map<String, dynamic> r, String dispositivo, {bool conGoogle = false, bool cuentaNueva = false}) async {
     final nueva = Sesion.deRespuesta(r, dispositivo, conGoogle: conGoogle, politica: versionPolitica);
     // La casilla de la política es obligatoria para llegar aquí, y la de los términos para crear la cuenta. El servidor guarda qué aceptó.

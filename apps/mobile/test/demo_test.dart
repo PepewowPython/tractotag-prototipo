@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tractotag/app/proveedores.dart';
 import 'package:tractotag/core/db/base_local.dart';
+import 'package:tractotag/core/domain/externos.dart';
 import 'package:tractotag/core/domain/inventario.dart';
 import 'package:tractotag/core/domain/vencimientos.dart';
 import 'package:tractotag/core/sync/motor_sync.dart';
@@ -122,9 +123,11 @@ void main() {
 
     test('todas las personas existen y tienen con qué trabajar', () async {
       final usuarios = {for (final u in await e.base.select(e.base.usuarios).get()) u.id: u};
-      for (final (s, _, _) in personasDemo) {
+      // El mecánico externo no es de la empresa: no está entre sus usuarios, tiene un trabajo.
+      for (final (s, _, _) in personasDemo.where((p) => p.$1.rol != 'externo')) {
         expect((usuarios[s.usuarioId]?.nombre, usuarios[s.usuarioId]?.rol), (s.nombre, s.rol));
       }
+      expect(await EnLineaDemo(() async => e).miTrabajoExterno(), isA<TrabajoExterno>());
       final tareas = await e.base.tareasAbiertas().get();
       expect(tareas.where((t) => t.asignadaA == personasDemo[1].$1.usuarioId), isNotEmpty);
       expect((await e.base.flota().get()).where((v) => v.conductorId == personasDemo[2].$1.usuarioId), hasLength(1));
@@ -262,6 +265,25 @@ void main() {
       final tareas = (await e.base.tareasAbiertas().get()).where((t) => t.vehiculoId == 'c').map((t) => t.tarea);
       expect(tareas, contains('Cambio de aceite de motor y filtro, camión o bus'));
       expect(tareas, isNot(contains('Cambio de aceite de motor y filtro')));
+    });
+
+    test('el mecánico externo manda su cotización y el jefe la ve en el mismo trabajo', () async {
+      final linea = EnLineaDemo(() async => e);
+      final antes = await linea.miTrabajoExterno();
+      expect(antes.porDecidir, 1);
+      final datos = {
+        'id': 'cot-nueva',
+        'mano_obra_cop': 100000,
+        'repuestos_cop': 50000,
+        'novedades': ['Se sale la quinta'],
+      };
+      await linea.cotizarExterno(datos, const []);
+      final despues = await linea.cotizarExterno(datos, const []);
+      expect([for (final c in despues.cotizaciones) (c.id, c.estado)], [('cot-nueva', 'enviada'), ('cotizacion-demo', 'reemplazada')]);
+      expect(despues.porDecidir, 1, reason: 'mandarla dos veces no la duplica');
+      final jefe = await linea.trabajoExterno(antes.id);
+      expect(jefe.cotizaciones.first.total, 150000);
+      expect((await linea.avisarTermine()).avisoTerminado, isNotNull);
     });
 
     test('la flota trae precios, marcas para comparar y suspensiones distintas', () async {
@@ -412,8 +434,19 @@ void main() {
     ruta.pop();
     await asentar();
 
+    // El mecánico externo ve solo su trabajo.
+    await t.runAsync(() => almacen.guardar(personasDemo.last.$1));
+    await asentar();
+    expect(find.text('Su trabajo'), findsOneWidget);
+    expect(find.text('Revisar la caja: se salen los cambios'), findsOneWidget);
+    expect(find.text('Flota'), findsNothing);
+    await captura('demo-mecanico-externo');
+
     // Crear una cuenta revisa los datos y no guarda nada.
     await t.runAsync(almacen.borrar);
+    await asentar();
+    expect(find.text('Mecánico externo'), findsOneWidget, reason: 'al salir vuelve a elegir persona');
+    await t.scrollUntilVisible(find.text('Ver cómo se crea una cuenta'), 100, scrollable: find.byType(Scrollable).first);
     await asentar();
     await t.tap(find.text('Ver cómo se crea una cuenta'));
     await asentar();

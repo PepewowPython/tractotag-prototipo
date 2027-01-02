@@ -103,6 +103,24 @@ export class AuthService {
     return encontrado;
   }
 
+  // CAM-30: el mecánico externo entra con el código de su trabajo. No tiene contraseña: la sesión queda atada a este celular
+  // y vence con el trabajo. Los códigos son de 8 caracteres entre 31 (más de 800.000 millones): con el límite por dirección
+  // no se pueden adivinar.
+  async activarExterno(codigo: string, dispositivoId: string, ip: string) {
+    const llaves: [string, number][] = [[`externo|${ip}`, 10]];
+    this.exigirIntentos(llaves);
+    const [u] = await this.db.sinSesion<{ usuario_id: string; empresa_id: string; nombre: string }>(
+      'SELECT * FROM tt.activar_trabajo_externo($1)', [this.huellaExterna(codigo)]);
+    if (!u) throw new BadRequestException('El código no es correcto, ya se usó o venció. Pida uno nuevo a quien lo llamó.');
+    this.devolverIntento(llaves);
+    return this.abrir({ id: u.usuario_id, empresa_id: u.empresa_id, nombre: u.nombre, correo: null, telefono: null, rol: 'externo', hash_clave: '' }, dispositivoId);
+  }
+
+  // Huella del código de un trabajo externo. La base guarda solo esto: quien la copie no puede usar los códigos.
+  huellaExterna(codigo: string): string {
+    return this.huella('externo', codigo.toUpperCase());
+  }
+
   async loginGoogle(token: string, dispositivoId: string | null, ip: string) {
     if (!this.verificador) throw new ServiceUnavailableException('El ingreso con Google no está activado. Entre con su contraseña.');
     const llaves: [string, number][] = [[`google|${ip}`, 100]];
@@ -342,7 +360,8 @@ export class AuthService {
       }
       const u = (await cl.query(
         `SELECT u.id, u.empresa_id, u.nombre, u.correo::text, u.telefono, u.rol::text, e.plan
-         FROM tt.usuarios u JOIN tt.empresas e ON e.id = u.empresa_id WHERE u.id = $1 AND u.activo`,
+         FROM tt.usuarios u JOIN tt.empresas e ON e.id = u.empresa_id WHERE u.id = $1 AND u.activo
+           AND (u.rol <> 'externo' OR EXISTS (SELECT tt.vehiculos_de_externo(u.id)))`,
         [c.sub],
       )).rows[0];
       if (!u) return null;
@@ -427,9 +446,11 @@ export class AuthService {
 
   private async guardarRefresh(c: PoolClient, sesion: Sesion, familia: string): Promise<string> {
     const id = randomUUID();
+    // El del mecánico externo vence con su trabajo, no a los 30 días de los demás.
     await c.query(
       `INSERT INTO tt.refresh_tokens (id, empresa_id, usuario_id, dispositivo_id, familia, vence_en)
-       VALUES ($1, $2, $3, $4, $5, now() + make_interval(days => $6))`,
+       VALUES ($1, $2, $3, $4, $5, least(now() + make_interval(days => $6),
+         (SELECT t.vence_en FROM tt.trabajos_externos t WHERE t.mecanico_id = $3 AND t.estado = 'activo')))`,
       [id, sesion.empresaId, sesion.usuarioId, sesion.dispositivoId, familia, this.config.diasRefresh],
     );
     return id;

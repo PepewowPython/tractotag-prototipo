@@ -74,6 +74,9 @@ class Sesion {
 
   bool get esConductor => rol == 'conductor';
 
+  /// Mecánico externo (CAM-30): solo ve su trabajo, en línea. No sincroniza ni guarda la flota en el celular.
+  bool get esExterno => rol == 'externo';
+
   /// Quién puede enviar intervenciones, según docs/sincronizacion.md.
   bool get registraTrabajos => rol == 'tecnico' || rol == 'jefe_taller';
   bool get editaFlota => rol == 'jefe_taller' || rol == 'administrador';
@@ -89,7 +92,7 @@ class Sesion {
 
   bool get editaCatalogo => esAdministrador || individual;
 
-  bool get reportaNovedades => rol != 'administrador';
+  bool get reportaNovedades => const {'conductor', 'tecnico', 'jefe_taller'}.contains(rol);
 
   Sesion comoVencida() => Sesion.deJson({..._json, 'vencida': true});
 

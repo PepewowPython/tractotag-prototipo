@@ -1,6 +1,6 @@
 # Tractotag — Diagrama entidad-relación
 
-Generado desde la base con `make diagrama-er`: no se edita a mano. Son 36 tablas del esquema `tt`. Qué guarda cada una y sus reglas están en el [modelo de datos](modelo-de-datos.md); los demás diagramas, en [diagramas](diagramas.md).
+Generado desde la base con `make diagrama-er`: no se edita a mano. Son 39 tablas del esquema `tt`. Qué guarda cada una y sus reglas están en el [modelo de datos](modelo-de-datos.md); los demás diagramas, en [diagramas](diagramas.md).
 
 - **PK** es llave primaria y **FK**, llave foránea. "Opcional" es que puede quedar vacío.
 - Una tabla dibujada sin campos tiene los suyos en otro grupo.
@@ -562,7 +562,71 @@ erDiagram
   }
 ```
 
-## 7. Control
+## 7. Mecánicos externos
+
+Un trabajo da acceso a un solo vehículo por unos días. El mecánico manda cotizaciones con fotos, y quien lo llamó las aprueba o las rechaza.
+
+```mermaid
+erDiagram
+  cotizaciones_externas |o--o{ fotos_externas : "cotizacion_id"
+  trabajos_externos ||--o{ cotizaciones_externas : "trabajo_id"
+  trabajos_externos ||--o{ fotos_externas : "trabajo_id"
+  usuarios |o--o{ cotizaciones_externas : "decidida_por"
+  usuarios ||--o{ cotizaciones_externas : "enviada_por"
+  usuarios |o--o{ trabajos_externos : "cerrado_por"
+  usuarios |o--o{ trabajos_externos : "mecanico_id"
+  vehiculos ||--o{ trabajos_externos : "vehiculo_id"
+  trabajos_externos {
+    uuid id PK
+    uuid empresa_id FK
+    uuid vehiculo_id FK
+    text descripcion
+    text nombre
+    text celular
+    uuid mecanico_id FK "opcional"
+    text codigo_huella "opcional"
+    timestamptz codigo_vence_en "opcional"
+    int2 dias
+    timestamptz activado_en "opcional"
+    timestamptz vence_en "opcional"
+    text estado
+    timestamptz aviso_terminado "opcional"
+    uuid creado_por FK
+    timestamptz creado_en
+    uuid cerrado_por FK "opcional"
+    timestamptz cerrado_en "opcional"
+    text motivo_cierre "opcional"
+    timestamptz actualizado_en
+  }
+  cotizaciones_externas {
+    uuid id PK
+    uuid empresa_id FK
+    uuid trabajo_id FK
+    numeric mano_obra_cop
+    numeric repuestos_cop
+    text detalle "opcional"
+    int2 dias_estimados "opcional"
+    uuid_lista novedades
+    text estado
+    uuid enviada_por FK
+    timestamptz enviada_en
+    uuid decidida_por FK "opcional"
+    timestamptz decidida_en "opcional"
+    text motivo "opcional"
+  }
+  fotos_externas {
+    uuid id PK
+    uuid empresa_id FK
+    uuid trabajo_id FK
+    uuid cotizacion_id FK "opcional"
+    text ruta
+    int4 bytes "opcional"
+    bool subida
+    timestamptz creado_en
+  }
+```
+
+## 8. Control
 
 Trazabilidad y sincronización.
 

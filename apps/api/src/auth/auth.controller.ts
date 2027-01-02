@@ -5,7 +5,7 @@ import { claveNueva, correo } from '../comun/validar';
 import { documento, nit } from '../comun/identificacion';
 import { IDIOMAS, Idioma } from '../correo/textos';
 import { DbService } from '../db/db.service';
-import { Publico, Sesion, SesionActual } from './sesion';
+import { ParaExterno, Publico, Sesion, SesionActual } from './sesion';
 
 function codigo(v: unknown): string {
   const c = typeof v === 'string' ? v.replace(/\s/g, '') : '';
@@ -89,6 +89,17 @@ export class AuthController {
     await this.auth.recuperar(correo(b.correo), codigo(b.codigo), claveNueva(b.nueva, 'nueva'), ip);
   }
 
+  // CAM-30: el mecánico externo entra con el código que le mandó quien lo llamó. Sin dispositivo no: la sesión es de ese celular.
+  @Publico()
+  @Post('externo')
+  @HttpCode(200)
+  externo(@Body() body: unknown, @Ip() ip: string) {
+    const b = esObjeto(body) ? body : {};
+    const c = typeof b.codigo === 'string' ? b.codigo.replace(/[\s-]/g, '').toUpperCase() : '';
+    if (!/^[A-Z0-9]{8}$/.test(c)) throw new BadRequestException('Escriba las 8 letras y números del código de su trabajo');
+    return this.auth.activarExterno(c, uuid(b.dispositivo_id, 'dispositivo_id'), ip);
+  }
+
   @Publico()
   @Post('refresh')
   @HttpCode(200)
@@ -98,6 +109,7 @@ export class AuthController {
   }
 
   // Cierra la sesión de este celular: su refresh token deja de servir.
+  @ParaExterno()
   @Post('logout')
   @HttpCode(204)
   async logout(@SesionActual() sesion: Sesion) {

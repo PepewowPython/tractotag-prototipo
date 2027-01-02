@@ -30,6 +30,7 @@ import { BitacoraController } from './historial/bitacora.controller';
 import { ReportesController } from './reportes/reportes.controller';
 import { ReportesService } from './reportes/reportes.service';
 import { DispositivosController } from './dispositivos/dispositivos.controller';
+import { ExternoController, TrabajosExternosController } from './externos/externos.controller';
 
 const config: Config = leerConfig();
 
@@ -52,7 +53,8 @@ class HealthController {
 @Module({
   imports: [JwtModule.register({ secret: config.jwtSecret, signOptions: { algorithm: 'HS256' }, verifyOptions: { algorithms: ['HS256'] } })],
   controllers: [HealthController, AuthController, PaginaBorrarController, PaginasLegalesController, SyncController, TareasController, VehiculosController, PiezasController, CatalogoController,
-    UsuariosController, ArchivosController, FotosController, HistorialController, BitacoraController, ReportesController, DispositivosController, EmpresaController, CuentaController, PermisoController, McpController],
+    UsuariosController, ArchivosController, FotosController, HistorialController, BitacoraController, ReportesController, DispositivosController, EmpresaController, CuentaController, PermisoController, McpController,
+    TrabajosExternosController, ExternoController],
   providers: [
     { provide: CONFIG, useValue: config },
     DbService,

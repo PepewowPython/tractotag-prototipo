@@ -42,7 +42,7 @@ erDiagram
 
 | Grupo | Tabla | Qué guarda |
 | --- | --- | --- |
-| Organización | `empresas`, `usuarios`, `dispositivos` | Cada empresa, su gente con rol y sus celulares. `superusuario` marca a un administrador por empresa y lo escribe solo la base (RN-25) |
+| Organización | `empresas`, `usuarios`, `dispositivos` | Cada empresa, su gente con rol (el `externo` no tiene contraseña ni celular guardado: su acceso es el trabajo) y sus celulares. `superusuario` marca a un administrador por empresa y lo escribe solo la base (RN-25) |
 | Flota | `configuraciones` | Plantillas de ejes, una por archivo de `plantillas/`. Global, sin empresa. Una posición con `solo` existe únicamente en los vehículos con ese equipo |
 | | `vehiculos`, `posiciones` | Tractocamiones, camiones, buses y remolques con su conductor, motor, suspensión, frenos y combustible, y cada lugar donde va una pieza |
 | | `acoples` | Qué remolque lleva cada tracto y desde cuándo |
@@ -55,6 +55,7 @@ erDiagram
 | | `novedades`, `fotos` | Reportes y evidencias (la foto guarda solo la ruta) |
 | Administración | `documentos`, `solicitudes`, `gastos` | Lo que vence de un vehículo o una persona, las compras por aprobar y lo que se paga además de los repuestos |
 | | `inventarios` | Cada conteo de la bodega, con sus líneas en `jsonb`. No se edita, se anula; `aplicar_inventario` saca de bodega lo que falta (RN-24) |
+| Mecánicos externos | `trabajos_externos`, `cotizaciones_externas`, `fotos_externas` | El acceso de un mecánico de afuera a un solo vehículo, con su código de un solo uso (solo la huella) y hasta cuándo; lo que cotiza y qué se decidió; sus fotos. No se sincronizan: van en línea (CAM-30) |
 | Cobro | `periodos_vehiculo` | Cuándo estuvo activo cada vehículo. La escribe solo la base; `vehiculos_por_dia` cuenta los de cada día |
 | | `precios` | Precio mensual y desde qué mes vale. Global, sin empresa. `cobro_del_mes` calcula el pago del día 1 |
 | | `suscripciones`, `anos_pagados` | Hasta cuándo es la prueba gratis y qué años pagó por adelantado (RF-44) |

@@ -97,8 +97,9 @@ Un resultado `rechazado` exige `observaciones` y una foto **en el mismo lote** (
 
 ## Qué recibe cada quien
 
+- **Mecánico externo (CAM-30):** nada. `sync_pull` y `sync_regla` dejan pasar solo a los cuatro roles de la empresa, y la API le cierra `/sync`. Lo suyo va en línea por `/externo/...`.
 - **Conductor:** los vehículos a su cargo (`vehiculos.conductor_id`) y los remolques enganchados, con sus posiciones, tareas, piezas instaladas, trabajos y novedades. Sin costos, lista de precios, proveedores ni contactos.
-- **Los demás:** toda la empresa.
+- **Técnico, jefe de taller y administrador:** toda la empresa.
 - **Carga inicial (`cursor=0`):** de trabajos, kilometrajes, fotos, instalaciones cerradas, tareas cerradas y novedades cerradas, solo los últimos 12 meses. Lo anterior se consulta en línea en `/vehiculos/{id}/historial`. Después de esa carga todo lo nuevo llega, sin importar su fecha.
 
 Un conductor puede enviar sin señal el kilometraje o una novedad de un vehículo que ya no tiene a cargo: el hecho ocurrió y se acepta. En línea, `POST /vehiculos/{id}/km` responde 403.

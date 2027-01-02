@@ -29,6 +29,7 @@ tags:
   - name: fotos
   - name: reportes
   - name: dispositivos
+  - name: externos
 
 paths:
   /auth/login:
@@ -1045,6 +1046,181 @@ paths:
                   url: { type: string, format: uri }
                   vence_en: { type: string, format: date-time }
 
+  # Mecánico externo por trabajo (CAM-30). Todo va en línea: el externo no usa /sync.
+  /auth/externo:
+    post:
+      tags: [externos]
+      summary: El mecánico externo entra con el código de su trabajo (sin token)
+      description: |
+        El código es de 8 letras y números, sirve una sola vez y vence a las 24 horas de creado. Crea el usuario del
+        mecánico con rol `externo`, sin contraseña, y abre una sesión atada a este celular que vence con el trabajo.
+        Hasta 10 intentos fallidos por dirección cada 15 minutos.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codigo, dispositivo_id]
+              properties:
+                codigo: { type: string, description: 'ABCD2345; se aceptan minúsculas, espacios y guion' }
+                dispositivo_id: { $ref: '#/components/schemas/Uuid' }
+      responses:
+        '200': { description: Tokens de la sesión, como /auth/login }
+        '400': { description: El código no es correcto, ya se usó o venció }
+        '429': { description: Demasiados intentos }
+
+  /externo/trabajo:
+    get:
+      tags: [externos]
+      summary: Su trabajo, el vehículo, las novedades abiertas de ese vehículo y sus cotizaciones (solo el externo)
+      responses:
+        '200': { description: Trabajo, sin el celular ni costos de la empresa }
+        '401': { description: El trabajo terminó o venció }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
+  /externo/fotos:
+    post:
+      tags: [externos]
+      summary: URL firmada para subir una foto del trabajo (hasta 40 por trabajo)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [foto_id, bytes]
+              properties:
+                foto_id: { $ref: '#/components/schemas/Uuid' }
+                bytes: { type: integer, minimum: 1, maximum: 1048576 }
+      responses:
+        '200': { description: 'URL de subida, como /fotos/subida' }
+        '409': { description: Esa foto ya se subió }
+
+  /externo/cotizaciones:
+    post:
+      tags: [externos]
+      summary: Mandar una cotización con sus novedades y fotos ya subidas. Reemplaza la que esperaba decisión
+      description: Las novedades quedan en `novedades` del vehículo, reportadas por el externo. Repetir el mismo id no duplica nada.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, mano_obra_cop, repuestos_cop]
+              properties:
+                id: { $ref: '#/components/schemas/Uuid' }
+                mano_obra_cop: { type: number, minimum: 0 }
+                repuestos_cop: { type: number, minimum: 0 }
+                detalle: { type: [string, 'null'], maxLength: 2000 }
+                dias_estimados: { type: [integer, 'null'], minimum: 0, maximum: 90 }
+                novedades: { type: array, maxItems: 10, items: { type: string, maxLength: 500 } }
+                fotos: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/Uuid' } }
+      responses:
+        '201': { description: Su trabajo con la cotización nueva }
+        '400': { $ref: '#/components/responses/SolicitudInvalida' }
+
+  /externo/termine:
+    post:
+      tags: [externos]
+      summary: Avisar que terminó. La cuenta sigue hasta que quien lo llamó cierre el trabajo o venza
+      responses:
+        '200': { description: Su trabajo }
+
+  /trabajos-externos:
+    get:
+      tags: [externos]
+      summary: Los trabajos abiertos y los cerrados en los últimos 60 días (jefe de taller y administrador)
+      responses:
+        '200': { description: '{ datos: [...] }' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+    post:
+      tags: [externos]
+      summary: Abrir un trabajo sobre un vehículo. Devuelve el código; es la única vez que se ve
+      description: Hasta 20 trabajos abiertos a la vez por empresa. Con un pago atrasado no se puede (RF-44).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vehiculo_id, descripcion, nombre, celular]
+              properties:
+                vehiculo_id: { $ref: '#/components/schemas/Uuid' }
+                descripcion: { type: string, maxLength: 500 }
+                nombre: { type: string, maxLength: 120 }
+                celular: { type: string, description: '7 a 15 dígitos, con + opcional' }
+                dias: { type: integer, minimum: 1, maximum: 30, default: 3 }
+      responses:
+        '201': { description: El trabajo con `codigo` }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
+  /trabajos-externos/{id}:
+    get:
+      tags: [externos]
+      summary: Un trabajo con sus cotizaciones
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: El trabajo }
+        '404': { description: No existe en la empresa }
+
+  /trabajos-externos/{id}/codigo:
+    post:
+      tags: [externos]
+      summary: Otro código para un trabajo que nadie ha activado. El anterior deja de servir
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: El trabajo con `codigo` }
+        '409': { description: Ya se activó o se cerró }
+
+  /trabajos-externos/{id}/terminar:
+    post:
+      tags: [externos]
+      summary: Cerrar el trabajo, o quitar la invitación. Apaga al usuario externo y cierra sus sesiones
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: El trabajo }
+        '409': { description: Ya estaba cerrado }
+
+  /trabajos-externos/{id}/alargar:
+    post:
+      tags: [externos]
+      summary: Más días para un trabajo activo o vencido, hasta 30 desde que se activó
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: El trabajo }
+        '409': { description: No está activo }
+
+  /trabajos-externos/cotizaciones/{id}/decision:
+    post:
+      tags: [externos]
+      summary: Aprobar o rechazar la cotización que espera decisión. Rechazar pide el motivo
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [aprobar]
+              properties:
+                aprobar: { type: boolean }
+                motivo: { type: [string, 'null'], maxLength: 300 }
+      responses:
+        '200': { description: El trabajo }
+        '409': { description: Ya se decidió o el mecánico mandó otra }
+
+  /trabajos-externos/fotos/{id}/url:
+    get:
+      tags: [externos]
+      summary: URL firmada para ver una foto del mecánico (jefe de taller y administrador)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: URL de lectura (vence en 10 minutos) }
+        '404': { description: No existe o no se ha subido }
+
   /reportes/vehiculo/{id}:
     post:
       tags: [reportes]
@@ -1275,7 +1451,7 @@ components:
         nombre: { type: string }
         correo: { type: [string, 'null'], format: email }
         telefono: { type: [string, 'null'] }
-        rol: { type: string, enum: [conductor, tecnico, jefe_taller, administrador] }
+        rol: { type: string, enum: [conductor, tecnico, jefe_taller, administrador, externo], description: 'externo: mecánico de afuera, solo su trabajo (CAM-30). No se crea ni se edita aquí' }
         activo: { type: boolean }
         jefe_id: { type: [string, 'null'], format: uuid, description: 'De un técnico, el jefe de su grupo (RF-61). null: sin grupo' }
         superusuario: { type: boolean, description: 'El administrador que decide si los demás agregan vehículos (RF-64)' }

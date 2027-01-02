@@ -169,6 +169,11 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
                 alTocar: () => context.push('/contador'),
                 child: _Enlace(tr('Para el contador'), tr('Compras con factura y NIT, inventario y gastos')),
               ),
+            if (s.editaFlota)
+              Fila(
+                alTocar: () => context.push('/externos'),
+                child: _Enlace(tr('Mecánicos externos'), tr('Trabajos, códigos y cotizaciones')),
+              ),
             if (s.editaCatalogo)
               Fila(alTocar: () => context.push('/catalogo'), child: _Enlace(tr('Catálogo'), tr('Tareas, intervalos y clases de pieza'))),
             if (s.esAdministrador)
@@ -242,7 +247,7 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
 }
 
 /// La misma de pubspec.yaml; una prueba comprueba que coincidan.
-const versionApp = '0.5.3';
+const versionApp = '0.5.4';
 
 class _Grupo extends StatelessWidget {
   const _Grupo(this.titulo);

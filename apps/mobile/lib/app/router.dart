@@ -19,6 +19,8 @@ import '../features/auth/pantalla_ingreso.dart';
 import '../features/auth/pantalla_recuperar.dart';
 import '../features/auth/pantalla_registro.dart';
 import '../features/cuenta/pantalla_borrar.dart';
+import '../features/externos/mi_trabajo.dart';
+import '../features/externos/trabajos.dart';
 import '../features/cuenta/pantalla_clave.dart';
 import '../features/cuenta/pantalla_configuracion.dart';
 import '../features/cuenta/pantalla_datos_desgaste.dart';
@@ -54,9 +56,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: almacen,
     redirect: (context, estado) {
       final s = almacen.actual;
-      final enIngreso = const {'/login', '/registro', '/recuperar'}.contains(estado.matchedLocation);
+      final enIngreso = const {'/login', '/registro', '/recuperar', '/codigo-externo'}.contains(estado.matchedLocation);
       if (const {'/politica', '/terminos'}.contains(estado.matchedLocation)) return null;
       if (s == null) return enIngreso ? null : '/login';
+      // El mecánico externo (CAM-30) solo tiene su trabajo: cualquier otra pantalla lo lleva allá.
+      if (s.esExterno) return estado.matchedLocation.startsWith('/trabajo-externo') ? null : '/trabajo-externo';
       if (enIngreso && !s.vencida) return '/flota';
       return _registra.hasMatch(estado.matchedLocation) && (ref.read(cuentaProvider).value?.limitada ?? false) ? '/limitada' : null;
     },
@@ -71,6 +75,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => PantallaRecuperar(correo: s.extra as String?),
       ),
       GoRoute(path: '/terminos', builder: (_, _) => const PantallaTerminos()),
+      GoRoute(path: '/codigo-externo', builder: (_, _) => const PantallaCodigoExterno()),
+      GoRoute(path: '/trabajo-externo', builder: (_, _) => const PantallaMiTrabajo()),
+      GoRoute(path: '/trabajo-externo/cotizar', builder: (_, _) => const FormularioCotizacion()),
+      GoRoute(path: '/externos', builder: (_, _) => const PantallaExternos()),
+      GoRoute(
+        path: '/externos/nuevo',
+        builder: (_, s) => FormularioExterno(vehiculo: s.uri.queryParameters['vehiculo']!),
+      ),
+      GoRoute(
+        path: '/externos/:id',
+        builder: (_, s) => PantallaTrabajoExterno(s.pathParameters['id']!, codigo: s.extra as String?),
+      ),
       GoRoute(path: '/politica', builder: (_, _) => const PantallaPolitica()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, marco) => _Marco(marco),
@@ -189,7 +205,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 /// Las pantallas para registrar trabajo, cerradas mientras la cuenta tenga un pago atrasado (RF-44). Editar usuarios queda
 /// abierto: siempre se puede desactivar a alguien.
 final _registra = RegExp(
-  r'^/(vehiculo-nuevo|tarea-nueva|pieza-nueva|papel-nuevo|compra-nueva|gasto-nuevo|inventario/contar|usuarios/nuevo|(tarea|cambio|inspeccion|novedad|factura)/.+|(vehiculo|pieza|papel)/[^/]+/editar|(catalogo|precios)/.+)$',
+  r'^/(vehiculo-nuevo|tarea-nueva|pieza-nueva|papel-nuevo|compra-nueva|gasto-nuevo|inventario/contar|usuarios/nuevo|externos/nuevo|(tarea|cambio|inspeccion|novedad|factura)/.+|(vehiculo|pieza|papel)/[^/]+/editar|(catalogo|precios)/.+)$',
 );
 
 /// "nueva" en la ruta es un registro que todavía no existe.

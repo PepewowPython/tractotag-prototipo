@@ -127,7 +127,8 @@ Future<void> _hacerlo() async {
   ajustes = await Ajustes.leer(boveda);
   final almacen = await AlmacenSesion.abrir(boveda);
   final s = almacen.actual;
-  if (s == null) return;
+  // El mecánico externo no tiene flota en el celular.
+  if (s == null || s.esExterno) return;
   final base = BaseLocal.cifrada(await archivoDeBase(s.usuarioId), await boveda.llaveDeBase(s.usuarioId));
   final espacio = Espacio(base, MotorSync(base, ClienteApi(urlApi, almacen), dispositivoId: s.dispositivoId));
   try {

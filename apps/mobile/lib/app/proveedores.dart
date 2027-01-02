@@ -13,6 +13,7 @@ import '../core/db/base_local.dart';
 import '../core/domain/catalogo_referencia.dart';
 import '../core/domain/administracion.dart';
 import '../core/domain/cuenta.dart';
+import '../core/domain/externos.dart';
 import '../core/domain/ficha_tecnica.dart';
 import '../core/domain/plantilla.dart';
 import '../core/domain/tablero.dart';
@@ -258,6 +259,69 @@ class EnLinea {
   }
 
   Future<bool> abrir(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+
+  // Mecánico externo (CAM-30). Todo en línea.
+  Future<void> ingresarExterno(String codigo) => _api.ingresarExterno(codigo);
+  Future<TrabajoExterno> miTrabajoExterno() async => TrabajoExterno.deJson(await _api.miTrabajoExterno());
+
+  /// Sube las fotos que falten y manda la cotización. Si se cae la señal a mitad de camino, se repite igual: las fotos y la
+  /// cotización llevan su id desde que se tomaron y el servidor no las duplica.
+  Future<TrabajoExterno> cotizarExterno(Map<String, Object?> datos, List<(String, FotoTomada)> fotos) async {
+    for (final (id, foto) in fotos) {
+      try {
+        await _api.subirFotoExterna(id, foto.jpeg);
+      } on ErrorApi catch (e) {
+        if (e.estado != 409) rethrow; // ya estaba subida
+      }
+    }
+    return TrabajoExterno.deJson(
+      await _api.cotizarExterno({
+        ...datos,
+        'fotos': [for (final (id, _) in fotos) id],
+      }),
+    );
+  }
+
+  Future<TrabajoExterno> avisarTermine() async => TrabajoExterno.deJson(await _api.avisarTermine());
+  Future<List<TrabajoExterno>> trabajosExternos() async => [for (final t in await _api.trabajosExternos()) TrabajoExterno.deJson(t)];
+  Future<TrabajoExterno> trabajoExterno(String id) async => TrabajoExterno.deJson(await _api.trabajoExterno(id));
+  Future<TrabajoExterno> crearTrabajoExterno(Map<String, Object?> datos) async =>
+      TrabajoExterno.deJson(await _api.crearTrabajoExterno(datos));
+  Future<TrabajoExterno> codigoNuevoExterno(String id) async => TrabajoExterno.deJson(await _api.codigoNuevoExterno(id));
+  Future<TrabajoExterno> terminarTrabajoExterno(String id, String? motivo) async =>
+      TrabajoExterno.deJson(await _api.terminarTrabajoExterno(id, motivo));
+  Future<TrabajoExterno> alargarTrabajoExterno(String id, int dias) async =>
+      TrabajoExterno.deJson(await _api.alargarTrabajoExterno(id, dias));
+  Future<TrabajoExterno> decidirCotizacion(String id, bool aprobar, String? motivo) async =>
+      TrabajoExterno.deJson(await _api.decidirCotizacion(id, aprobar, motivo));
+  Future<String> urlFotoExterna(String id) => _api.urlFotoExterna(id);
+}
+
+/// El trabajo del mecánico externo de la sesión. Se vuelve a pedir al deslizar hacia abajo.
+final miTrabajoExternoProvider = FutureProvider.autoDispose<TrabajoExterno>(
+  (ref) => ref.watch(enLineaProvider).miTrabajoExterno(),
+  retry: (_, _) => null,
+);
+
+/// Los trabajos externos de la empresa, para el jefe y el administrador.
+final trabajosExternosProvider = FutureProvider.autoDispose<List<TrabajoExterno>>(
+  (ref) => ref.watch(enLineaProvider).trabajosExternos(),
+  retry: (_, _) => null,
+);
+
+final trabajoExternoProvider = FutureProvider.autoDispose.family<TrabajoExterno, String>(
+  (ref, id) => ref.watch(enLineaProvider).trabajoExterno(id),
+  retry: (_, _) => null,
+);
+
+/// El externo no tiene base en el celular: salir es cerrar la sesión y olvidarla.
+Future<void> salirDelTrabajoExterno(WidgetRef ref) async {
+  try {
+    await ref.read(apiProvider).cerrarSesion().timeout(const Duration(seconds: 8));
+  } on Exception {
+    // Si el trabajo ya terminó, el servidor ya la cerró.
+  }
+  await ref.read(almacenSesionProvider).borrar();
 }
 
 final enLineaProvider = Provider<EnLinea>(

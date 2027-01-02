@@ -1,5 +1,5 @@
 # Atajos de desarrollo. Requiere Docker con Compose v2.
-.PHONY: setup db demo db-reiniciar migrar semillas psql verificar-db api api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-registro api-pruebas app app-pruebas recorrido app-api app-codigo app-emulador medir-diagrama
+.PHONY: setup db demo db-reiniciar migrar semillas psql verificar-db api api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-externos api-seguridad api-google api-registro api-pruebas app app-pruebas recorrido app-api app-codigo app-emulador medir-diagrama
 
 # Claves locales generadas por `make setup` (.env no se versiona).
 -include .env
@@ -91,6 +91,10 @@ api-roles:
 api-servidor:
 	API_URL=http://127.0.0.1:3000 node apps/api/test/servidor.mjs
 
+## Mecánico externo por trabajo: código de un solo uso, qué ve, cotizaciones y cierre (CAM-30)
+api-externos:
+	API_URL=http://127.0.0.1:3000 node apps/api/test/externos.mjs
+
 ## Pentest: aislamiento entre empresas, fuerza bruta, inyección SQL, tokens y permisos
 api-seguridad:
 	API_URL=http://127.0.0.1:3000 node apps/api/test/seguridad.mjs
@@ -125,7 +129,7 @@ api-conector:
 	docker compose run --rm -T --no-deps -v "$(CURDIR)/apps/api/test:/app/test:ro" -v "$(CURDIR)/apps/api/node_modules:/node_modules:ro" api node test/conector.mjs
 
 ## Todas las pruebas de la API, una tras otra
-api-pruebas: api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-registro api-correo api-cobros api-conector
+api-pruebas: api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-externos api-seguridad api-google api-registro api-correo api-cobros api-conector
 
 # --- App Android (apps/mobile) ---
 export PATH := $(PATH):$(HOME)/development/flutter/bin:$(HOME)/development/android-sdk/platform-tools

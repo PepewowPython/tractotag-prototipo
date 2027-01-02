@@ -24,16 +24,18 @@ export class ArchivosController {
     if (datos.length > max) throw new BadRequestException(`La foto pesa más de lo anunciado (${max} bytes)`);
     if (!(datos[0] === 0xff && datos[1] === 0xd8 && datos[2] === 0xff)) throw new BadRequestException('El archivo no es una foto JPEG');
 
-    const [empresaId] = ruta.split('/');
+    const [empresaId, carpeta] = ruta.split('/');
     const fotoId = ruta.split('/').pop()!.replace('.jpg', '');
     const sesion: Sesion = { usuarioId: String(q.usuario), empresaId, rol: 'conductor', dispositivoId: null };
+    // Las del mecánico externo (CAM-30) van en su propia tabla: no se sincronizan.
+    const tabla = carpeta === 'externos' ? 'tt.fotos_externas' : 'tt.fotos';
     await this.db.escribir(sesion, async (c) => {
-      const f = (await c.query('SELECT subida FROM tt.fotos WHERE id = $1 AND ruta = $2 FOR UPDATE', [fotoId, ruta])).rows[0];
+      const f = (await c.query(`SELECT subida FROM ${tabla} WHERE id = $1 AND ruta = $2 FOR UPDATE`, [fotoId, ruta])).rows[0];
       if (!f) throw new NotFoundException('La foto no existe');
       // Una foto es evidencia: no se reemplaza.
       if (f.subida) throw new ConflictException('Esta foto ya se subió');
       await this.almacen.guardar(ruta, datos);
-      await c.query('UPDATE tt.fotos SET subida = true, bytes = $2 WHERE id = $1', [fotoId, datos.length]);
+      await c.query(`UPDATE ${tabla} SET subida = true, bytes = $2 WHERE id = $1`, [fotoId, datos.length]);
     });
   }
 

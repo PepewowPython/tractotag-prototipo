@@ -113,6 +113,8 @@ export class UsuariosController {
     return this.db.escribir(sesion, async (c) => {
       const previo = (await c.query('SELECT rol::text FROM tt.usuarios WHERE id = $1 AND borrado_en IS NULL FOR UPDATE', [usuarioId])).rows[0];
       if (!previo) throw new NotFoundException('El usuario no existe en su empresa');
+      // Su acceso lo da el trabajo: cambiarle el rol o activarlo le abriría la flota a un tercero (CAM-30).
+      if (previo.rol === 'externo') throw new BadRequestException('Los mecánicos externos se manejan desde su trabajo');
       const r = await traducirErrorDb(() => c.query(
         claves.length === 0 ? `SELECT ${COLUMNAS} FROM tt.usuarios WHERE id = $1`
           : `UPDATE tt.usuarios SET ${asignaciones(claves)} WHERE id = $1 RETURNING ${COLUMNAS}`,
