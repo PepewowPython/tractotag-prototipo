@@ -7,11 +7,14 @@ import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
 import '../../core/domain/administracion.dart';
+import '../../core/domain/facturas.dart';
+import '../../core/domain/identificacion.dart';
 import '../../core/domain/vencimientos.dart';
 import '../../core/idioma.dart';
 
 import '../cuenta/pantalla_plan.dart' show puedeRegistrar;
 import '../piezas/costos.dart' show pesos;
+import '../piezas/precios.dart' show ProveedoresSugeridos, proveedorConocido, proveedorPara;
 import '../registros/formulario.dart';
 import 'comun.dart';
 
@@ -113,6 +116,7 @@ class _FormularioGastoState extends ConsumerState<FormularioGasto> {
   final _valor = TextEditingController();
   final _que = TextEditingController();
   final _proveedor = TextEditingController();
+  final _nit = TextEditingController();
   final _factura = TextEditingController();
   String? _categoria;
   String? _vehiculo;
@@ -122,7 +126,7 @@ class _FormularioGastoState extends ConsumerState<FormularioGasto> {
 
   @override
   void dispose() {
-    for (final c in [_valor, _que, _proveedor, _factura]) {
+    for (final c in [_valor, _que, _proveedor, _nit, _factura]) {
       c.dispose();
     }
     super.dispose();
@@ -130,7 +134,16 @@ class _FormularioGastoState extends ConsumerState<FormularioGasto> {
 
   void _limpiar() => setState(() => _error = null);
 
-  Future<void> _guardar() async {
+  /// Como en los repuestos: el NIT es del proveedor y sale solo al reconocerlo (CAM-29).
+  String? _conocido;
+  void _nitConocido(List<Proveedore> proveedores) {
+    final p = proveedorConocido(_proveedor.text, proveedores);
+    if (p?.id == _conocido) return;
+    _conocido = p?.id;
+    _nit.text = p?.nit ?? '';
+  }
+
+  Future<void> _guardar(List<Proveedore> proveedores, List<LasFacturasResult> facturas) async {
     final valor = int.tryParse(_valor.text);
     String? texto(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     setState(() {
@@ -138,14 +151,20 @@ class _FormularioGastoState extends ConsumerState<FormularioGasto> {
           ? tr('Elija qué se pagó.')
           : valor == null
           ? tr('Escriba el valor.')
-          : null;
+          : _proveedor.text.trim().isEmpty && _nit.text.trim().isNotEmpty
+          ? tr('Escriba de qué proveedor es ese NIT.')
+          : errorDeNitDeProveedor(_nit.text);
       _guardando = _error == null;
     });
     if (_error != null) return;
+    final (id: proveedor, cambio: delProveedor) = proveedorPara(_proveedor.text, proveedores, nit: _nit.text.trim());
+    final (id: factura, cambio: deFactura) = facturaPara(_factura.text, proveedorId: proveedor, fecha: dia(_fecha), facturas: facturas);
     await guardarYAvisar(
       context,
       ref,
       [
+        ?delProveedor,
+        ?deFactura,
         CambioLocal('gastos', 'insert', nuevoId(), {
           'categoria': _categoria,
           'valor_cop': valor,
@@ -153,7 +172,9 @@ class _FormularioGastoState extends ConsumerState<FormularioGasto> {
           'vehiculo_id': ?_vehiculo,
           'descripcion': ?texto(_que),
           'proveedor': ?texto(_proveedor),
+          'proveedor_id': ?proveedor,
           'factura': ?texto(_factura),
+          'factura_compra_id': ?factura,
         }),
       ],
       titulo: categoriasGasto[_categoria]!,
@@ -166,11 +187,13 @@ class _FormularioGastoState extends ConsumerState<FormularioGasto> {
   @override
   Widget build(BuildContext context) {
     final hoy = DateTime.now();
+    final proveedores = ref.watch(proveedoresPiezaProvider).value ?? const <Proveedore>[];
+    final facturas = ref.watch(facturasProvider).value ?? const <LasFacturasResult>[];
     return Formulario(
       titulo: tr('Anotar un gasto'),
       detalle: tr('Si compró un repuesto, regístrelo en Repuestos con su precio. Aquí se contaría dos veces.'),
       accion: tr('Guardar gasto'),
-      alGuardar: _guardando ? null : _guardar,
+      alGuardar: _guardando ? null : () => _guardar(proveedores, facturas),
       error: _error,
       campos: [
         Campo(
@@ -188,7 +211,32 @@ class _FormularioGastoState extends ConsumerState<FormularioGasto> {
         Campo(tr('Vehículo'), ElegirVehiculo(elegido: _vehiculo, ninguno: tr('Toda la flota'), alElegir: (x) => _vehiculo = x)),
         Campo(tr('Fecha'), BotonFecha(_fecha, desde: DateTime(hoy.year - 2), hasta: hoy, alElegir: (f) => setState(() => _fecha = f))),
         campoTexto(tr('Descripción (opcional)'), 'que', _que, alCambiar: _limpiar, maximo: 120),
-        campoTexto(tr('A quién se le pagó (opcional)'), 'proveedor', _proveedor, alCambiar: _limpiar, maximo: 60),
+        campoTexto(
+          tr('A quién se le pagó (opcional)'),
+          'proveedor',
+          _proveedor,
+          alCambiar: () {
+            _nitConocido(proveedores);
+            _limpiar();
+          },
+          maximo: 60,
+        ),
+        ProveedoresSugeridos(
+          _proveedor.text,
+          proveedores,
+          (n) => setState(() {
+            _proveedor.text = n;
+            _nitConocido(proveedores);
+          }),
+        ),
+        campoTexto(
+          tr('NIT o cédula (opcional)'),
+          'nit',
+          _nit,
+          alCambiar: _limpiar,
+          maximo: 20,
+          ayuda: tr('Queda guardado para la próxima vez'),
+        ),
         campoTexto(tr('Número de factura (opcional)'), 'factura', _factura, alCambiar: _limpiar, maximo: 40),
       ],
     );

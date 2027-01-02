@@ -100,10 +100,11 @@ class _PantallaPiezasState extends ConsumerState<PantallaPiezas> {
               FilaDeslizante([
                 for (final (nombre, ruta) in [
                   (tr('Costos'), '/costos'),
+                  (tr('Para el contador'), '/contador'),
                   (tr('Lista de precios'), '/precios'),
                   (tr('Bodega y mínimos'), '/inventario'),
                   (tr('Cuánto duran'), '/duracion'),
-                  if (pideCompras) (tr('Compras'), '/compras'),
+                  if (pideCompras) (tr('Pedidos de compra'), '/compras'),
                 ])
                   Pildora(nombre, elegida: false, alTocar: () => context.push(ruta)),
               ]),

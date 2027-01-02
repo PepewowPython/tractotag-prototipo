@@ -8,6 +8,8 @@ import '../../core/distancia.dart';
 import '../../core/domain/administracion.dart';
 import '../../core/domain/vencimientos.dart';
 import '../../core/idioma.dart';
+import '../cuenta/pantalla_perfil.dart' show nombresDeRol;
+import '../piezas/costos.dart' show pesos;
 import 'comun.dart';
 
 /// Qué se hizo, según la tabla: al crear y al cambiar.
@@ -28,6 +30,7 @@ Map<String, (String, String)> get _acciones => {
   'documentos': (tr('Agregó un papel'), tr('Cambió un papel')),
   'solicitudes': (tr('Pidió una compra'), tr('Respondió una compra')),
   'gastos': (tr('Anotó un gasto'), tr('Anuló un gasto')),
+  'facturas_compra': (tr('Anotó una factura'), tr('Cambió una factura')),
   'inventarios': (tr('Hizo el inventario'), tr('Anuló un inventario')),
   'empresas': (tr('Creó la empresa'), tr('Cambió la empresa')),
 };
@@ -47,6 +50,17 @@ Map<String, String> get _campos => {
   'entidad': tr('Entidad'),
   'estado': tr('Estado'),
   'factura': tr('Número de factura'),
+  'factura_compra_id': tr('Factura'),
+  'forma_pago': tr('Cómo se pagó'),
+  'iva_cop': tr('IVA'),
+  'retencion_cop': tr('Retención'),
+  'subtotal_cop': tr('Subtotal'),
+  'tipo_soporte': tr('Tipo de soporte'),
+  'total_cop': tr('Total'),
+  'codigo_unico': tr('CUFE o CUDS'),
+  'tipo_documento': tr('Tipo de documento'),
+  'direccion': tr('Dirección'),
+  'municipio': tr('Municipio'),
   'fecha': tr('Fecha'),
   'fecha_compra': tr('Fecha de compra'),
   'hasta': tr('Hasta'),
@@ -170,6 +184,13 @@ class _HechoEnLista extends StatelessWidget {
       null || '' => tr('vacío'),
       'true' => tr('sí'),
       'false' => tr('no'),
+      final n when campo.endsWith('_cop') && int.tryParse(n) != null => pesos(int.parse(n)),
+      final n when campo.endsWith('_horas') && int.tryParse(n) != null => miles(int.parse(n)),
+      final f when RegExp(r'^\d{4}-\d\d-\d\d').hasMatch(f) && DateTime.tryParse(f) != null => fechaCorta(
+        f.length == 10 ? DateTime.parse(f) : DateTime.parse(f).toLocal(),
+      ),
+      _ when campo == 'rol' => nombresDeRol[v] ?? v,
+      _ when campo == 'placa' => placa(v),
       final n when (campo.endsWith('_km') || campo.startsWith('km_')) && int.tryParse(n) != null => distancia(int.parse(n)),
       _ => v,
     };
@@ -181,7 +202,10 @@ class _HechoEnLista extends StatelessWidget {
           Text(h.nuevo ? crea : cambia, style: textos.titleSmall),
           if (h.que != null || h.placa != null)
             Text(
-              [if (h.que != null) trDato(h.que!), if (h.placa != null && h.placa != h.que) placa(h.placa!)].join(', '),
+              [
+                if (h.que != null) h.tabla == 'vehiculos' ? placa(h.que!) : trDato(h.que!),
+                if (h.placa != null && h.placa != h.que) placa(h.placa!),
+              ].join(', '),
               style: textos.bodyMedium,
             ),
           for (final c in h.cambios)

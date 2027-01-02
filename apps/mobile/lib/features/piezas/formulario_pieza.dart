@@ -7,6 +7,7 @@ import '../../app/piezas_ui.dart';
 import '../../app/proveedores.dart';
 import '../../app/theme.dart';
 import '../../core/db/base_local.dart';
+import '../../core/domain/facturas.dart';
 import '../../core/domain/identificacion.dart';
 import '../../core/domain/precios.dart';
 import '../registros/formulario.dart';
@@ -63,7 +64,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
     _nitConocido(proveedores);
   }
 
-  Future<void> _guardar(List<Proveedore> proveedores) async {
+  Future<void> _guardar(List<Proveedore> proveedores, List<LasFacturasResult> facturas) async {
     // Revisar el código toma un momento: un segundo toque no puede guardar otra vez.
     if (_guardando) return;
     _guardando = true;
@@ -95,6 +96,13 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
 
     String? texto(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     final (id: proveedor, cambio: delProveedor) = proveedorPara(_proveedor.text, proveedores, nit: _nit.text.trim());
+    // CAM-29: el número de factura busca la factura de ese proveedor, o la crea. Se completa después en Facturas de compra.
+    final (id: factura, cambio: deFactura) = facturaPara(
+      _factura.text,
+      proveedorId: proveedor,
+      fecha: (_compra ?? DateTime.now()).toIso8601String().substring(0, 10),
+      facturas: facturas,
+    );
     final datos = <String, Object?>{
       'codigo': escrito.isEmpty ? codigoInterno() : escrito,
       'marca': texto(_marca),
@@ -104,6 +112,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
       'costo_cop': int.tryParse(_costo.text),
       'fecha_compra': _compra?.toIso8601String().substring(0, 10),
       'factura': texto(_factura),
+      'factura_compra_id': factura,
     };
     final viejos = a == null
         ? const <String, Object?>{}
@@ -116,6 +125,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
             'costo_cop': a.costoCop?.round(),
             'fecha_compra': a.fechaCompra?.substring(0, 10),
             'factura': a.factura,
+            'factura_compra_id': a.facturaCompraId,
           };
     final cambios = {
       if (a == null) 'tipo_pieza_id': _tipo,
@@ -127,6 +137,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
       await espacio.base.guardar(
         [
           ?delProveedor,
+          ?deFactura,
           if (cambios.isNotEmpty) CambioLocal('piezas', a == null ? 'insert' : 'update', a?.id ?? nuevoId(), cambios),
           for (var i = 1; i < cantidad; i++) CambioLocal('piezas', 'insert', nuevoId(), {...cambios, 'codigo': codigoInterno()}),
         ],
@@ -156,7 +167,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
       _referencia.text = p.referencia ?? '';
       _proveedor.text = p.proveedor ?? '';
       _nit.text = p.proveedorNit ?? '';
-      _factura.text = p.factura ?? '';
+      _factura.text = p.numeroFactura ?? p.factura ?? '';
       _lote.text = p.lote ?? '';
       _costo.text = '${p.costoCop?.round() ?? ''}';
       _compra = p.fechaCompra == null ? null : DateTime.parse(p.fechaCompra!);
@@ -164,6 +175,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
     final a = _antes;
     final tipos = [...?ref.watch(tiposPiezaProvider).value?.where((t) => t.activo)];
     final proveedores = ref.watch(proveedoresPiezaProvider).value ?? const <Proveedore>[];
+    final facturas = ref.watch(facturasProvider).value ?? const <LasFacturasResult>[];
     Widget campo(String nombre, String clave, TextEditingController c, {bool numero = false, String? ayuda, VoidCallback? alCambiar}) =>
         Campo(
           nombre,
@@ -184,7 +196,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
       titulo: a == null ? tr('Registrar repuesto') : tr('Editar repuesto'),
       detalle: a == null ? tr('Queda en bodega hasta que se instale.') : trDato(a.tipo),
       accion: tr('Guardar repuesto'),
-      alGuardar: _guardando ? null : () => _guardar(proveedores),
+      alGuardar: _guardando ? null : () => _guardar(proveedores, facturas),
       error: _error,
       campos: [
         if (a == null)
@@ -225,7 +237,7 @@ class _FormularioPiezaState extends ConsumerState<FormularioPieza> {
         campo(tr('Proveedor (opcional)'), 'proveedor', _proveedor, alCambiar: () => _nitConocido(proveedores)),
         ProveedoresSugeridos(_proveedor.text, proveedores, (n) => setState(() => _ponerProveedor(n, proveedores))),
         campo(tr('NIT o cédula del proveedor (opcional)'), 'nit', _nit, ayuda: tr('Queda guardado para sus otros repuestos')),
-        campo(tr('Número de factura (opcional)'), 'factura', _factura),
+        campo(tr('Número de factura (opcional)'), 'factura', _factura, ayuda: tr('Por ejemplo FE-1234')),
         campo(tr('Lote (opcional)'), 'lote', _lote),
         campo(a == null ? tr('Precio de cada uno (opcional)') : tr('Precio (opcional)'), 'costo', _costo, numero: true),
         if (a == null)

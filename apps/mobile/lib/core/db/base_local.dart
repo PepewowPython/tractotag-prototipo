@@ -65,7 +65,7 @@ class BaseLocal extends _$BaseLocal {
   static const _propias = {'outbox', 'estado_sync', 'fotos_pendientes', 'avisados', 'conteo'};
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -124,6 +124,25 @@ class BaseLocal extends _$BaseLocal {
         await m.createTable(conteo);
         await m.addColumn(empresas, empresas.adminAgregaVehiculos);
         await m.addColumn(usuarios, usuarios.superusuario);
+        await delete(estadoSync).go();
+      }
+      // 11: facturas de compra (CAM-29). Se descarga todo otra vez, porque el servidor ya ligó los repuestos y gastos a sus facturas.
+      if (desde < 11) {
+        await m.createTable(facturasCompra);
+        // Una tabla que nació en este mismo arreglo, con la definición de hoy, ya las trae.
+        for (final (tabla, columna) in <(TableInfo, GeneratedColumn)>[
+          for (final c in [proveedores.tipoDocumento, proveedores.dv, proveedores.direccion, proveedores.municipio, proveedores.pais])
+            (proveedores, c),
+          (piezas, piezas.facturaCompraId),
+          (gastos, gastos.facturaCompraId),
+          (gastos, gastos.proveedorId),
+        ]) {
+          final hay = await customSelect(
+            'SELECT 1 FROM pragma_table_info(?) WHERE name = ?',
+            variables: [Variable.withString(tabla.actualTableName), Variable.withString(columna.name)],
+          ).get();
+          if (hay.isEmpty) await m.addColumn(tabla, columna);
+        }
         await delete(estadoSync).go();
       }
     },
@@ -277,6 +296,38 @@ class BaseLocal extends _$BaseLocal {
     );
   }
 
+  /// RF-62, igual que ReportesService.leerCompras: lo que sale en la lista para el contador desde un día (`AAAA-MM-DD`),
+  /// para decir antes de descargarla qué le falta. Escrita a mano para no cambiar el código que genera drift.
+  Selectable<CompraParaContador> comprasDesde(String desde) =>
+      customSelect(
+        "SELECT p.id, tp.nombre AS clase, p.marca, p.referencia, p.fecha_compra, trim(coalesce(fc.numero, p.factura, '')) AS factura, "
+        "p.costo_cop, pr.nombre AS proveedor, trim(coalesce(pr.nit, '')) AS nit "
+        'FROM piezas p INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id '
+        'LEFT JOIN facturas_compra fc ON fc.id = p.factura_compra_id AND fc.anulado_por IS NULL '
+        'LEFT JOIN proveedores pr ON pr.id = coalesce(p.proveedor_id, fc.proveedor_id) '
+        'WHERE p.fecha_compra IS NOT NULL AND p.fecha_compra >= ? ORDER BY p.fecha_compra DESC, p.id',
+        variables: [Variable<String>(desde)],
+        readsFrom: {piezas, tiposPieza, proveedores, facturasCompra},
+      ).map(
+        (r) => CompraParaContador(
+          id: r.read<String>('id'),
+          clase: r.read<String>('clase'),
+          marca: r.readNullable<String>('marca'),
+          referencia: r.readNullable<String>('referencia'),
+          fechaCompra: r.read<String>('fecha_compra'),
+          factura: r.read<String>('factura'),
+          costoCop: r.readNullable<double>('costo_cop'),
+          proveedor: r.readNullable<String>('proveedor'),
+          nit: r.read<String>('nit'),
+        ),
+      );
+
+  /// Los repuestos con precio y sin fecha de compra: no salen en la lista del contador.
+  Selectable<int> sinFechaDeCompra() => customSelect(
+    'SELECT count(*) AS cuantos FROM piezas WHERE fecha_compra IS NULL AND costo_cop IS NOT NULL',
+    readsFrom: {piezas},
+  ).map((r) => r.read<int>('cuantos'));
+
   static final _conHora = RegExp(r'^\d{4}-\d\d-\d\dT\d\d:');
 
   static Object? _valor(Object? v) => switch (v) {
@@ -286,4 +337,29 @@ class BaseLocal extends _$BaseLocal {
     final String s when _conHora.hasMatch(s) => DateTime.tryParse(s)?.toUtc().toIso8601String() ?? s,
     _ => v,
   };
+}
+
+/// Un repuesto comprado, como sale en la lista para el contador (RF-62). Factura y NIT vacíos si no se anotaron.
+class CompraParaContador {
+  const CompraParaContador({
+    required this.id,
+    required this.clase,
+    required this.marca,
+    required this.referencia,
+    required this.fechaCompra,
+    required this.factura,
+    required this.costoCop,
+    required this.proveedor,
+    required this.nit,
+  });
+
+  final String id;
+  final String clase;
+  final String? marca;
+  final String? referencia;
+  final String fechaCompra;
+  final String factura;
+  final double? costoCop;
+  final String? proveedor;
+  final String nit;
 }

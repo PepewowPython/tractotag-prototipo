@@ -9,10 +9,10 @@ CREATE TEMP TABLE grupo (orden int, titulo text, detalle text, tablas text[]);
 INSERT INTO grupo VALUES
   (1, 'Organización y acceso', 'La empresa es la raíz: todo lo demás le pertenece.', '{empresas,usuarios,dispositivos,refresh_tokens,codigos_correo}'),
   (2, 'Flota', 'Cada vehículo toma sus posiciones de la configuración de ejes.', '{configuraciones,vehiculos,posiciones,acoples,lecturas_km,reportes}'),
-  (3, 'Catálogo y piezas', 'Una pieza se monta en una posición mediante una instalación, que guarda desde y hasta cuándo.', '{tipos_pieza,plantillas_tarea,proveedores,precios_repuesto,piezas,instalaciones}'),
+  (3, 'Catálogo y piezas', 'Una pieza se monta en una posición mediante una instalación, que guarda desde y hasta cuándo. La factura de compra agrupa lo que llegó junto.', '{tipos_pieza,plantillas_tarea,proveedores,precios_repuesto,facturas_compra,piezas,instalaciones}'),
   (4, 'Mantenimiento', 'La tarea es lo que hay que hacer; la intervención, lo que se hizo.', '{tareas_programadas,intervenciones,novedades,fotos}'),
-  (5, 'Cobro', 'Solo las escribe la base o el dueño; la aplicación las lee.', '{periodos_vehiculo,precios,suscripciones,anos_pagados,cobros,pagos}'),
-  (6, 'Administración', 'Papeles que vencen, compras por aprobar y lo que se paga además de los repuestos.', '{documentos,solicitudes,gastos}'),
+  (5, 'Cobro', 'Solo las escribe la base o el dueño; la aplicación las lee.', '{periodos_vehiculo,precios,suscripciones,anos_pagados,cobros,pagos,uvt}'),
+  (6, 'Administración', 'Papeles que vencen, compras por aprobar, inventarios y lo que se paga además de los repuestos.', '{documentos,solicitudes,gastos,inventarios}'),
   (7, 'Control', 'Trazabilidad y sincronización.', '{bitacora,lotes_sync,ediciones_campo}');
 
 CREATE TEMP VIEW tabla AS

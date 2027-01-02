@@ -38,14 +38,18 @@ CREATE TABLE plantillas_tarea (
   disparador TEXT, km_tras_disparo INTEGER, datos_requeridos TEXT NOT NULL DEFAULT '[]', activo BOOLEAN NOT NULL DEFAULT 1,
   aplica_a TEXT -- lista JSON de tipos de vehículo; NULL, todos
 );
-CREATE TABLE proveedores (id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, nit TEXT);
+CREATE TABLE proveedores (
+  id TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, nit TEXT,
+  tipo_documento TEXT, dv INTEGER, direccion TEXT, municipio TEXT, pais TEXT -- CAM-29: lo que pide la exógena
+);
 CREATE TABLE precios_repuesto (
   id TEXT NOT NULL PRIMARY KEY, tipo_pieza_id TEXT NOT NULL, marca TEXT NOT NULL, referencia TEXT NOT NULL, proveedor_id TEXT,
   precio_cop REAL NOT NULL, fecha TEXT NOT NULL, activo BOOLEAN NOT NULL DEFAULT 1
 );
 CREATE TABLE piezas (
   id TEXT NOT NULL PRIMARY KEY, tipo_pieza_id TEXT NOT NULL, codigo TEXT, marca TEXT, referencia TEXT, proveedor_id TEXT,
-  lote TEXT, costo_cop REAL, fecha_compra TEXT, factura TEXT, estado TEXT NOT NULL DEFAULT 'en_bodega'
+  lote TEXT, costo_cop REAL, fecha_compra TEXT, factura TEXT, estado TEXT NOT NULL DEFAULT 'en_bodega',
+  factura_compra_id TEXT -- CAM-29; factura queda para lo viejo
 );
 CREATE TABLE instalaciones (
   id TEXT NOT NULL PRIMARY KEY, pieza_id TEXT NOT NULL, posicion_id TEXT NOT NULL, desde TEXT NOT NULL, km_desde INTEGER NOT NULL,
@@ -88,7 +92,14 @@ CREATE TABLE solicitudes (
 );
 CREATE TABLE gastos (
   id TEXT NOT NULL PRIMARY KEY, vehiculo_id TEXT, categoria TEXT NOT NULL, descripcion TEXT, valor_cop INTEGER NOT NULL, fecha TEXT NOT NULL,
-  proveedor TEXT, factura TEXT, anulado_por TEXT, motivo_anulacion TEXT
+  proveedor TEXT, factura TEXT, anulado_por TEXT, motivo_anulacion TEXT, factura_compra_id TEXT, proveedor_id TEXT
+);
+
+-- Una factura de compra con sus repuestos y gastos (CAM-29). Solo la reciben jefe y administrador.
+CREATE TABLE facturas_compra (
+  id TEXT NOT NULL PRIMARY KEY, proveedor_id TEXT, numero TEXT NOT NULL, fecha TEXT NOT NULL, tipo_soporte TEXT, codigo_unico TEXT,
+  subtotal_cop REAL, iva_cop REAL, total_cop REAL, forma_pago TEXT, retencion_cop REAL, anulado_por TEXT, motivo_anulacion TEXT,
+  creado_por TEXT
 );
 
 -- Un inventario terminado (RF-63). lineas: lista JSON, como en PostgreSQL.
@@ -203,14 +214,30 @@ duracionPorMarca: SELECT tp.nombre AS tipo, tp.vida_util_km, trim(p.marca) AS ma
   WHERE i.hasta IS NOT NULL AND NOT i.por_revisar AND i.km_hasta > i.km_desde AND i.motivo_retiro = 'Desgaste' AND trim(coalesce(p.marca, '')) <> ''
   GROUP BY tp.nombre, upper(trim(p.marca)) ORDER BY tp.nombre, km DESC;
 
-fichaDePieza: SELECT p.*, tp.nombre AS tipo, pr.nombre AS proveedor, pr.nit AS proveedor_nit
-  FROM piezas p INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id LEFT JOIN proveedores pr ON pr.id = p.proveedor_id WHERE p.id = :id;
+fichaDePieza: SELECT p.*, tp.nombre AS tipo, pr.nombre AS proveedor, pr.nit AS proveedor_nit, fc.numero AS numero_factura
+  FROM piezas p INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id LEFT JOIN proveedores pr ON pr.id = p.proveedor_id
+  LEFT JOIN facturas_compra fc ON fc.id = p.factura_compra_id WHERE p.id = :id;
 
 instalacionesDe: SELECT i.id, i.desde, i.km_desde, i.hasta, i.km_hasta, i.motivo_retiro, i.por_revisar, v.placa, pos.nombre AS posicion, v.km_actual
   FROM instalaciones i INNER JOIN posiciones pos ON pos.id = i.posicion_id INNER JOIN vehiculos v ON v.id = pos.vehiculo_id
   WHERE i.pieza_id = :pieza ORDER BY i.desde DESC;
 
-todosLosProveedores: SELECT id, nombre, nit FROM proveedores ORDER BY nombre;
+todosLosProveedores: SELECT * FROM proveedores ORDER BY nombre;
+
+-- CAM-29: las facturas con lo que se les cargó. Las anuladas van al final.
+lasFacturas: SELECT f.*, pr.nombre AS proveedor, pr.nit,
+    (SELECT count(*) FROM piezas p WHERE p.factura_compra_id = f.id) AS repuestos,
+    (SELECT coalesce(sum(p.costo_cop), 0) FROM piezas p WHERE p.factura_compra_id = f.id) AS valor_repuestos,
+    (SELECT count(*) FROM gastos g WHERE g.factura_compra_id = f.id AND g.anulado_por IS NULL) AS gastos,
+    (SELECT coalesce(sum(g.valor_cop), 0) FROM gastos g WHERE g.factura_compra_id = f.id AND g.anulado_por IS NULL) AS valor_gastos
+  FROM facturas_compra f LEFT JOIN proveedores pr ON pr.id = f.proveedor_id
+  ORDER BY f.anulado_por IS NOT NULL, f.fecha DESC, f.numero;
+loDeLaFactura: SELECT 'repuesto' AS que, p.id, trim(tp.nombre || ' ' || coalesce(p.marca, '') || ' ' || coalesce(p.referencia, '')) AS nombre,
+    p.costo_cop AS valor
+  FROM piezas p INNER JOIN tipos_pieza tp ON tp.id = p.tipo_pieza_id WHERE p.factura_compra_id = :factura
+  UNION ALL SELECT 'gasto', g.id, coalesce(g.descripcion, g.categoria), g.valor_cop FROM gastos g
+  WHERE g.factura_compra_id = :factura AND g.anulado_por IS NULL;
+elProveedor: SELECT * FROM proveedores WHERE id = :id;
 
 -- RF-50: lo que cobra cada proveedor, y lo que se ha pagado por una referencia.
 listaPrecios: SELECT r.*, tp.nombre AS tipo, pr.nombre AS proveedor
@@ -260,8 +287,10 @@ compras: SELECT s.id, s.descripcion, s.cantidad, s.valor_cop, s.estado, s.pedido
   FROM solicitudes s LEFT JOIN vehiculos v ON v.id = s.vehiculo_id LEFT JOIN usuarios p ON p.id = s.pedido_por
     LEFT JOIN usuarios r ON r.id = s.respondida_por ORDER BY s.creado_en DESC;
 
-pagos: SELECT g.id, g.vehiculo_id, g.categoria, g.descripcion, g.valor_cop, g.fecha, g.proveedor, g.factura, g.anulado_por,
-    g.motivo_anulacion, v.placa FROM gastos g LEFT JOIN vehiculos v ON v.id = g.vehiculo_id ORDER BY g.fecha DESC, g.id DESC;
+pagos: SELECT g.id, g.vehiculo_id, g.categoria, g.descripcion, g.valor_cop, g.fecha, coalesce(pr.nombre, g.proveedor) AS proveedor,
+    coalesce(fc.numero, g.factura) AS factura, g.anulado_por, g.motivo_anulacion, v.placa, g.factura_compra_id
+  FROM gastos g LEFT JOIN vehiculos v ON v.id = g.vehiculo_id LEFT JOIN proveedores pr ON pr.id = g.proveedor_id
+  LEFT JOIN facturas_compra fc ON fc.id = g.factura_compra_id ORDER BY g.fecha DESC, g.id DESC;
 
 -- Cada repuesto cuenta una vez, el día en que se puso por primera vez y en ese vehículo (RN-20). Con min(), SQLite toma las demás
 -- columnas de esa misma fila.

@@ -1,12 +1,12 @@
 # Tractotag — Matriz de requerimientos
 
-28 de noviembre de 2026. Última revisión: 30 de diciembre de 2026 (se agregaron RF-26 a RF-51, RF-55 a RF-62, RN-10 a RN-16 y RN-20 a RN-23; los números de en medio no se usan).
+28 de noviembre de 2026. Última revisión: 30 de diciembre de 2026 (se agregaron RF-26 a RF-51, RF-55 a RF-64, RN-10 a RN-16 y RN-20 a RN-25; los números de en medio no se usan).
 
 Esta matriz traduce la propuesta de la app móvil Tractotag en requerimientos verificables, con prioridad y fase de entrega.
 
 ## Requerimientos funcionales
 
-Son 59 requerimientos en 14 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-51 y RF-55 a RF-62 los pidió el dueño del proyecto entre el 24 y el 30 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
+Son 61 requerimientos en 14 módulos. Los primeros 25 vienen de la propuesta y 18 de ellos entraron en el MVP; RF-26 a RF-30, RF-37 a RF-51 y RF-55 a RF-64 los pidió el dueño del proyecto entre el 24 y el 30 de diciembre, y RF-31 a RF-36 ya estaban construidos sin aparecer aquí. La prioridad sigue el método MoSCoW: **Debe** (sin esto no hay MVP), **Debería** (importante, pero se puede aplazar) y **Podría** (deseable).
 
 | ID | Módulo | Requerimiento | Prioridad | Fase | Criterio de aceptación |
 | --- | --- | --- | --- | --- | --- |
@@ -69,6 +69,8 @@ Son 59 requerimientos en 14 módulos. Los primeros 25 vienen de la propuesta y 1
 | RF-60 | Administración | Ver quién cambió qué | Podría | Crecimiento | El administrador ve quién, cuándo, qué campo, qué decía antes y qué dice ahora; el jefe de taller ve lo mismo, solo de los técnicos de su grupo |
 | RF-61 | Usuarios | Asignar un grupo de técnicos a cada jefe de taller | Debería | Crecimiento | El administrador elige los técnicos de cada jefe; un técnico tiene un solo jefe y al pasarlo de grupo cambia quién ve lo que hace |
 | RF-62 | Costos | Guardar la factura de cada repuesto y el NIT del proveedor, y descargar la lista de compras para el contador | Debería | Crecimiento | El PDF y el Excel traen fecha, factura, proveedor, NIT y valor de lo comprado en el período, y dicen cuántos quedaron incompletos |
+| RF-63 | Repuestos | Hacer el inventario de la bodega desde la app | Debería | Crecimiento | Se cuenta sin señal y por partes; cada faltante lleva su motivo y sale de bodega; queda un registro que no se edita y se descarga en PDF o Excel |
+| RF-64 | Usuarios | El superusuario decide si los administradores pueden agregar vehículos | Debería | Crecimiento | Con el permiso apagado, ningún administrador distinto del superusuario registra ni reactiva un vehículo por ningún camino |
 
 Nota: el backlog ajustó el alcance: el reporte PDF para auditoría PESV (RF-21) entró al MVP, el reporte de novedad del conductor también, y la multiempresa visible (RF-23) pasó a Crecimiento (la base de datos ya es multiempresa).
 
@@ -119,7 +121,10 @@ Las cifras de esta tabla son metas iniciales para discutir con el equipo, no com
 | Ver quién cambió qué | — | — | Solo de su grupo | ✓ |
 | Autorizar que se compartan los datos de desgaste | — | — | — | ✓ |
 | Ver el panel y exportar reportes | — | — | ✓ | ✓ |
-| Registrar vehículos y piezas | — | Solo la pieza que instala | ✓ | ✓ |
+| Registrar vehículos | — | — | ✓ | ✓, si el superusuario lo permite |
+| Registrar piezas | — | Solo la pieza que instala | ✓ | ✓ |
+| Hacer el inventario | — | — | ✓ | ✓ |
+| Decidir si los administradores agregan vehículos | — | — | — | Solo el superusuario |
 | Configurar catálogo e intervalos | — | — | — | ✓ |
 | Crear usuarios y asignar roles | — | — | — | ✓ |
 
@@ -147,6 +152,8 @@ Las cifras de esta tabla son metas iniciales para discutir con el equipo, no com
 | RN-21 | Solo el administrador aprueba o rechaza una compra, rechazar exige un motivo y lo respondido no se cambia. Una compra sin valor siempre espera |
 | RN-22 | De la licencia de una persona solo se guarda cuándo vence, y se retira al borrar sus datos |
 | RN-23 | En la bitácora, el jefe de taller ve solo lo que cambian los técnicos de su grupo y los que no tienen grupo: no lo del administrador, los conductores ni otros jefes, ni los datos de los usuarios. Si el jefe se desactiva o cambia de rol, sus técnicos quedan sin grupo |
+| RN-24 | Un inventario terminado no se edita: se anula con un motivo. Cada faltante tiene motivo y sale de bodega; al anular, vuelve |
+| RN-25 | Cada empresa tiene un superusuario, que es un administrador activo. Solo él decide si los demás administradores agregan vehículos, y ningún otro usuario cambia su cuenta |
 
 ## Datos principales
 

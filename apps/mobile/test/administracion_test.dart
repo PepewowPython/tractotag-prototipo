@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tractotag/core/avisos/avisos.dart';
 import 'package:tractotag/core/db/base_local.dart';
 import 'package:tractotag/core/domain/administracion.dart';
+import 'package:tractotag/core/domain/facturas.dart';
 import 'package:tractotag/core/domain/vencimientos.dart';
 
 void main() {
@@ -92,6 +93,127 @@ void main() {
     test('la bodega muestra lo que hay y las clases con mínimo', () async {
       final i = (await b.inventario().get()).single;
       expect((i.nombre, i.hay, i.minimoBodega, i.costo), ('Llanta', 1, 2, 700));
+    });
+
+    test('RF-62: la lista para el contador dice qué le falta a cada compra, como el reporte', () async {
+      await b.aplicarPagina(
+        {
+          'proveedores': [
+            {'id': 'pr1', 'nombre': 'Llantas La Muestra', 'nit': '900123456-7'},
+            {'id': 'pr2', 'nombre': 'Repuestos Sin NIT'},
+          ],
+          'piezas': [
+            // Completa.
+            {'id': 'k1', 'tipo_pieza_id': 't1', 'proveedor_id': 'pr1', 'factura': 'FE-1', 'costo_cop': 900, 'fecha_compra': '2026-12-20'},
+            // Sin NIT ni precio; la factura con espacios cuenta como vacía.
+            {'id': 'k2', 'tipo_pieza_id': 't2', 'proveedor_id': 'pr2', 'factura': '  ', 'fecha_compra': '2026-12-10'},
+            // Antes del período: no entra.
+            {'id': 'k3', 'tipo_pieza_id': 't1', 'proveedor_id': 'pr1', 'costo_cop': 100, 'fecha_compra': '2026-10-01'},
+            // Con precio y sin fecha: no sale en la lista y se cuenta aparte.
+            {'id': 'k4', 'tipo_pieza_id': 't1', 'costo_cop': 100},
+          ],
+        },
+        2,
+        ultima: true,
+        dispositivoId: 'd',
+      );
+      final compras = await b.comprasDesde('2026-11-28').get();
+      expect([for (final c in compras) c.id], ['k1', 'k2']);
+      final falta = FaltaEnCompras(compras);
+      expect((falta.total, falta.sinFactura, falta.sinNit, falta.sinPrecio, falta.completa), (2, 1, 1, 1, false));
+      expect(falta.incompletas.single.id, 'k2');
+      expect(FaltaEnCompras.deUna(falta.incompletas.single), 'sin factura, sin NIT del proveedor, sin precio');
+      // 'a' y 'c' de la base inicial tienen precio y no fecha, igual que k4.
+      expect(await b.sinFechaDeCompra().getSingle(), 3);
+      expect(FaltaEnCompras(const []).completa, isTrue);
+    });
+
+    test('CAM-29: el número de factura reusa la del mismo proveedor y dice qué le falta a cada una', () async {
+      await b.aplicarPagina(
+        {
+          'proveedores': [
+            {'id': 'pr1', 'nombre': 'Llantas La Muestra', 'nit': '900123456-7'},
+            {'id': 'pr2', 'nombre': 'Repuestos Sin NIT'},
+          ],
+          'facturas_compra': [
+            {
+              'id': 'f1',
+              'proveedor_id': 'pr1',
+              'numero': 'FE-10',
+              'fecha': '2027-01-02',
+              'tipo_soporte': 'factura_electronica',
+              'subtotal_cop': 100000,
+              'iva_cop': 19000,
+              'total_cop': 119000,
+              'forma_pago': 'transferencia',
+            },
+            {'id': 'f2', 'proveedor_id': 'pr2', 'numero': 'A-1', 'fecha': '2027-01-02', 'total_cop': 6000000, 'forma_pago': 'efectivo'},
+            {
+              'id': 'f3',
+              'proveedor_id': 'pr1',
+              'numero': 'FE-9',
+              'fecha': '2027-01-01',
+              'anulado_por': 'u1',
+              'motivo_anulacion': 'Repetida',
+            },
+          ],
+          'piezas': [
+            {
+              'id': 'k1',
+              'tipo_pieza_id': 't1',
+              'proveedor_id': 'pr1',
+              'factura_compra_id': 'f1',
+              'costo_cop': 60000,
+              'fecha_compra': '2027-01-02',
+            },
+          ],
+          'gastos': [
+            {
+              'id': 'g1',
+              'categoria': 'mano_de_obra',
+              'valor_cop': 40000,
+              'fecha': '2027-01-02',
+              'proveedor_id': 'pr1',
+              'factura_compra_id': 'f1',
+            },
+          ],
+        },
+        3,
+        ultima: true,
+        dispositivoId: 'd',
+      );
+      final facturas = await b.lasFacturas().get();
+      expect([for (final f in facturas) f.id], ['f2', 'f1', 'f3'], reason: 'la más reciente primero y las anuladas al final');
+      final f1 = facturas.firstWhere((f) => f.id == 'f1');
+      expect((f1.repuestos, f1.valorRepuestos, f1.gastos, f1.valorGastos, f1.proveedor), (1, 60000, 1, 40000, 'Llantas La Muestra'));
+      expect([for (final l in await b.loDeLaFactura('f1').get()) (l.que, l.valor)], [('repuesto', 60000), ('gasto', 40000)]);
+      expect((await b.comprasDesde('2027-01-01').get()).single.factura, 'FE-10', reason: 'el número sale de la factura');
+
+      // El mismo número del mismo proveedor es la misma factura, sin importar mayúsculas; de otro proveedor, otra.
+      expect(facturaPara(' fe-10 ', proveedorId: 'pr1', fecha: '2027-01-02', facturas: facturas), (id: 'f1', cambio: null));
+      final otra = facturaPara('FE-10', proveedorId: 'pr2', fecha: '2027-01-03', facturas: facturas);
+      expect((otra.cambio?.tabla, otra.cambio?.operacion), ('facturas_compra', 'insert'));
+      expect(otra.cambio?.datos, {'numero': 'FE-10', 'fecha': '2027-01-03', 'proveedor_id': 'pr2'});
+      expect(otra.id, otra.cambio?.id);
+      // Una anulada no se reusa, y sin número no hay factura.
+      expect(facturaPara('FE-9', proveedorId: 'pr1', fecha: '2027-01-02', facturas: facturas).cambio, isNotNull);
+      expect(facturaPara('  ', proveedorId: 'pr1', fecha: '2027-01-02', facturas: facturas), (id: null, cambio: null));
+
+      expect(faltaEnFactura(f1), isEmpty);
+      final f2 = facturas.firstWhere((f) => f.id == 'f2');
+      expect(faltaEnFactura(f2), ['sin NIT del proveedor', 'sin tipo de soporte', 'sin IVA']);
+      final falta = FaltaEnFacturas(facturas);
+      expect((falta.vigentes.length, falta.porCompletar, falta.enEfectivo), (2, 1, 1));
+    });
+
+    test('CAM-29: un pago en efectivo desde 100 UVT del año de la factura no se acepta como costo', () {
+      bool efectivo(double total, String fecha, [String pago = 'efectivo']) =>
+          efectivoQueNoSeAcepta(formaPago: pago, total: total, fecha: fecha);
+      expect(efectivo(5567300, '2027-03-01'), isTrue);
+      expect(efectivo(5567299, '2027-03-01'), isFalse);
+      expect(efectivo(5237400, '2026-12-31'), isTrue, reason: 'con la UVT de 2026');
+      expect(efectivo(9999999, '2027-03-01', 'transferencia'), isFalse);
+      expect(efectivo(9999999, '2031-01-01'), isFalse, reason: 'sin la UVT de ese año no se inventa el aviso');
     });
 
     test('avisa una vez de cada papel y de cada compra, a quien le toca', () async {

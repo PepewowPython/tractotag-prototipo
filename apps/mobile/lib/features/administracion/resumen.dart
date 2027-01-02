@@ -14,6 +14,7 @@ import '../cuenta/pantalla_plan.dart' show puedeRegistrar;
 import '../flota/resumen.dart';
 import '../piezas/costos.dart' show pesos;
 import 'comun.dart';
+import 'contador.dart';
 import 'gastos.dart' show nombreMes;
 import 'papeles.dart';
 
@@ -44,6 +45,7 @@ class PantallaResumen extends ConsumerWidget {
     final pocos = (ref.watch(inventarioProvider).value ?? const <InventarioResult>[]).where(quedanPocos).length;
     final tareas = flota.expand((v) => v.pendientes).where((p) => p.tareaId != null && p.estado == Estado.rojo).length;
     final novedades = ref.watch(novedadesAbiertasProvider).value?.length ?? 0;
+    final porCompletar = comprasPorCompletar(ref.watch(comprasDesdeProvider(desdeParaContador(1, hoy))).value);
     (Estado, String) cuenta(int n, String uno, String varios, {Estado si = Estado.amarillo, required String nada}) =>
         n == 0 ? (Estado.verde, nada) : (si, n == 1 ? uno : varios);
     Widget titulo(String t) => Padding(
@@ -103,9 +105,20 @@ class PantallaResumen extends ConsumerWidget {
                     ),
               alTocar: () => context.push('/papeles'),
             ),
+            if (s?.editaFlota ?? false)
+              FilaValor(
+                tr('Para el contador'),
+                estado: cuenta(
+                  porCompletar,
+                  tr('1 compra sin factura, NIT o precio'),
+                  tr('{0} compras sin factura, NIT o precio', [porCompletar]),
+                  nada: tr('Compras del último mes completas'),
+                ),
+                alTocar: () => context.push('/contador'),
+              ),
             if (!individual)
               FilaValor(
-                tr('Compras'),
+                tr('Pedidos de compra'),
                 estado: cuenta(compras, tr('1 por aprobar'), tr('{0} por aprobar', [compras]), nada: tr('Ninguna por aprobar')),
                 alTocar: () => context.push('/compras'),
               ),

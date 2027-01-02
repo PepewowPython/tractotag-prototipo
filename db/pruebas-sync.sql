@@ -84,6 +84,11 @@ BEGIN
   IF (r->>'aplicados')::int <> 8 OR jsonb_array_length(r->'rechazados') <> 7 OR jsonb_array_length(r->'conflictos') <> 1 THEN
     RAISE EXCEPTION 'SYNC: push esperaba 8 aplicados, 7 rechazados y 1 conflicto; obtuvo %', r;
   END IF;
+  -- CAM-25: el índice señala el cambio que falló, contando desde 0, y no otro sobre la misma fila.
+  IF (SELECT array_agg((x->>'indice')::int) FROM jsonb_array_elements(r->'rechazados') x)
+     IS DISTINCT FROM (SELECT array_agg(n) FROM generate_series(jsonb_array_length(lote->'cambios') - 7, jsonb_array_length(lote->'cambios') - 1) n) THEN
+    RAISE EXCEPTION 'SYNC: los rechazos no dicen qué cambio falló: %', r->'rechazados';
+  END IF;
   IF NOT (r->'rechazados') @> '[{"regla": "RN-09"}]' THEN RAISE EXCEPTION 'SYNC: el update de un hecho no cita RN-09: %', motivos; END IF;
   IF motivos NOT LIKE '%vehiculo_id apunta a un registro que no existe o es de otra empresa%' THEN
     RAISE EXCEPTION 'SYNC: no se rechazó la referencia a un vehículo de otra empresa: %', motivos;
@@ -811,6 +816,179 @@ BEGIN
   END LOOP;
   IF suyas <> otras THEN RAISE EXCEPTION 'BORRAR: cambiaron los datos de otra empresa (% y %)', otras, suyas; END IF;
   IF EXISTS (SELECT 1 FROM tt.empresas WHERE id = emp) THEN RAISE EXCEPTION 'BORRAR: la empresa sigue'; END IF;
+END $$;
+ROLLBACK;
+
+-- Inventario (RF-63, RN-24) y superusuario (RF-64, RN-25), en una empresa propia.
+BEGIN;
+DO $$
+DECLARE
+  emp uuid := '00000000-0000-7000-8000-0000000000f1'; sup uuid := tt.uuid_v7(); adm uuid := tt.uuid_v7(); jef uuid := tt.uuid_v7(); tec uuid := tt.uuid_v7();
+  cel uuid := tt.uuid_v7(); clase uuid; p uuid[]; inv uuid := tt.uuid_v7(); r jsonb; bien jsonb; veh uuid; caso record;
+BEGIN
+  INSERT INTO tt.empresas (id, nombre) VALUES (emp, 'Inventario');
+  INSERT INTO tt.usuarios (id, empresa_id, nombre, correo, rol, hash_clave, creado_en) VALUES (sup, emp, 'Dueña', 'sup@inv.test', 'administrador', 'x', now() - interval '2 days'),
+    (adm, emp, 'Segundo', 'adm@inv.test', 'administrador', 'x', now() - interval '1 day'), (jef, emp, 'Jefa', 'jef@inv.test', 'jefe_taller', 'x', now()),
+    (tec, emp, 'Técnico', 'tec@inv.test', 'tecnico', 'x', now());
+  IF (SELECT array_agg(id) FROM tt.usuarios WHERE empresa_id = emp AND superusuario) IS DISTINCT FROM ARRAY[sup] THEN
+    RAISE EXCEPTION 'SUPER: el primer administrador no quedó como único superusuario';
+  END IF;
+  INSERT INTO tt.tipos_pieza (empresa_id, codigo, nombre, sistema) VALUES (emp, 'FIL', 'Filtro', 'motor') RETURNING id INTO clase;
+  WITH n AS (INSERT INTO tt.piezas (empresa_id, tipo_pieza_id, costo_cop) SELECT emp, clase, 1000 FROM generate_series(1, 3) RETURNING id) SELECT array_agg(id) INTO p FROM n;
+  INSERT INTO tt.dispositivos (id, empresa_id, usuario_id) VALUES (cel, emp, jef);
+  PERFORM set_config('app.empresa_id', emp::text, true), set_config('app.usuario_id', jef::text, true), set_config('app.rol', 'jefe_taller', true);
+  SET LOCAL ROLE tt_app;
+
+  bien := jsonb_build_object('tipo_pieza_id', clase, 'clase', 'Filtro', 'esperada', 3, 'contada', 1, 'valor', 1000, 'motivo', 'Se perdió', 'faltan', jsonb_build_array(p[1], p[2]));
+  FOR caso IN SELECT * FROM (VALUES
+      ('sin motivo', bien - 'motivo'), ('cuentas que no cuadran', bien || '{"contada": 2}'), ('contada negativa', bien || '{"contada": -1}'),
+      ('una pieza dos veces', bien || jsonb_build_object('faltan', jsonb_build_array(p[1], p[1]))), ('sin clase', bien - 'clase')) x(que, linea) LOOP
+    r := tt.sync_push(jsonb_build_object('lote_id', tt.uuid_v7(), 'dispositivo_id', cel, 'cambios', jsonb_build_array(jsonb_build_object(
+      'tabla', 'inventarios', 'operacion', 'insert', 'id', tt.uuid_v7(), 'datos', jsonb_build_object('contado_en', now(), 'lineas', jsonb_build_array(caso.linea))))));
+    IF jsonb_array_length(r->'rechazados') <> 1 THEN RAISE EXCEPTION 'INVENTARIO: aceptó uno %', caso.que; END IF;
+  END LOOP;
+  IF (SELECT count(*) FROM tt.piezas WHERE estado = 'en_bodega') <> 3 THEN RAISE EXCEPTION 'INVENTARIO: un rechazo movió piezas'; END IF;
+
+  r := tt.sync_push(jsonb_build_object('lote_id', tt.uuid_v7(), 'dispositivo_id', cel, 'cambios', jsonb_build_array(jsonb_build_object(
+    'tabla', 'inventarios', 'operacion', 'insert', 'id', inv, 'datos', jsonb_build_object('contado_en', now() + interval '1 day', 'lineas', jsonb_build_array(bien))))));
+  IF (r->>'aplicados')::int <> 1 OR (SELECT count(*) FROM tt.piezas WHERE estado = 'desechada') <> 2
+     OR (SELECT contado_en > now() OR creado_por <> jef FROM tt.inventarios WHERE id = inv) THEN RAISE EXCEPTION 'INVENTARIO: no se aplicó: %', r; END IF;
+  IF jsonb_array_length(tt.sync_pull(0, 2000)->'cambios'->'inventarios') <> 1 THEN RAISE EXCEPTION 'INVENTARIO: no baja al celular'; END IF;
+  BEGIN
+    UPDATE tt.inventarios SET nota = 'otra cosa' WHERE id = inv;
+    RAISE EXCEPTION 'INVENTARIO: se dejó editar';
+  EXCEPTION WHEN SQLSTATE 'TT422' THEN NULL; END;
+  r := tt.sync_push(jsonb_build_object('lote_id', tt.uuid_v7(), 'dispositivo_id', cel, 'cambios', jsonb_build_array(jsonb_build_object(
+    'tabla', 'inventarios', 'operacion', 'anular', 'id', inv, 'datos', '{"motivo_anulacion": "mal contado"}'::jsonb))));
+  IF (r->>'aplicados')::int <> 1 OR (SELECT count(*) FROM tt.piezas WHERE estado = 'en_bodega') <> 3 THEN RAISE EXCEPTION 'INVENTARIO: al anular no volvieron: %', r; END IF;
+  IF tt.sync_regla('inventarios', 'insert', 'tecnico') IS NULL OR tt.sync_regla('inventarios', 'update', 'administrador') IS NULL THEN
+    RAISE EXCEPTION 'INVENTARIO: permisos';
+  END IF;
+  PERFORM set_config('app.usuario_id', tec::text, true), set_config('app.rol', 'tecnico', true);
+  IF tt.sync_pull(0, 2000)->'cambios' ? 'inventarios' THEN RAISE EXCEPTION 'INVENTARIO: el técnico ve los inventarios'; END IF;
+
+  -- El segundo administrador agrega vehículos hasta que el superusuario lo apaga.
+  PERFORM set_config('app.usuario_id', adm::text, true), set_config('app.rol', 'administrador', true);
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa) VALUES (emp, 'tractocamion', 'INV001') RETURNING id INTO veh;
+  BEGIN
+    UPDATE tt.empresas SET admin_agrega_vehiculos = false WHERE id = emp;
+    RAISE EXCEPTION 'SUPER: otro administrador cambió el permiso';
+  EXCEPTION WHEN SQLSTATE 'TT403' THEN NULL; END;
+  BEGIN
+    UPDATE tt.usuarios SET hash_clave = 'otra' WHERE id = sup;
+    RAISE EXCEPTION 'SUPER: otro administrador le cambió la contraseña';
+  EXCEPTION WHEN SQLSTATE 'TT403' THEN NULL; END;
+  BEGIN
+    PERFORM tt.suprimir_persona(sup);
+    RAISE EXCEPTION 'SUPER: otro administrador borró sus datos';
+  EXCEPTION WHEN SQLSTATE 'TT403' THEN NULL; END;
+  UPDATE tt.usuarios SET superusuario = true WHERE id = adm;
+  IF tt.es_superusuario() THEN RAISE EXCEPTION 'SUPER: otro administrador se nombró a sí mismo'; END IF;
+
+  PERFORM set_config('app.usuario_id', sup::text, true);
+  UPDATE tt.empresas SET admin_agrega_vehiculos = false WHERE id = emp;
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa) VALUES (emp, 'tractocamion', 'INV002');
+
+  PERFORM set_config('app.usuario_id', adm::text, true);
+  BEGIN
+    INSERT INTO tt.vehiculos (empresa_id, tipo, placa) VALUES (emp, 'tractocamion', 'INV003');
+    RAISE EXCEPTION 'SUPER: el administrador agregó un vehículo sin permiso';
+  EXCEPTION WHEN SQLSTATE 'TT403' THEN NULL; END;
+  UPDATE tt.vehiculos SET activo = false, marca = 'X' WHERE id = veh;
+  BEGIN
+    UPDATE tt.vehiculos SET activo = true WHERE id = veh;
+    RAISE EXCEPTION 'SUPER: el administrador reactivó un vehículo sin permiso';
+  EXCEPTION WHEN SQLSTATE 'TT403' THEN NULL; END;
+  PERFORM set_config('app.usuario_id', jef::text, true), set_config('app.rol', 'jefe_taller', true);
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa) VALUES (emp, 'tractocamion', 'INV004');
+
+  -- El superusuario se va: hereda el administrador activo más antiguo.
+  PERFORM set_config('app.usuario_id', sup::text, true), set_config('app.rol', 'administrador', true);
+  PERFORM tt.borrar_cuenta('persona');
+  PERFORM set_config('app.usuario_id', adm::text, true);
+  IF NOT tt.es_superusuario() THEN RAISE EXCEPTION 'SUPER: nadie heredó el puesto'; END IF;
+END $$;
+ROLLBACK;
+
+
+-- Facturas de compra (CAM-29): quién las escribe, quién las recibe y qué no se acepta.
+BEGIN;
+DO $$
+DECLARE
+  emp uuid := '00000000-0000-7000-8000-0000000000f2'; adm uuid := tt.uuid_v7(); tec uuid := tt.uuid_v7(); con uuid := tt.uuid_v7();
+  cel uuid := tt.uuid_v7(); clase uuid; prov uuid := tt.uuid_v7(); fac uuid := tt.uuid_v7(); pie uuid := tt.uuid_v7(); gas uuid := tt.uuid_v7();
+  veh uuid; r jsonb; cambios jsonb;
+BEGIN
+  INSERT INTO tt.empresas (id, nombre) VALUES (emp, 'Facturas');
+  INSERT INTO tt.usuarios (id, empresa_id, nombre, correo, rol, hash_clave) VALUES (adm, emp, 'Admin', 'adm@fac.test', 'administrador', 'x'),
+    (tec, emp, 'Técnico', 'tec@fac.test', 'tecnico', 'x'), (con, emp, 'Conductor', 'con@fac.test', 'conductor', 'x');
+  INSERT INTO tt.tipos_pieza (empresa_id, codigo, nombre, sistema) VALUES (emp, 'FIL', 'Filtro', 'motor') RETURNING id INTO clase;
+  INSERT INTO tt.vehiculos (empresa_id, tipo, placa, conductor_id) VALUES (emp, 'tractocamion', 'FAC001', con) RETURNING id INTO veh;
+  INSERT INTO tt.dispositivos (id, empresa_id, usuario_id) VALUES (cel, emp, adm);
+  PERFORM set_config('app.empresa_id', emp::text, true), set_config('app.usuario_id', adm::text, true), set_config('app.rol', 'administrador', true);
+  SET LOCAL ROLE tt_app;
+
+  -- La factura, un repuesto y un gasto en el mismo lote, en orden: la factura primero.
+  r := tt.sync_push(jsonb_build_object('lote_id', tt.uuid_v7(), 'dispositivo_id', cel, 'cambios', jsonb_build_array(
+    jsonb_build_object('tabla', 'proveedores', 'operacion', 'insert', 'id', prov, 'datos',
+      '{"nombre": "Repuestos La 30", "nit": "900123456", "tipo_documento": "nit", "dv": 7, "municipio": "Medellín"}'::jsonb),
+    jsonb_build_object('tabla', 'facturas_compra', 'operacion', 'insert', 'id', fac, 'datos', jsonb_build_object('proveedor_id', prov,
+      'numero', 'FE-1234', 'fecha', '2027-01-02', 'tipo_soporte', 'factura_electronica', 'subtotal_cop', 100000, 'iva_cop', 19000,
+      'total_cop', 119000, 'forma_pago', 'efectivo')),
+    jsonb_build_object('tabla', 'piezas', 'operacion', 'insert', 'id', pie, 'datos', jsonb_build_object('tipo_pieza_id', clase,
+      'proveedor_id', prov, 'factura_compra_id', fac, 'costo_cop', 60000, 'fecha_compra', '2027-01-02')),
+    jsonb_build_object('tabla', 'gastos', 'operacion', 'insert', 'id', gas, 'datos', jsonb_build_object('categoria', 'mano_de_obra',
+      'valor_cop', 40000, 'fecha', '2027-01-02', 'proveedor_id', prov, 'factura_compra_id', fac)))));
+  IF (r->>'aplicados')::int <> 4 THEN RAISE EXCEPTION 'FACTURAS: no se aplicó el lote: %', r; END IF;
+  IF (SELECT creado_por FROM tt.facturas_compra WHERE id = fac) <> adm THEN RAISE EXCEPTION 'FACTURAS: no quedó quién la creó'; END IF;
+
+  -- No cuadra, tipo que no existe, o se quiere borrar.
+  r := tt.sync_push(jsonb_build_object('lote_id', tt.uuid_v7(), 'dispositivo_id', cel, 'cambios', jsonb_build_array(
+    jsonb_build_object('tabla', 'facturas_compra', 'operacion', 'insert', 'id', tt.uuid_v7(), 'datos',
+      '{"numero": "X", "fecha": "2027-01-02", "subtotal_cop": 100, "iva_cop": 19, "total_cop": 100}'::jsonb),
+    jsonb_build_object('tabla', 'facturas_compra', 'operacion', 'insert', 'id', tt.uuid_v7(), 'datos',
+      '{"numero": "Y", "fecha": "2027-01-02", "tipo_soporte": "recibo"}'::jsonb),
+    jsonb_build_object('tabla', 'facturas_compra', 'operacion', 'insert', 'id', tt.uuid_v7(), 'datos', '{"numero": " ", "fecha": "2027-01-02"}'::jsonb),
+    jsonb_build_object('tabla', 'facturas_compra', 'operacion', 'cerrar', 'id', fac, 'datos', '{"hasta": "2027-01-02"}'::jsonb))));
+  IF jsonb_array_length(r->'rechazados') <> 4 THEN RAISE EXCEPTION 'FACTURAS: aceptó una mala: %', r; END IF;
+  BEGIN
+    DELETE FROM tt.facturas_compra WHERE id = fac;
+    RAISE EXCEPTION 'FACTURAS: se dejó borrar';
+  EXCEPTION WHEN SQLSTATE 'TT422' OR insufficient_privilege THEN NULL; END;
+
+  -- Se corrige y se anula.
+  r := tt.sync_push(jsonb_build_object('lote_id', tt.uuid_v7(), 'dispositivo_id', cel, 'cambios', jsonb_build_array(
+    jsonb_build_object('tabla', 'facturas_compra', 'operacion', 'update', 'id', fac, 'datos', '{"forma_pago": "transferencia"}'::jsonb))));
+  IF (r->>'aplicados')::int <> 1 OR (SELECT forma_pago FROM tt.facturas_compra WHERE id = fac) <> 'transferencia' THEN
+    RAISE EXCEPTION 'FACTURAS: no se corrigió: %', r;
+  END IF;
+  cambios := tt.sync_pull(0, 2000)->'cambios';
+  IF jsonb_array_length(cambios->'facturas_compra') <> 1 OR cambios->'piezas'->0->>'factura_compra_id' <> fac::text THEN
+    RAISE EXCEPTION 'FACTURAS: no baja al administrador';
+  END IF;
+
+  -- El técnico no recibe facturas ni las escribe; el conductor tampoco ve a qué factura va un repuesto.
+  IF tt.sync_regla('facturas_compra', 'insert', 'tecnico') IS NULL OR tt.sync_regla('facturas_compra', 'insert', 'conductor') IS NULL
+     OR tt.sync_regla('facturas_compra', 'update', 'jefe_taller') IS NOT NULL OR tt.sync_regla('facturas_compra', 'anular', 'administrador') IS NOT NULL THEN
+    RAISE EXCEPTION 'FACTURAS: permisos';
+  END IF;
+  PERFORM set_config('app.usuario_id', tec::text, true), set_config('app.rol', 'tecnico', true);
+  IF tt.sync_pull(0, 2000)->'cambios' ? 'facturas_compra' THEN RAISE EXCEPTION 'FACTURAS: el técnico las recibe'; END IF;
+  PERFORM set_config('app.usuario_id', adm::text, true), set_config('app.rol', 'administrador', true);
+  -- El repuesto queda puesto en el camión del conductor: lo recibe, pero sin costo ni factura.
+  INSERT INTO tt.posiciones (id, empresa_id, vehiculo_id, codigo, nombre, sistema, tipo) VALUES (con, emp, veh, 'M-FIL', 'Filtro', 'motor', 'FIL');
+  INSERT INTO tt.instalaciones (empresa_id, pieza_id, posicion_id, desde, km_desde) VALUES (emp, pie, con, now(), 0);
+  PERFORM set_config('app.usuario_id', con::text, true), set_config('app.rol', 'conductor', true);
+  cambios := tt.sync_pull(0, 2000)->'cambios';
+  IF jsonb_array_length(cambios->'piezas') <> 1 THEN RAISE EXCEPTION 'FACTURAS: el conductor no recibe su repuesto'; END IF;
+  IF cambios ? 'facturas_compra' OR cambios->'piezas'->0 ? 'factura_compra_id' OR cambios->'piezas'->0 ? 'costo_cop' THEN
+    RAISE EXCEPTION 'FACTURAS: el conductor ve facturas';
+  END IF;
+
+  PERFORM set_config('app.usuario_id', adm::text, true), set_config('app.rol', 'administrador', true);
+  r := tt.sync_push(jsonb_build_object('lote_id', tt.uuid_v7(), 'dispositivo_id', cel, 'cambios', jsonb_build_array(
+    jsonb_build_object('tabla', 'facturas_compra', 'operacion', 'anular', 'id', fac, 'datos', '{"motivo_anulacion": "Repetida"}'::jsonb))));
+  IF (SELECT anulado_por FROM tt.facturas_compra WHERE id = fac) IS DISTINCT FROM adm THEN RAISE EXCEPTION 'FACTURAS: no se anuló: %', r; END IF;
 END $$;
 ROLLBACK;
 

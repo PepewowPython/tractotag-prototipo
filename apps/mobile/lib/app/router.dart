@@ -8,6 +8,8 @@ import '../demo/pantalla_reporte_demo.dart';
 import '../features/admin/catalogo.dart';
 import '../features/administracion/bitacora.dart';
 import '../features/administracion/compras.dart';
+import '../features/administracion/contador.dart';
+import '../features/administracion/facturas.dart';
 import '../features/administracion/gastos.dart';
 import '../features/administracion/inventario.dart';
 import '../features/administracion/papeles.dart';
@@ -123,8 +125,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/compras', builder: (_, _) => const PantallaCompras()),
       GoRoute(path: '/compra-nueva', builder: (_, _) => const FormularioCompra()),
+      GoRoute(path: '/contador', builder: (_, _) => const PantallaContador()),
       GoRoute(path: '/gastos', builder: (_, _) => const PantallaGastos()),
       GoRoute(path: '/gasto-nuevo', builder: (_, _) => const FormularioGasto()),
+      GoRoute(path: '/facturas', builder: (_, _) => const PantallaFacturas()),
+      GoRoute(
+        path: '/factura/:id',
+        builder: (_, s) => FormularioFactura(id: _id(s)),
+      ),
       GoRoute(path: '/inventario', builder: (_, _) => const PantallaInventario()),
       GoRoute(path: '/inventario/contar', builder: (_, _) => const PantallaConteo()),
       GoRoute(path: '/inventarios', builder: (_, _) => const PantallaInventarios()),
@@ -181,7 +189,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 /// Las pantallas para registrar trabajo, cerradas mientras la cuenta tenga un pago atrasado (RF-44). Editar usuarios queda
 /// abierto: siempre se puede desactivar a alguien.
 final _registra = RegExp(
-  r'^/(vehiculo-nuevo|tarea-nueva|pieza-nueva|papel-nuevo|compra-nueva|gasto-nuevo|inventario/contar|usuarios/nuevo|(tarea|cambio|inspeccion|novedad)/.+|(vehiculo|pieza|papel)/[^/]+/editar|(catalogo|precios)/.+)$',
+  r'^/(vehiculo-nuevo|tarea-nueva|pieza-nueva|papel-nuevo|compra-nueva|gasto-nuevo|inventario/contar|usuarios/nuevo|(tarea|cambio|inspeccion|novedad|factura)/.+|(vehiculo|pieza|papel)/[^/]+/editar|(catalogo|precios)/.+)$',
 );
 
 /// "nueva" en la ruta es un registro que todavía no existe.

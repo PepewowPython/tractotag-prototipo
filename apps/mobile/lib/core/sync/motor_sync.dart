@@ -118,18 +118,18 @@ class MotorSync {
         if (!await _repararLote(lote, e)) rethrow;
         continue;
       }
+      // Por índice: varios cambios pueden ser de la misma fila y fallar solo uno. Un servidor anterior solo manda el id.
       final motivos = {
-        for (final x in r['rechazados'] as List) (x as Map)['id'] as String: x['motivo'] as String? ?? 'No cumple una regla',
+        for (final x in (r['rechazados'] as List).cast<Map<String, dynamic>>())
+          for (final (i, c) in lote.indexed)
+            if (x['indice'] == null ? c.filaId == x['id'] : i == x['indice']) c.n: x['motivo'] as String? ?? 'No cumple una regla',
       };
       await _base.transaction(() async {
-        await _base.rechazar({
-          for (final c in lote)
-            if (motivos.containsKey(c.filaId)) c.n: motivos[c.filaId]!,
-        });
+        await _base.rechazar(motivos);
         await (_base.delete(_base.outbox)..where(
               (o) => o.n.isIn([
                 for (final c in lote)
-                  if (!motivos.containsKey(c.filaId)) c.n,
+                  if (!motivos.containsKey(c.n)) c.n,
               ]),
             ))
             .go();

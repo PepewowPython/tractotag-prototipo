@@ -38,11 +38,18 @@ export class EmpresaController {
   async editar(@SesionActual() sesion: Sesion, @Body() body: unknown) {
     exigirRol(sesion, ['administrador']);
     if (!esObjeto(body)) throw new BadRequestException('Se esperaba un objeto con los campos a cambiar');
-    camposPermitidos(body, ['comparte_desgaste', 'aprobar_desde']);
+    camposPermitidos(body, ['comparte_desgaste', 'aprobar_desde', 'admin_agrega_vehiculos']);
+    if (Object.keys(body).length !== 1) throw new BadRequestException('Cambie una cosa a la vez');
+    // RF-64: lo decide solo el superusuario. Lo comprueba la base (RN-25), que responde 403 a los demás.
+    if ('admin_agrega_vehiculos' in body) {
+      if (typeof body.admin_agrega_vehiculos !== 'boolean') throw new BadRequestException('admin_agrega_vehiculos debe ser true o false');
+      return this.db.escribir(sesion, async (c) =>
+        (await c.query('UPDATE tt.empresas SET admin_agrega_vehiculos = $2 WHERE id = $1 RETURNING admin_agrega_vehiculos',
+          [sesion.empresaId, body.admin_agrega_vehiculos])).rows[0]);
+    }
     // RF-57: las compras de menos de este valor se aprueban solas. null: todas esperan.
     if ('aprobar_desde' in body) {
       const valor = body.aprobar_desde;
-      if ('comparte_desgaste' in body) throw new BadRequestException('Cambie una cosa a la vez');
       if (valor !== null && !(Number.isInteger(valor) && (valor as number) > 0 && (valor as number) <= 2_000_000_000)) {
         throw new BadRequestException('aprobar_desde debe ser un valor en pesos, o null');
       }

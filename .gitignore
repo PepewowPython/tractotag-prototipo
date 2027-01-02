@@ -29,3 +29,4 @@ coverage/
 
 # Registros y capturas de scripts/probar-en-emulador.sh
 /emulador/
+/recorrido/

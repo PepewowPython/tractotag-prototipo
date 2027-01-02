@@ -13,7 +13,7 @@ import { DbService } from '../db/db.service';
 // Usuarios de la empresa (RF-22). Los ve el jefe (para asignar tareas y vehículos) y los administra el administrador.
 const ROLES: Rol[] = ['conductor', 'tecnico', 'jefe_taller', 'administrador'];
 const CAMPOS_EDITABLES = ['nombre', 'correo', 'telefono', 'rol', 'activo', 'clave', 'tecnicos'] as const;
-const COLUMNAS = 'id, empresa_id, nombre, correo::text, telefono, rol::text, activo, jefe_id';
+const COLUMNAS = 'id, empresa_id, nombre, correo::text, telefono, rol::text, activo, jefe_id, superusuario';
 
 // Se guarda solo con dígitos, que es como lo escribe el conductor al iniciar sesión.
 function telefono(v: unknown): string {

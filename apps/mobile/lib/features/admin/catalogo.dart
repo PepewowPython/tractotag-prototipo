@@ -79,7 +79,7 @@ String cadaCuanto(PlantillasTareaData p) {
   final partes = [
     if (p.intervaloKm != null) conUnidad(p.intervaloKm!),
     if (p.intervaloDias != null) tr('{0} días', [p.intervaloDias]),
-    if (p.intervaloHoras != null) tr('{0} horas', [p.intervaloHoras]),
+    if (p.intervaloHoras != null) tr('{0} horas', [miles(p.intervaloHoras!)]),
   ];
   return partes.isEmpty ? tr('Sin intervalo') : tr('Cada {0}', [partes.join(tr(' o '))]);
 }

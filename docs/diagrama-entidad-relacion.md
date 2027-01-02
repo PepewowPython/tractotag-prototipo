@@ -1,6 +1,6 @@
 # Tractotag — Diagrama entidad-relación
 
-Generado desde la base con `make diagrama-er`: no se edita a mano. Son 33 tablas del esquema `tt`. Qué guarda cada una y sus reglas están en el [modelo de datos](modelo-de-datos.md); los demás diagramas, en [diagramas](diagramas.md).
+Generado desde la base con `make diagrama-er`: no se edita a mano. Son 36 tablas del esquema `tt`. Qué guarda cada una y sus reglas están en el [modelo de datos](modelo-de-datos.md); los demás diagramas, en [diagramas](diagramas.md).
 
 - **PK** es llave primaria y **FK**, llave foránea. "Opcional" es que puede quedar vacío.
 - Una tabla dibujada sin campos tiene los suyos en otro grupo.
@@ -34,6 +34,7 @@ erDiagram
     text documento_tipo "opcional"
     text documento "opcional"
     int4 aprobar_desde "opcional"
+    bool admin_agrega_vehiculos
   }
   usuarios {
     uuid id PK
@@ -54,6 +55,7 @@ erDiagram
     timestamptz acepto_terminos "opcional"
     text terminos_version "opcional"
     uuid jefe_id FK "opcional"
+    bool superusuario
   }
   dispositivos {
     uuid id PK
@@ -101,6 +103,7 @@ Cada vehículo toma sus posiciones de la configuración de ejes.
 erDiagram
   configuraciones |o--o{ vehiculos : "configuracion"
   empresas ||--o{ vehiculos : "empresa_id"
+  inventarios |o--o{ reportes : "inventario_id"
   posiciones |o--o{ posiciones : "padre_id"
   usuarios ||--o{ reportes : "pedido_por"
   usuarios |o--o{ vehiculos : "conductor_id"
@@ -198,17 +201,20 @@ erDiagram
     timestamptz creado_en
     timestamptz terminado_en "opcional"
     text tipo
+    uuid inventario_id FK "opcional"
   }
 ```
 
 ## 3. Catálogo y piezas
 
-Una pieza se monta en una posición mediante una instalación, que guarda desde y hasta cuándo.
+Una pieza se monta en una posición mediante una instalación, que guarda desde y hasta cuándo. La factura de compra agrupa lo que llegó junto.
 
 ```mermaid
 erDiagram
+  facturas_compra |o--o{ piezas : "factura_compra_id"
   piezas ||--o{ instalaciones : "pieza_id"
   posiciones ||--o{ instalaciones : "posicion_id"
+  proveedores |o--o{ facturas_compra : "proveedor_id"
   proveedores |o--o{ piezas : "proveedor_id"
   proveedores |o--o{ precios_repuesto : "proveedor_id"
   tipos_pieza ||--o{ piezas : "tipo_pieza_id"
@@ -256,6 +262,11 @@ erDiagram
     timestamptz creado_en
     timestamptz actualizado_en
     int8 seq
+    text tipo_documento "opcional"
+    int2 dv "opcional"
+    text direccion "opcional"
+    text municipio "opcional"
+    text pais "opcional"
   }
   precios_repuesto {
     uuid id PK
@@ -267,6 +278,26 @@ erDiagram
     numeric precio_cop
     date fecha
     bool activo
+    timestamptz creado_en
+    timestamptz actualizado_en
+    int8 seq
+  }
+  facturas_compra {
+    uuid id PK
+    uuid empresa_id FK
+    uuid proveedor_id FK "opcional"
+    text numero
+    date fecha
+    text tipo_soporte "opcional"
+    text codigo_unico "opcional"
+    numeric subtotal_cop "opcional"
+    numeric iva_cop "opcional"
+    numeric total_cop "opcional"
+    text forma_pago "opcional"
+    numeric retencion_cop "opcional"
+    uuid anulado_por FK "opcional"
+    text motivo_anulacion "opcional"
+    uuid creado_por FK "opcional"
     timestamptz creado_en
     timestamptz actualizado_en
     int8 seq
@@ -288,6 +319,7 @@ erDiagram
     timestamptz actualizado_en
     int8 seq
     text factura "opcional"
+    uuid factura_compra_id FK "opcional"
   }
   instalaciones {
     uuid id PK
@@ -443,14 +475,21 @@ erDiagram
     date recibido_el
     timestamptz anotado_en
   }
+  uvt {
+    int4 ano PK
+    int4 valor
+    text fuente
+  }
 ```
 
 ## 6. Administración
 
-Papeles que vencen, compras por aprobar y lo que se paga además de los repuestos.
+Papeles que vencen, compras por aprobar, inventarios y lo que se paga además de los repuestos.
 
 ```mermaid
 erDiagram
+  facturas_compra |o--o{ gastos : "factura_compra_id"
+  proveedores |o--o{ gastos : "proveedor_id"
   usuarios |o--o{ documentos : "usuario_id"
   usuarios ||--o{ solicitudes : "pedido_por"
   usuarios |o--o{ solicitudes : "respondida_por"
@@ -502,6 +541,21 @@ erDiagram
     uuid anulado_por FK "opcional"
     text motivo_anulacion "opcional"
     uuid creado_por FK "opcional"
+    timestamptz creado_en
+    timestamptz actualizado_en
+    int8 seq
+    uuid factura_compra_id FK "opcional"
+    uuid proveedor_id FK "opcional"
+  }
+  inventarios {
+    uuid id PK
+    uuid empresa_id FK
+    timestamptz contado_en
+    jsonb lineas
+    text nota "opcional"
+    uuid creado_por FK "opcional"
+    uuid anulado_por FK "opcional"
+    text motivo_anulacion "opcional"
     timestamptz creado_en
     timestamptz actualizado_en
     int8 seq

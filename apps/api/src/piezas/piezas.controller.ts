@@ -11,8 +11,8 @@ import { esObjeto, numero, texto, uuid } from '../comun/validar';
 // El estado (en bodega, instalada, retirada) lo cambian las instalaciones, no esta API (RN-02).
 const VER = ['tecnico', 'jefe_taller', 'administrador'] as const;
 const EDITAR = ['jefe_taller', 'administrador'] as const;
-const CAMPOS_EDITABLES = ['codigo', 'marca', 'referencia', 'proveedor_id', 'lote', 'costo_cop', 'fecha_compra', 'factura'] as const;
-const COLUMNAS = 'id, tipo_pieza_id, codigo, marca, referencia, proveedor_id, lote, costo_cop, fecha_compra, factura, estado';
+const CAMPOS_EDITABLES = ['codigo', 'marca', 'referencia', 'proveedor_id', 'lote', 'costo_cop', 'fecha_compra', 'factura', 'factura_compra_id'] as const;
+const COLUMNAS = 'id, tipo_pieza_id, codigo, marca, referencia, proveedor_id, lote, costo_cop, fecha_compra, factura, factura_compra_id, estado';
 
 function valores(body: Record<string, unknown>): Record<string, unknown> {
   const v: Record<string, unknown> = {};
@@ -24,6 +24,7 @@ function valores(body: Record<string, unknown>): Record<string, unknown> {
   if ('costo_cop' in body) v.costo_cop = opcional(body.costo_cop, (x) => numero(x, 'costo_cop', 0, 1e12));
   if ('fecha_compra' in body) v.fecha_compra = opcional(body.fecha_compra, (x) => fecha(x, 'fecha_compra'));
   if ('factura' in body) v.factura = opcional(body.factura, (x) => texto(x, 'factura', 60));
+  if ('factura_compra_id' in body) v.factura_compra_id = opcional(body.factura_compra_id, (x) => uuid(x, 'factura_compra_id'));
   return v;
 }
 
@@ -78,11 +79,12 @@ export class PiezasController {
     return this.db.registrar(sesion, async (c) => {
       const r = await traducirErrorDb(() => c.query(
         `INSERT INTO tt.piezas (id, empresa_id, tipo_pieza_id, codigo, marca, referencia, proveedor_id, lote,
-                                costo_cop, fecha_compra, factura, creado_por)
-         VALUES (coalesce($12::uuid, tt.uuid_v7()), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                                costo_cop, fecha_compra, factura, creado_por, factura_compra_id)
+         VALUES (coalesce($12::uuid, tt.uuid_v7()), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $13)
          RETURNING ${COLUMNAS}`,
         [sesion.empresaId, tipoPiezaId, v.codigo ?? null, v.marca ?? null, v.referencia ?? null,
-         v.proveedor_id ?? null, v.lote ?? null, v.costo_cop ?? null, v.fecha_compra ?? null, v.factura ?? null, sesion.usuarioId, idOpcional(body.id)],
+         v.proveedor_id ?? null, v.lote ?? null, v.costo_cop ?? null, v.fecha_compra ?? null, v.factura ?? null, sesion.usuarioId, idOpcional(body.id),
+         v.factura_compra_id ?? null],
       ));
       return r.rows[0];
     });

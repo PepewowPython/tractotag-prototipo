@@ -14,7 +14,7 @@ import 'actualizacion.dart';
 import 'pantalla_por_enviar.dart';
 import '../../core/idioma.dart';
 
-Map<String, String> get _roles => {
+Map<String, String> get nombresDeRol => {
   'conductor': tr('Conductor'),
   'tecnico': tr('Técnico'),
   'jefe_taller': tr('Jefe de taller'),
@@ -105,7 +105,7 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
                   Text(s.nombre, style: textos.headlineLarge),
                   const SizedBox(height: 6),
                   Text(
-                    s.individual ? tr('Dueño, plan individual') : [_roles[s.rol] ?? s.rol, if (empresa.isNotEmpty) empresa].join(', '),
+                    s.individual ? tr('Dueño, plan individual') : [nombresDeRol[s.rol] ?? s.rol, if (empresa.isNotEmpty) empresa].join(', '),
                     style: textos.bodySmall,
                   ),
                 ],
@@ -159,21 +159,16 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
                   ],
                 ),
               ),
-            if (s.contacto.isNotEmpty) Fila(child: _Dato(s.contacto.contains('@') ? tr('Correo') : tr('Teléfono'), s.contacto)),
+            if (s.editaFlota || s.esAdministrador || s.individual) _Grupo(tr('Administrar')),
             if (ref.watch(cuentaProvider).value?.veValores ?? false)
-              Fila(alTocar: () => context.push('/plan'), child: _Enlace(tr('Plan y pagos'), tr('Cobros y pagos recibidos'))),
+              Fila(alTocar: () => context.push('/plan'), child: _Enlace(tr('Plan y pagos'), tr('Lo que usted le paga a Tractotag'))),
             if (s.esAdministrador)
               Fila(alTocar: () => context.push('/usuarios'), child: _Enlace(tr('Usuarios'), tr('Crear, editar y desactivar'))),
-            if (s.editaFlota) ...[
+            if (s.editaFlota)
               Fila(
-                alTocar: () => context.push('/costos'),
-                child: _Enlace(tr('Costos en repuestos'), tr('Por vehículo, clase, marca y proveedor')),
+                alTocar: () => context.push('/contador'),
+                child: _Enlace(tr('Para el contador'), tr('Compras con factura y NIT, inventario y gastos')),
               ),
-              Fila(
-                alTocar: () => context.push('/precios'),
-                child: _Enlace(tr('Lista de precios'), tr('Lo que cobra cada proveedor por referencia')),
-              ),
-            ],
             if (s.editaCatalogo)
               Fila(alTocar: () => context.push('/catalogo'), child: _Enlace(tr('Catálogo'), tr('Tareas, intervalos y clases de pieza'))),
             if (s.esAdministrador)
@@ -181,12 +176,6 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
                 alTocar: () => context.push('/datos-desgaste'),
                 child: _Enlace(tr('Datos de desgaste'), tr('Decidir si se comparten promedios')),
               ),
-            Fila(alTocar: () => context.push('/configuracion'), child: _Enlace(tr('Configuración'), tr('Idioma, tema, letra y distancia'))),
-            // Quien se registró con Google no tiene una contraseña de Tractotag.
-            if (!(s.individual && s.conGoogle))
-              Fila(alTocar: () => context.push('/clave'), child: _Enlace(tr('Contraseña'), tr('Cambiarla'))),
-            Fila(alTocar: () => context.push('/politica'), child: _Enlace(tr('Política de datos'), tr('Qué se guarda y sus derechos'))),
-            Fila(alTocar: () => context.push('/terminos'), child: _Enlace(tr('Términos de uso'), tr('Qué ofrece Tractotag y qué no'))),
             if (s.esAdministrador || s.individual)
               Fila(
                 alTocar: _descargando ? null : _descargar,
@@ -195,10 +184,19 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
                   _descargando ? tr('Preparando el Excel…') : tr('Todo lo registrado, en un Excel'),
                 ),
               ),
+            _Grupo(tr('Su cuenta')),
+            if (s.contacto.isNotEmpty) Fila(child: _Dato(s.contacto.contains('@') ? tr('Correo') : tr('Teléfono'), s.contacto)),
+            Fila(alTocar: () => context.push('/configuracion'), child: _Enlace(tr('Configuración'), tr('Idioma, tema, letra y distancia'))),
+            // Quien se registró con Google no tiene una contraseña de Tractotag.
+            if (!(s.individual && s.conGoogle))
+              Fila(alTocar: () => context.push('/clave'), child: _Enlace(tr('Contraseña'), tr('Cambiarla'))),
             Fila(
               alTocar: () => context.push('/borrar-cuenta'),
               child: _Enlace(tr('Borrar mi cuenta'), tr('Ver qué se borra y confirmarlo')),
             ),
+            _Grupo(tr('Acerca de la app')),
+            Fila(alTocar: () => context.push('/politica'), child: _Enlace(tr('Política de datos'), tr('Qué se guarda y sus derechos'))),
+            Fila(alTocar: () => context.push('/terminos'), child: _Enlace(tr('Términos de uso'), tr('Qué ofrece Tractotag y qué no'))),
             Fila(
               alTocar: () => showLicensePage(context: context, applicationName: 'Tractotag', applicationVersion: versionApp),
               child: Row(
@@ -244,7 +242,18 @@ class _PantallaPerfilState extends ConsumerState<PantallaPerfil> {
 }
 
 /// La misma de pubspec.yaml; una prueba comprueba que coincidan.
-const versionApp = '0.5.2';
+const versionApp = '0.5.3';
+
+class _Grupo extends StatelessWidget {
+  const _Grupo(this.titulo);
+  final String titulo;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(Medidas.margen, 28, Medidas.margen, 4),
+    child: Semantics(header: true, child: Text(titulo, style: Theme.of(context).textTheme.titleLarge)),
+  );
+}
 
 class _Enlace extends StatelessWidget {
   const _Enlace(this.titulo, this.valor);

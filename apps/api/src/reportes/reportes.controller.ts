@@ -15,7 +15,7 @@ function opciones(body: unknown) {
   return { formato: b.formato, desde, hasta, b };
 }
 
-// Historial de un vehículo en PDF o Excel (RF-21) costo en repuestos de la flota (RF-51) y compras para el contador (RF-62). Solo jefe y administrador.
+// Historial de un vehículo en PDF o Excel (RF-21), costo en repuestos de la flota (RF-51), compras para el contador (RF-62) e inventarios (RF-63). Solo jefe y administrador.
 @Controller('reportes')
 export class ReportesController {
   constructor(
@@ -53,6 +53,24 @@ export class ReportesController {
   @HttpCode(202)
   compras(@SesionActual() sesion: Sesion, @Body() body: unknown) {
     return this.deLaFlota('compras', sesion, body);
+  }
+
+  // RF-63: un inventario ya terminado, para firmarlo o entregarlo al contador.
+  @Post('inventario/:id')
+  @HttpCode(202)
+  async inventario(@SesionActual() sesion: Sesion, @Param('id') id: string, @Body() body: unknown) {
+    exigirRol(sesion, ['jefe_taller', 'administrador']);
+    const inventarioId = uuid(id, 'id');
+    const { formato } = opciones(body);
+    const trabajo = await this.db.enSesion(sesion, async (c) => {
+      const r = await c.query(
+        `INSERT INTO tt.reportes (empresa_id, tipo, inventario_id, formato, pedido_por)
+         SELECT empresa_id, 'inventario', id, $2, $3 FROM tt.inventarios WHERE id = $1 RETURNING id`, [inventarioId, formato, sesion.usuarioId]);
+      if (r.rowCount === 0) throw new NotFoundException('El inventario no existe en su empresa');
+      return r.rows[0].id as string;
+    });
+    this.reportes.encolar(sesion, trabajo);
+    return { trabajo_id: trabajo };
   }
 
   private async deLaFlota(tipo: 'costos' | 'compras', sesion: Sesion, body: unknown) {

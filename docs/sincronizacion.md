@@ -30,13 +30,17 @@ Nunca dos sincronizaciones a la vez. Cada lote lleva un `lote_id` fijo: si se co
 | `solicitudes` | update: marcar comprada | — | — | ✓ | ✓ |
 | `solicitudes` | update: aprobar o rechazar (RN-21) | — | — | — | ✓ |
 | `gastos` | insert, anular | — | — | ✓ | ✓ |
+| `inventarios` | insert, anular | — | — | ✓ | ✓ |
 
 Conductor y técnico registran y anulan solo lo propio. La app oculta lo que el rol no puede hacer, pero quien decide es el servidor.
+
+Si el superusuario lo apagó, a los demás administradores se les rechaza registrar o reactivar un vehículo (RN-25).
 
 ## Lo que la app no envía
 
 El servidor lo calcula y llega en el siguiente pull. La app puede mostrarlo de inmediato en su base local, pero no encolarlo:
 
+- Las piezas que un inventario saca de bodega, o las que vuelven al anularlo: basta con enviar el inventario.
 - El cierre de la tarea y la siguiente programación: basta con enviar la intervención con `tarea_id`.
 - El requinteo que genera un cambio de llanta o ballesta.
 - El estado de la pieza.
@@ -83,7 +87,7 @@ Un resultado `rechazado` exige `observaciones` y una foto **en el mismo lote** (
 | Respuesta | Qué hace la app |
 | --- | --- |
 | 200, en `aplicados` o `duplicados` | Borra el cambio de la cola |
-| 200, en `rechazados` | No reintenta. Muestra el `motivo` y deja corregir |
+| 200, en `rechazados` | No reintenta. Muestra el `motivo` y deja corregir. `indice` dice cuál cambio del lote falló: los demás de la misma fila entraron |
 | 200, en `conflictos` | Se guardó, pero queda por revisar, o algún campo ya tenía un cambio más reciente. Quita el cambio de la cola; la app todavía no muestra el motivo |
 | 401 | Renueva el token y repite. Si falla, pide iniciar sesión **sin borrar la cola** |
 | 403 | El celular no está registrado para este usuario: iniciar sesión de nuevo |

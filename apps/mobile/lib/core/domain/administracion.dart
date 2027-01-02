@@ -119,3 +119,33 @@ class Hecho {
 }
 
 typedef PaginaDeHechos = ({List<Hecho> hechos, String? siguiente});
+
+/// Lo que le falta a la lista de compras para el contador (RF-62), contado como en el reporte del servidor.
+class FaltaEnCompras {
+  FaltaEnCompras(List<CompraParaContador> compras)
+    : total = compras.length,
+      sinFactura = compras.where((c) => c.factura.isEmpty).length,
+      sinNit = compras.where((c) => c.nit.isEmpty).length,
+      sinPrecio = compras.where((c) => c.costoCop == null).length,
+      incompletas = [
+        for (final c in compras)
+          if (c.factura.isEmpty || c.nit.isEmpty || c.costoCop == null) c,
+      ];
+
+  final int total;
+  final int sinFactura;
+  final int sinNit;
+  final int sinPrecio;
+
+  /// Las que tienen algo por completar, la más reciente primero.
+  final List<CompraParaContador> incompletas;
+
+  bool get completa => incompletas.isEmpty;
+
+  /// "sin factura, sin NIT": lo que le falta a una compra.
+  static String deUna(CompraParaContador c) => [
+    if (c.factura.isEmpty) tr('sin factura'),
+    if (c.nit.isEmpty) tr('sin NIT del proveedor'),
+    if (c.costoCop == null) tr('sin precio'),
+  ].join(', ');
+}

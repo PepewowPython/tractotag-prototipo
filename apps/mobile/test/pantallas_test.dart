@@ -1660,7 +1660,7 @@ void main() {
     final base = await abrir(t, sesion: _admin, antes: paraAdministrar, linea: linea);
     await t.tap(find.text('Repuestos'));
     await _asentar(t);
-    await tocarFuera(t, 'Compras');
+    await tocarFuera(t, 'Pedidos de compra');
     await _asentar(t);
     await captura(t, 'compras');
     await t.tap(find.text('Aprobar').first);
@@ -1729,12 +1729,129 @@ void main() {
     await t.tap(find.text('Mano de obra'));
     await t.enterText(find.byKey(const Key('valor')), '350000');
     await _asentar(t);
+    // CAM-29: quien cobró queda como proveedor, con su NIT, y el número crea su factura.
+    for (final (clave, texto) in [('proveedor', 'Taller El Ejemplo'), ('nit', '900123456-8'), ('factura', 'T-77')]) {
+      await t.ensureVisible(find.byKey(Key(clave)));
+      await t.enterText(find.byKey(Key(clave)), texto);
+      await _asentar(t);
+    }
     await captura(t, 'gasto-nuevo');
     await t.tap(find.text('Guardar gasto'));
     await _asentar(t);
     final c = await cola(t, base);
     expect((c.first.operacion, c.first.datos), ('anular', '{"motivo_anulacion":"Repetido"}'));
-    expect(jsonDecode(c.last.datos), allOf(containsPair('categoria', 'mano_de_obra'), containsPair('valor_cop', 350000)));
+    expect(
+      [for (final x in c.skip(1)) (x.tabla, x.operacion)],
+      [('proveedores', 'insert'), ('facturas_compra', 'insert'), ('gastos', 'insert')],
+    );
+    expect(jsonDecode(c[1].datos), {'nombre': 'Taller El Ejemplo', 'nit': '900123456-8'});
+    expect(jsonDecode(c[2].datos), allOf(containsPair('numero', 'T-77'), containsPair('proveedor_id', c[1].filaId)));
+    expect(
+      jsonDecode(c.last.datos),
+      allOf(
+        containsPair('categoria', 'mano_de_obra'),
+        containsPair('valor_cop', 350000),
+        containsPair('proveedor_id', c[1].filaId),
+        containsPair('factura_compra_id', c[2].filaId),
+      ),
+    );
+  });
+
+  probar('facturas de compra: se completan desde Para el contador, y avisa el pago en efectivo que no se acepta', (t) async {
+    final hoy = DateTime.now().toIso8601String().substring(0, 10);
+    final base = await abrir(
+      t,
+      sesion: _admin,
+      antes: (b) => b.aplicarPagina(
+        {
+          'proveedores': [
+            {'id': 'pr1', 'nombre': 'Llantas La Muestra', 'nit': '900123456-8'},
+            {'id': 'pr2', 'nombre': 'Taller El Ejemplo', 'nit': '800123456-1', 'tipo_documento': 'nit', 'dv': 1},
+          ],
+          'facturas_compra': [
+            {'id': 'f1', 'proveedor_id': 'pr1', 'numero': 'FE-2031', 'fecha': hoy},
+            {
+              'id': 'f2',
+              'proveedor_id': 'pr2',
+              'numero': 'T-77',
+              'fecha': hoy,
+              'tipo_soporte': 'factura_electronica',
+              'subtotal_cop': 300000,
+              'iva_cop': 57000,
+              'total_cop': 357000,
+              'forma_pago': 'transferencia',
+            },
+          ],
+          'piezas': [
+            for (final (id, costo) in [('k1', 2500000), ('k2', 2500000)])
+              {'id': id, 'tipo_pieza_id': 'tl', 'proveedor_id': 'pr1', 'factura_compra_id': 'f1', 'costo_cop': costo, 'fecha_compra': hoy},
+          ],
+          'gastos': [
+            {'id': 'g1', 'categoria': 'mano_de_obra', 'valor_cop': 357000, 'fecha': hoy, 'proveedor_id': 'pr2', 'factura_compra_id': 'f2'},
+          ],
+        },
+        6,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await t.tap(find.text('Resumen'));
+    await _asentar(t);
+    await bajarHasta(t, 'Para el contador');
+    await t.tap(find.text('Para el contador'));
+    await _asentar(t);
+    await bajarHasta(t, 'Ver y completar facturas');
+    expect(find.text('1 de 2 facturas por completar'), findsOneWidget);
+    await captura(t, 'contador-facturas');
+    await t.tap(find.text('Ver y completar facturas'));
+    await _asentar(t);
+    expect(find.text('2 repuestos: \$ 5.000.000'), findsOneWidget);
+    expect(find.text('sin tipo de soporte, sin IVA, sin total, sin forma de pago'), findsOneWidget);
+    await captura(t, 'facturas');
+    await t.tap(find.text('FE-2031 · Llantas La Muestra'));
+    await _asentar(t);
+    expect(find.text('900123456-8'), findsOneWidget, reason: 'el NIT sale del proveedor');
+    await captura(t, 'factura-arriba');
+    Future<void> tocar(String texto) async {
+      await t.ensureVisible(find.text(texto).first);
+      await _asentar(t);
+      await t.tap(find.text(texto).first);
+      await _asentar(t);
+    }
+
+    Future<void> escribir(String clave, String texto) async {
+      await t.ensureVisible(find.byKey(Key(clave)));
+      await t.enterText(find.byKey(Key(clave)), texto);
+      await _asentar(t);
+    }
+
+    await tocar('Factura electrónica');
+    await escribir('subtotal', '5000000');
+    await escribir('iva', '950000');
+    expect(find.text('5950000'), findsOneWidget, reason: 'el total es subtotal más IVA');
+    await tocar('Efectivo');
+    expect(find.textContaining('Un pago en efectivo desde 100 UVT no se acepta como costo'), findsOneWidget);
+    await captura(t, 'factura-completar');
+    await tocar('Transferencia');
+    expect(find.textContaining('Un pago en efectivo desde 100 UVT'), findsNothing);
+    await escribir('total', '5950001');
+    await t.tap(find.text('Guardar factura'));
+    await _asentar(t);
+    expect(find.text('El subtotal más el IVA no da el total. Revise los tres.'), findsOneWidget);
+    await escribir('total', '5950000');
+    await t.tap(find.text('Guardar factura'));
+    await _asentar(t);
+    final c = await cola(t, base);
+    // El tipo de documento y el dígito de verificación, para la exógena, quedan en el proveedor.
+    expect([for (final x in c) (x.tabla, x.operacion, x.filaId)], [('proveedores', 'update', 'pr1'), ('facturas_compra', 'update', 'f1')]);
+    expect(jsonDecode(c.first.datos), {'tipo_documento': 'nit', 'dv': 8});
+    expect(jsonDecode(c.last.datos), {
+      'tipo_soporte': 'factura_electronica',
+      'subtotal_cop': 5000000,
+      'iva_cop': 950000,
+      'total_cop': 5950000,
+      'forma_pago': 'transferencia',
+    });
   });
 
   probar('repuestos: en un celular pequeño la lista se ve sin bajar', (t) async {
@@ -1978,6 +2095,9 @@ void main() {
             h('documentos', 'UPDATE', 'X-1', [
               {'campo': 'vence', 'antes': '2026-12-20', 'despues': '2027-12-20'},
               {'campo': 'numero', 'antes': null, 'despues': 'P-9'},
+              {'campo': 'costo_cop', 'antes': '1650000', 'despues': '1820000'},
+              {'campo': 'rol', 'antes': 'conductor', 'despues': 'tecnico'},
+              {'campo': 'vence', 'antes': '2027-01-05', 'despues': '2028-01-05'},
             ]),
           ],
           siguiente: '1',
@@ -1991,6 +2111,9 @@ void main() {
     await t.tap(find.text('Quién cambió qué'));
     await _asentar(t);
     expect(find.text('Número: vacío → P-9'), findsOneWidget);
+    expect(find.text('Precio: \$ 1.650.000 → \$ 1.820.000'), findsOneWidget);
+    expect(find.text('Rol: Conductor → Técnico'), findsOneWidget);
+    expect(find.text('Vence: 5/1/2027 → 5/1/2028'), findsOneWidget);
     await t.tap(find.text('Ver más'));
     await _asentar(t);
     expect(find.text('Anotó el kilometraje'), findsOneWidget);
@@ -2856,22 +2979,72 @@ void main() {
     await _asentar(t);
     expect(find.text('\$ 2.700.000'), findsOneWidget);
     Finder boton(String cual, String texto) => find.descendant(of: find.byKey(Key('descargar-$cual')), matching: find.text(texto));
-    await t.scrollUntilVisible(boton('compras', 'Excel'), 200, scrollable: find.byType(Scrollable).last);
-    await _asentar(t);
-    await captura(t, 'costos-contador');
     await t.ensureVisible(boton('costos', 'PDF'));
     await _asentar(t);
     await t.tap(boton('costos', 'PDF'));
     await _asentar(t);
     expect(linea.pedidos.single.$1, 'costos');
     expect(linea.pedidos.single.$2['formato'], 'pdf');
-    await t.ensureVisible(boton('compras', 'Excel'));
+    expect(linea.abiertos, ['https://ejemplo/costos']);
+    // Las compras para el contador ya no están aquí: hay un enlace a su pantalla.
+    expect(find.byKey(const Key('descargar-compras')), findsNothing);
+    await bajarHasta(t, 'Compras con factura y NIT: Para el contador');
+    await t.tap(find.text('Compras con factura y NIT: Para el contador'));
     await _asentar(t);
-    await t.tap(boton('compras', 'Excel'));
+    expect(find.text('Repuestos comprados'), findsOneWidget);
+  });
+
+  probar('para el contador: qué trae cada lista, qué le falta y la descarga', (t) async {
+    String hace(int dias) => DateTime.now().subtract(Duration(days: dias)).toIso8601String().substring(0, 10);
+    final linea = _Linea((_) async {});
+    await abrir(
+      t,
+      sesion: _admin,
+      linea: linea,
+      antes: (b) => b.aplicarPagina(
+        {
+          'proveedores': [
+            {'id': 'pr1', 'nombre': 'Llantas La Muestra', 'nit': '900123456-7'},
+            {'id': 'pr2', 'nombre': 'Repuestos Sin NIT'},
+          ],
+          'piezas': [
+            {'id': 'k1', 'tipo_pieza_id': 'tl', 'proveedor_id': 'pr1', 'factura': 'FE-1', 'costo_cop': 900000, 'fecha_compra': hace(5)},
+            {'id': 'k2', 'tipo_pieza_id': 'tl', 'marca': 'Marca Sur', 'proveedor_id': 'pr2', 'costo_cop': 500000, 'fecha_compra': hace(10)},
+            {'id': 'k3', 'tipo_pieza_id': 'tl', 'proveedor_id': 'pr1', 'factura': 'FE-2', 'costo_cop': 100000, 'fecha_compra': hace(60)},
+            {'id': 'k4', 'tipo_pieza_id': 'tl', 'costo_cop': 100000},
+          ],
+        },
+        6,
+        ultima: true,
+        dispositivoId: 'd1',
+      ),
+    );
+    await t.tap(find.text('Resumen'));
     await _asentar(t);
-    expect(linea.pedidos.last.$1, 'compras');
-    expect(linea.pedidos.last.$2['formato'], 'xlsx');
-    expect(linea.abiertos, ['https://ejemplo/costos', 'https://ejemplo/compras']);
+    await bajarHasta(t, 'Para el contador');
+    expect(find.text('1 compra sin factura, NIT o precio'), findsOneWidget);
+    await t.tap(find.text('Para el contador'));
+    await _asentar(t);
+    expect(find.textContaining('Tractotag no envía nada a la DIAN'), findsOneWidget);
+    expect(find.text('1 de 2 compras por completar'), findsOneWidget);
+    expect(find.text('sin factura, sin NIT del proveedor'), findsOneWidget);
+    expect(find.text('1 repuesto con precio no tiene fecha de compra y no sale en la lista.'), findsOneWidget);
+    await captura(t, 'contador');
+    await t.tap(find.text('3 meses'));
+    await _asentar(t);
+    expect(find.text('1 de 3 compras por completar'), findsOneWidget);
+    Finder boton(String texto) => find.descendant(of: find.byKey(const Key('descargar-compras')), matching: find.text(texto));
+    await t.ensureVisible(boton('Excel'));
+    await _asentar(t);
+    await t.tap(boton('Excel'));
+    await _asentar(t);
+    expect(linea.pedidos.single.$1, 'compras');
+    expect(linea.pedidos.single.$2['formato'], 'xlsx');
+    expect(linea.pedidos.single.$2['desde'], isA<String>());
+    expect(linea.abiertos, ['https://ejemplo/compras']);
+    await bajarHasta(t, 'Ver y anotar gastos');
+    expect(find.text('Inventario de la bodega'), findsOneWidget);
+    await captura(t, 'contador-abajo');
   });
 
   probar('factura y NIT: el NIT queda en el proveedor y sale solo en el siguiente repuesto', (t) async {
@@ -2905,9 +3078,14 @@ void main() {
     await t.tap(find.text('Guardar repuesto'));
     await _asentar(t);
     var cola = (await t.runAsync(() => base.cola().get()))!;
-    expect([for (final c in cola) c.tabla], ['proveedores', 'piezas']);
+    // CAM-29: el número de factura crea la factura de ese proveedor, antes del repuesto.
+    expect([for (final c in cola) c.tabla], ['proveedores', 'facturas_compra', 'piezas']);
     expect(jsonDecode(cola.first.datos), {'nombre': 'Llantas del Norte', 'nit': '900123456-8'});
+    final factura = jsonDecode(cola[1].datos) as Map;
+    expect(factura['numero'], 'FE-2031');
+    expect(factura['proveedor_id'], cola.first.filaId);
     expect((jsonDecode(cola.last.datos) as Map)['factura'], 'FE-2031');
+    expect((jsonDecode(cola.last.datos) as Map)['factura_compra_id'], cola[1].filaId);
 
     await nuevo();
     await escribir('proveedor', 'llantas del norte');
@@ -2919,8 +3097,8 @@ void main() {
     await t.tap(find.text('Guardar repuesto'));
     await _asentar(t);
     cola = (await t.runAsync(() => base.cola().get()))!;
-    expect([for (final c in cola.skip(2)) (c.tabla, c.operacion)], [('proveedores', 'update'), ('piezas', 'insert')]);
-    expect(jsonDecode(cola[2].datos), {'nit': '79123456'});
+    expect([for (final c in cola.skip(3)) (c.tabla, c.operacion)], [('proveedores', 'update'), ('piezas', 'insert')]);
+    expect(jsonDecode(cola[3].datos), {'nit': '79123456'});
   });
 
   probar('repuesto que ya estaba puesto: se elige de la lista y no programa requinteo', (t) async {
@@ -3206,6 +3384,7 @@ void main() {
     await abrir(t, sesion: _admin, linea: linea);
     await t.tap(find.text('Perfil'));
     await _asentar(t);
+    await bajarHasta(t, 'Datos de desgaste');
     await t.tap(find.text('Datos de desgaste'));
     await _asentar(t);
     expect(find.text('Su empresa no comparte nada.'), findsOneWidget);

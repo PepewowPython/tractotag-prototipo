@@ -1,5 +1,5 @@
 # Atajos de desarrollo. Requiere Docker con Compose v2.
-.PHONY: setup db demo db-reiniciar migrar semillas psql verificar-db api api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-registro api-pruebas app app-pruebas app-api app-codigo app-emulador medir-diagrama
+.PHONY: setup db demo db-reiniciar migrar semillas psql verificar-db api api-aislamiento api-mantenimiento api-reglas api-crud api-roles api-servidor api-seguridad api-google api-registro api-pruebas app app-pruebas recorrido app-api app-codigo app-emulador medir-diagrama
 
 # Claves locales generadas por `make setup` (.env no se versiona).
 -include .env
@@ -136,6 +136,12 @@ app:
 	cd apps/mobile && flutter run --dart-define=API_URL=http://127.0.0.1:3000
 
 ## Análisis y pruebas de la app; no necesitan celular ni servidor
+# Simulacro (CAM-26): cada persona de la demostración toca todos los botones. Informe en recorrido/.
+recorrido:
+	mkdir -p recorrido
+	cd apps/mobile && for p in 0 1 2 3 4; do PERSONA=$$p INFORME=../../recorrido flutter test tool/recorrido.dart > ../../recorrido/$$p.log 2>&1 & t="$$t $$!"; done; \
+	  m=0; for x in $$t; do wait $$x || m=1; done; head -qn1 ../../recorrido/recorrido-*.txt; exit $$m
+
 app-pruebas:
 	cd apps/mobile && flutter analyze && flutter test
 
@@ -151,6 +157,11 @@ medir-diagrama:
 app-emulador:
 	cd apps/mobile && flutter build apk --debug -t integration_test/celular_test.dart
 	./scripts/probar-en-emulador.sh
+
+## La app contra un servidor desechable en internet, sin cuenta ni costo (CAM-27)
+.PHONY: probar-internet
+probar-internet:
+	./scripts/probar-en-internet.sh
 
 ## Regenera el código de Drift después de cambiar esquema.drift
 app-codigo:

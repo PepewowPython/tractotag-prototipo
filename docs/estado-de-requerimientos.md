@@ -69,6 +69,8 @@ El administrador tiene papeles que vencen, resumen del mes, compras por aprobar,
 
 Cada repuesto guarda su número de factura y cada proveedor su NIT o cédula. El jefe y el administrador descargan la lista de compras para el contador, en PDF o Excel (RF-62, `api-servidor`, `app-pruebas`, CAM-21). No es un documento oficial ni separa el IVA; falta que un contador diga si le sirve.
 
+El jefe y el administrador cuentan la bodega desde la app, sin señal, y descargan cada inventario en PDF o Excel (RF-63, `verificar-db`, `api-servidor`, `app-pruebas`, `app-api`). El superusuario de la empresa decide si los demás administradores agregan vehículos (RF-64, las mismas pruebas). Falta ver ambos en un celular.
+
 RF-21 entró al MVP después de la propuesta. De RF-06 ya están los remolques de 3 ejes (3S3); falta el tractocamión de 2 ejes (2S2). De RF-20 ya está el costo en repuestos por kilómetro; la mano de obra se anota aparte, en Gastos, y no entra en ese costo. RF-17, el checklist de RF-18, RF-24 y RF-25 son de la fase Crecimiento y no se han empezado.
 
 ## Reglas de negocio
@@ -94,6 +96,8 @@ RF-21 entró al MVP después de la propuesta. De RF-06 ya están los remolques d
 | RN-21 | Cumple | `validar_solicitud` |
 | RN-22 | Cumple | Una restricción de `documentos` y `quitar_datos` |
 | RN-23 | Cumple | `bitacora.controller.ts` (`api-servidor`) |
+| RN-24 | Cumple | `validar_inventario` y `aplicar_inventario` |
+| RN-25 | Cumple | `permitir_vehiculo`, `permitir_ajuste` y `proteger_superusuario` |
 
 ## No funcionales
 

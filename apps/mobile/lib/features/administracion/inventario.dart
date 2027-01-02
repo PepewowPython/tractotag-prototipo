@@ -505,7 +505,7 @@ class _PantallaInventarioHechoState extends ConsumerState<PantallaInventarioHech
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  tr('Sirve para firmarlo y entregarlo al contador. No es un documento de la DIAN ni un acta de destrucción.'),
+                  tr('Para firmarlo y entregárselo a su contador. Tractotag no lo envía a la DIAN y no reemplaza el acta de destrucción.'),
                   style: textos.bodySmall,
                 ),
                 Text(

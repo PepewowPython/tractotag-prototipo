@@ -82,10 +82,13 @@ flowchart LR
     U29([CU-29 Ver quién cambió qué])
     U31([CU-31 Llevar la lista de precios])
     U32([CU-32 Costos y compras para el contador])
+    U33([CU-33 Hacer el inventario])
+    U34([CU-34 Decidir quién agrega vehículos])
   end
-  J --- U12 & U13 & U14 & U15 & U16 & U22 & U25 & U26 & U28 & U31 & U32
-  U12 & U13 & U14 & U15 & U16 & U17 & U18 & U19 & U20 & U22 & U25 & U26 & U27 & U28 & U29 & U31 & U32 --- A
+  J --- U12 & U13 & U14 & U15 & U16 & U22 & U25 & U26 & U28 & U31 & U32 & U33
+  U12 & U13 & U14 & U15 & U16 & U17 & U18 & U19 & U20 & U22 & U25 & U26 & U27 & U28 & U29 & U31 & U32 & U33 & U34 --- A
   U27 -.->|responde| U26
+  U34 -.->|limita| U12
   N --- U21
   U22 -.->|permite| U23
   U23 --- K
@@ -130,6 +133,8 @@ El detalle de cada requerimiento está en su [estado](estado-de-requerimientos.m
 | CU-29 Ver quién cambió qué | RF-60 | No | Hecho |
 | CU-30 Ver precios de una referencia y CU-31 Llevar la lista de precios | RF-50 | Sí | Hecho |
 | CU-32 Ver costos y descargar las compras para el contador | RF-51, RF-62 | La descarga, no | Hecho |
+| CU-33 Hacer el inventario | RF-63 | La descarga, no | Hecho |
+| CU-34 Decidir quién agrega vehículos (solo el superusuario) | RF-64 | No | Hecho |
 
 Sin caso de uso propio, porque son de toda la app: RF-30 (aviso de versión), RF-36 (demostración), RF-41 (idiomas), RF-48 (tema y letra) y RF-49 (millas). Sin empezar: RF-17, RF-18, RF-24 y RF-25.
 

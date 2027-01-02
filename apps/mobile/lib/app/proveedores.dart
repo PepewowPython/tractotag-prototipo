@@ -394,11 +394,23 @@ final preciosPagadosProvider = _consulta((b) => b.comprasConPrecio().watch());
 final costosProvider = StreamProvider.autoDispose.family<List<GastosDesdeResult>, String>((ref, desde) async* {
   yield* (await ref.watch(espacioProvider.future)).base.gastosDesde(desde).watch();
 }, retry: (_, _) => null);
+
+/// Las compras que van en la lista para el contador, desde un día (`AAAA-MM-DD`).
+final comprasDesdeProvider = StreamProvider.autoDispose.family<List<CompraParaContador>, String>((ref, desde) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.comprasDesde(desde).watch();
+}, retry: (_, _) => null);
+final sinFechaDeCompraProvider = _consulta((b) => b.sinFechaDeCompra().watch().map((l) => l.firstOrNull ?? 0));
 final recorridoProvider = StreamProvider.autoDispose.family<List<RecorridoDesdeResult>, String>((ref, desde) async* {
   yield* (await ref.watch(espacioProvider.future)).base.recorridoDesde(desde).watch();
 }, retry: (_, _) => null);
 
 final proveedoresPiezaProvider = _consulta((b) => b.todosLosProveedores().watch());
+
+/// CAM-29: las facturas de compra, y lo que llegó en cada una.
+final facturasProvider = _consulta((b) => b.lasFacturas().watch());
+final loDeLaFacturaProvider = StreamProvider.autoDispose.family<List<LoDeLaFacturaResult>, String>((ref, id) async* {
+  yield* (await ref.watch(espacioProvider.future)).base.loDeLaFactura(id).watch();
+});
 
 final novedadesProvider = StreamProvider.autoDispose.family<List<NovedadesDeResult>, String>((ref, vehiculo) async* {
   yield* (await ref.watch(espacioProvider.future)).base.novedadesDe(vehiculo).watch();

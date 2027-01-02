@@ -40,7 +40,7 @@ class _PantallaCostosState extends ConsumerState<PantallaCostos> {
     final linea = ref.read(enLineaProvider);
     final error = await intentar(() async {
       final opciones = {'formato': formato, 'desde': _desde.toIso8601String().substring(0, 10)};
-      final url = await (cual == 'compras' ? linea.compras(opciones) : linea.costos(opciones));
+      final url = await linea.costos(opciones);
       if (!await linea.abrir(url)) throw StateError('sin navegador');
     }).catchError((Object _) => tr('No hay una app para abrir el reporte en este celular.'));
     if (!mounted) return;
@@ -101,6 +101,11 @@ class _PantallaCostosState extends ConsumerState<PantallaCostos> {
                 ),
                 const SizedBox(height: 4),
                 Text(tr('Cuenta lo que se puso nuevo en un cambio de pieza. La mano de obra está en Gastos.'), style: textos.bodySmall),
+                TextButton(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  onPressed: () => context.push('/contador'),
+                  child: Text(tr('Compras con factura y NIT: Para el contador')),
+                ),
                 Campo(
                   tr('Ver por'),
                   Opciones(
@@ -155,14 +160,6 @@ class _PantallaCostosState extends ConsumerState<PantallaCostos> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (cuantos > 0) _descarga(tr('Descargar el informe'), 'costos'),
-                const SizedBox(height: 24),
-                Text(tr('Compras para el contador'), style: textos.titleMedium),
-                const SizedBox(height: 4),
-                Text(
-                  tr('Los repuestos con fecha de compra en este período, con factura y NIT del proveedor. No es un documento de la DIAN.'),
-                  style: textos.bodySmall,
-                ),
-                _descarga(tr('Descargar la lista'), 'compras'),
                 const SizedBox(height: 8),
                 Text(
                   ref.watch(demoProvider)

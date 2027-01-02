@@ -48,7 +48,7 @@ class _PantallaComprasState extends ConsumerState<PantallaCompras> {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           Encabezado(
-            tr('Compras'),
+            tr('Pedidos de compra'),
             detalle: limite == null
                 ? tr('El administrador aprueba cada compra antes de hacerla.')
                 : tr('Las de menos de {0} se aprueban solas.', [pesos(limite)]),

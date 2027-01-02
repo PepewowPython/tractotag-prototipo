@@ -586,6 +586,7 @@ paths:
               properties:
                 comparte_desgaste: { type: boolean }
                 aprobar_desde: { type: [integer, 'null'], minimum: 1, description: 'Las compras de menos de este valor se aprueban solas (RF-57). null: todas esperan' }
+                admin_agrega_vehiculos: { type: boolean, description: 'Si los administradores pueden registrar y reactivar vehículos (RF-64). Solo el superusuario; a los demás responde 403' }
       responses:
         '200': { description: Guardado }
         '422': { description: El plan individual no comparte datos }
@@ -1124,6 +1125,31 @@ paths:
                   trabajo_id: { $ref: '#/components/schemas/Uuid' }
         '403': { $ref: '#/components/responses/Prohibido' }
 
+  /reportes/inventario/{id}:
+    post:
+      tags: [reportes]
+      summary: Generar un inventario terminado en PDF o Excel, con sus diferencias (RF-63). Jefe de taller y administrador
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [formato]
+              properties:
+                formato: { type: string, enum: [pdf, xlsx] }
+      responses:
+        '202':
+          description: Reporte en preparación; consultar con el id del trabajo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trabajo_id: { $ref: '#/components/schemas/Uuid' }
+        '403': { $ref: '#/components/responses/Prohibido' }
+
   /reportes/trabajos/{id}:
     get:
       tags: [reportes]
@@ -1252,6 +1278,7 @@ components:
         rol: { type: string, enum: [conductor, tecnico, jefe_taller, administrador] }
         activo: { type: boolean }
         jefe_id: { type: [string, 'null'], format: uuid, description: 'De un técnico, el jefe de su grupo (RF-61). null: sin grupo' }
+        superusuario: { type: boolean, description: 'El administrador que decide si los demás agregan vehículos (RF-64)' }
 
     UsuarioCambio:
       type: object
@@ -1277,7 +1304,7 @@ components:
         tabla:
           type: string
           enum: [vehiculos, acoples, lecturas_km, piezas, proveedores, precios_repuesto, instalaciones, tareas_programadas,
-                 intervenciones, novedades, fotos, tipos_pieza, plantillas_tarea, documentos, solicitudes, gastos]
+                 intervenciones, novedades, fotos, tipos_pieza, plantillas_tarea, documentos, solicitudes, gastos, inventarios]
         operacion: { type: string, enum: [insert, update, anular, cerrar] }
         id: { $ref: '#/components/schemas/Uuid' }
         datos:
@@ -1325,6 +1352,7 @@ components:
           items:
             type: object
             properties:
+              indice: { type: integer, description: 'Qué cambio del lote falló, contando desde 0. Varios cambios pueden tener el mismo id' }
               id: { $ref: '#/components/schemas/Uuid' }
               motivo: { type: string }
               regla: { type: string }

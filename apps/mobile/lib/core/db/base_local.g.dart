@@ -4922,8 +4922,68 @@ class Proveedores extends Table with TableInfo<Proveedores, Proveedore> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _tipoDocumentoMeta = const VerificationMeta(
+    'tipoDocumento',
+  );
+  late final GeneratedColumn<String> tipoDocumento = GeneratedColumn<String>(
+    'tipo_documento',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _dvMeta = const VerificationMeta('dv');
+  late final GeneratedColumn<int> dv = GeneratedColumn<int>(
+    'dv',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _direccionMeta = const VerificationMeta(
+    'direccion',
+  );
+  late final GeneratedColumn<String> direccion = GeneratedColumn<String>(
+    'direccion',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _municipioMeta = const VerificationMeta(
+    'municipio',
+  );
+  late final GeneratedColumn<String> municipio = GeneratedColumn<String>(
+    'municipio',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _paisMeta = const VerificationMeta('pais');
+  late final GeneratedColumn<String> pais = GeneratedColumn<String>(
+    'pais',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, nombre, nit];
+  List<GeneratedColumn> get $columns => [
+    id,
+    nombre,
+    nit,
+    tipoDocumento,
+    dv,
+    direccion,
+    municipio,
+    pais,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4955,6 +5015,36 @@ class Proveedores extends Table with TableInfo<Proveedores, Proveedore> {
         nit.isAcceptableOrUnknown(data['nit']!, _nitMeta),
       );
     }
+    if (data.containsKey('tipo_documento')) {
+      context.handle(
+        _tipoDocumentoMeta,
+        tipoDocumento.isAcceptableOrUnknown(
+          data['tipo_documento']!,
+          _tipoDocumentoMeta,
+        ),
+      );
+    }
+    if (data.containsKey('dv')) {
+      context.handle(_dvMeta, dv.isAcceptableOrUnknown(data['dv']!, _dvMeta));
+    }
+    if (data.containsKey('direccion')) {
+      context.handle(
+        _direccionMeta,
+        direccion.isAcceptableOrUnknown(data['direccion']!, _direccionMeta),
+      );
+    }
+    if (data.containsKey('municipio')) {
+      context.handle(
+        _municipioMeta,
+        municipio.isAcceptableOrUnknown(data['municipio']!, _municipioMeta),
+      );
+    }
+    if (data.containsKey('pais')) {
+      context.handle(
+        _paisMeta,
+        pais.isAcceptableOrUnknown(data['pais']!, _paisMeta),
+      );
+    }
     return context;
   }
 
@@ -4976,6 +5066,26 @@ class Proveedores extends Table with TableInfo<Proveedores, Proveedore> {
         DriftSqlType.string,
         data['${effectivePrefix}nit'],
       ),
+      tipoDocumento: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tipo_documento'],
+      ),
+      dv: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dv'],
+      ),
+      direccion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}direccion'],
+      ),
+      municipio: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}municipio'],
+      ),
+      pais: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pais'],
+      ),
     );
   }
 
@@ -4992,7 +5102,21 @@ class Proveedore extends DataClass implements Insertable<Proveedore> {
   final String id;
   final String nombre;
   final String? nit;
-  const Proveedore({required this.id, required this.nombre, this.nit});
+  final String? tipoDocumento;
+  final int? dv;
+  final String? direccion;
+  final String? municipio;
+  final String? pais;
+  const Proveedore({
+    required this.id,
+    required this.nombre,
+    this.nit,
+    this.tipoDocumento,
+    this.dv,
+    this.direccion,
+    this.municipio,
+    this.pais,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -5000,6 +5124,21 @@ class Proveedore extends DataClass implements Insertable<Proveedore> {
     map['nombre'] = Variable<String>(nombre);
     if (!nullToAbsent || nit != null) {
       map['nit'] = Variable<String>(nit);
+    }
+    if (!nullToAbsent || tipoDocumento != null) {
+      map['tipo_documento'] = Variable<String>(tipoDocumento);
+    }
+    if (!nullToAbsent || dv != null) {
+      map['dv'] = Variable<int>(dv);
+    }
+    if (!nullToAbsent || direccion != null) {
+      map['direccion'] = Variable<String>(direccion);
+    }
+    if (!nullToAbsent || municipio != null) {
+      map['municipio'] = Variable<String>(municipio);
+    }
+    if (!nullToAbsent || pais != null) {
+      map['pais'] = Variable<String>(pais);
     }
     return map;
   }
@@ -5009,6 +5148,17 @@ class Proveedore extends DataClass implements Insertable<Proveedore> {
       id: Value(id),
       nombre: Value(nombre),
       nit: nit == null && nullToAbsent ? const Value.absent() : Value(nit),
+      tipoDocumento: tipoDocumento == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tipoDocumento),
+      dv: dv == null && nullToAbsent ? const Value.absent() : Value(dv),
+      direccion: direccion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(direccion),
+      municipio: municipio == null && nullToAbsent
+          ? const Value.absent()
+          : Value(municipio),
+      pais: pais == null && nullToAbsent ? const Value.absent() : Value(pais),
     );
   }
 
@@ -5021,6 +5171,11 @@ class Proveedore extends DataClass implements Insertable<Proveedore> {
       id: serializer.fromJson<String>(json['id']),
       nombre: serializer.fromJson<String>(json['nombre']),
       nit: serializer.fromJson<String?>(json['nit']),
+      tipoDocumento: serializer.fromJson<String?>(json['tipo_documento']),
+      dv: serializer.fromJson<int?>(json['dv']),
+      direccion: serializer.fromJson<String?>(json['direccion']),
+      municipio: serializer.fromJson<String?>(json['municipio']),
+      pais: serializer.fromJson<String?>(json['pais']),
     );
   }
   @override
@@ -5030,6 +5185,11 @@ class Proveedore extends DataClass implements Insertable<Proveedore> {
       'id': serializer.toJson<String>(id),
       'nombre': serializer.toJson<String>(nombre),
       'nit': serializer.toJson<String?>(nit),
+      'tipo_documento': serializer.toJson<String?>(tipoDocumento),
+      'dv': serializer.toJson<int?>(dv),
+      'direccion': serializer.toJson<String?>(direccion),
+      'municipio': serializer.toJson<String?>(municipio),
+      'pais': serializer.toJson<String?>(pais),
     };
   }
 
@@ -5037,16 +5197,35 @@ class Proveedore extends DataClass implements Insertable<Proveedore> {
     String? id,
     String? nombre,
     Value<String?> nit = const Value.absent(),
+    Value<String?> tipoDocumento = const Value.absent(),
+    Value<int?> dv = const Value.absent(),
+    Value<String?> direccion = const Value.absent(),
+    Value<String?> municipio = const Value.absent(),
+    Value<String?> pais = const Value.absent(),
   }) => Proveedore(
     id: id ?? this.id,
     nombre: nombre ?? this.nombre,
     nit: nit.present ? nit.value : this.nit,
+    tipoDocumento: tipoDocumento.present
+        ? tipoDocumento.value
+        : this.tipoDocumento,
+    dv: dv.present ? dv.value : this.dv,
+    direccion: direccion.present ? direccion.value : this.direccion,
+    municipio: municipio.present ? municipio.value : this.municipio,
+    pais: pais.present ? pais.value : this.pais,
   );
   Proveedore copyWithCompanion(ProveedoresCompanion data) {
     return Proveedore(
       id: data.id.present ? data.id.value : this.id,
       nombre: data.nombre.present ? data.nombre.value : this.nombre,
       nit: data.nit.present ? data.nit.value : this.nit,
+      tipoDocumento: data.tipoDocumento.present
+          ? data.tipoDocumento.value
+          : this.tipoDocumento,
+      dv: data.dv.present ? data.dv.value : this.dv,
+      direccion: data.direccion.present ? data.direccion.value : this.direccion,
+      municipio: data.municipio.present ? data.municipio.value : this.municipio,
+      pais: data.pais.present ? data.pais.value : this.pais,
     );
   }
 
@@ -5055,37 +5234,71 @@ class Proveedore extends DataClass implements Insertable<Proveedore> {
     return (StringBuffer('Proveedore(')
           ..write('id: $id, ')
           ..write('nombre: $nombre, ')
-          ..write('nit: $nit')
+          ..write('nit: $nit, ')
+          ..write('tipoDocumento: $tipoDocumento, ')
+          ..write('dv: $dv, ')
+          ..write('direccion: $direccion, ')
+          ..write('municipio: $municipio, ')
+          ..write('pais: $pais')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, nombre, nit);
+  int get hashCode => Object.hash(
+    id,
+    nombre,
+    nit,
+    tipoDocumento,
+    dv,
+    direccion,
+    municipio,
+    pais,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Proveedore &&
           other.id == this.id &&
           other.nombre == this.nombre &&
-          other.nit == this.nit);
+          other.nit == this.nit &&
+          other.tipoDocumento == this.tipoDocumento &&
+          other.dv == this.dv &&
+          other.direccion == this.direccion &&
+          other.municipio == this.municipio &&
+          other.pais == this.pais);
 }
 
 class ProveedoresCompanion extends UpdateCompanion<Proveedore> {
   final Value<String> id;
   final Value<String> nombre;
   final Value<String?> nit;
+  final Value<String?> tipoDocumento;
+  final Value<int?> dv;
+  final Value<String?> direccion;
+  final Value<String?> municipio;
+  final Value<String?> pais;
   final Value<int> rowid;
   const ProveedoresCompanion({
     this.id = const Value.absent(),
     this.nombre = const Value.absent(),
     this.nit = const Value.absent(),
+    this.tipoDocumento = const Value.absent(),
+    this.dv = const Value.absent(),
+    this.direccion = const Value.absent(),
+    this.municipio = const Value.absent(),
+    this.pais = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProveedoresCompanion.insert({
     required String id,
     required String nombre,
     this.nit = const Value.absent(),
+    this.tipoDocumento = const Value.absent(),
+    this.dv = const Value.absent(),
+    this.direccion = const Value.absent(),
+    this.municipio = const Value.absent(),
+    this.pais = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        nombre = Value(nombre);
@@ -5093,12 +5306,22 @@ class ProveedoresCompanion extends UpdateCompanion<Proveedore> {
     Expression<String>? id,
     Expression<String>? nombre,
     Expression<String>? nit,
+    Expression<String>? tipoDocumento,
+    Expression<int>? dv,
+    Expression<String>? direccion,
+    Expression<String>? municipio,
+    Expression<String>? pais,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (nombre != null) 'nombre': nombre,
       if (nit != null) 'nit': nit,
+      if (tipoDocumento != null) 'tipo_documento': tipoDocumento,
+      if (dv != null) 'dv': dv,
+      if (direccion != null) 'direccion': direccion,
+      if (municipio != null) 'municipio': municipio,
+      if (pais != null) 'pais': pais,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5107,12 +5330,22 @@ class ProveedoresCompanion extends UpdateCompanion<Proveedore> {
     Value<String>? id,
     Value<String>? nombre,
     Value<String?>? nit,
+    Value<String?>? tipoDocumento,
+    Value<int?>? dv,
+    Value<String?>? direccion,
+    Value<String?>? municipio,
+    Value<String?>? pais,
     Value<int>? rowid,
   }) {
     return ProveedoresCompanion(
       id: id ?? this.id,
       nombre: nombre ?? this.nombre,
       nit: nit ?? this.nit,
+      tipoDocumento: tipoDocumento ?? this.tipoDocumento,
+      dv: dv ?? this.dv,
+      direccion: direccion ?? this.direccion,
+      municipio: municipio ?? this.municipio,
+      pais: pais ?? this.pais,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5129,6 +5362,21 @@ class ProveedoresCompanion extends UpdateCompanion<Proveedore> {
     if (nit.present) {
       map['nit'] = Variable<String>(nit.value);
     }
+    if (tipoDocumento.present) {
+      map['tipo_documento'] = Variable<String>(tipoDocumento.value);
+    }
+    if (dv.present) {
+      map['dv'] = Variable<int>(dv.value);
+    }
+    if (direccion.present) {
+      map['direccion'] = Variable<String>(direccion.value);
+    }
+    if (municipio.present) {
+      map['municipio'] = Variable<String>(municipio.value);
+    }
+    if (pais.present) {
+      map['pais'] = Variable<String>(pais.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -5141,6 +5389,11 @@ class ProveedoresCompanion extends UpdateCompanion<Proveedore> {
           ..write('id: $id, ')
           ..write('nombre: $nombre, ')
           ..write('nit: $nit, ')
+          ..write('tipoDocumento: $tipoDocumento, ')
+          ..write('dv: $dv, ')
+          ..write('direccion: $direccion, ')
+          ..write('municipio: $municipio, ')
+          ..write('pais: $pais, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5785,6 +6038,17 @@ class Piezas extends Table with TableInfo<Piezas, Pieza> {
     $customConstraints: 'NOT NULL DEFAULT \'en_bodega\'',
     defaultValue: const CustomExpression('\'en_bodega\''),
   );
+  static const VerificationMeta _facturaCompraIdMeta = const VerificationMeta(
+    'facturaCompraId',
+  );
+  late final GeneratedColumn<String> facturaCompraId = GeneratedColumn<String>(
+    'factura_compra_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5798,6 +6062,7 @@ class Piezas extends Table with TableInfo<Piezas, Pieza> {
     fechaCompra,
     factura,
     estado,
+    facturaCompraId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5887,6 +6152,15 @@ class Piezas extends Table with TableInfo<Piezas, Pieza> {
         estado.isAcceptableOrUnknown(data['estado']!, _estadoMeta),
       );
     }
+    if (data.containsKey('factura_compra_id')) {
+      context.handle(
+        _facturaCompraIdMeta,
+        facturaCompraId.isAcceptableOrUnknown(
+          data['factura_compra_id']!,
+          _facturaCompraIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5940,6 +6214,10 @@ class Piezas extends Table with TableInfo<Piezas, Pieza> {
         DriftSqlType.string,
         data['${effectivePrefix}estado'],
       )!,
+      facturaCompraId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}factura_compra_id'],
+      ),
     );
   }
 
@@ -5964,6 +6242,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
   final String? fechaCompra;
   final String? factura;
   final String estado;
+  final String? facturaCompraId;
   const Pieza({
     required this.id,
     required this.tipoPiezaId,
@@ -5976,6 +6255,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
     this.fechaCompra,
     this.factura,
     required this.estado,
+    this.facturaCompraId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6007,6 +6287,9 @@ class Pieza extends DataClass implements Insertable<Pieza> {
       map['factura'] = Variable<String>(factura);
     }
     map['estado'] = Variable<String>(estado);
+    if (!nullToAbsent || facturaCompraId != null) {
+      map['factura_compra_id'] = Variable<String>(facturaCompraId);
+    }
     return map;
   }
 
@@ -6037,6 +6320,9 @@ class Pieza extends DataClass implements Insertable<Pieza> {
           ? const Value.absent()
           : Value(factura),
       estado: Value(estado),
+      facturaCompraId: facturaCompraId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(facturaCompraId),
     );
   }
 
@@ -6057,6 +6343,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
       fechaCompra: serializer.fromJson<String?>(json['fecha_compra']),
       factura: serializer.fromJson<String?>(json['factura']),
       estado: serializer.fromJson<String>(json['estado']),
+      facturaCompraId: serializer.fromJson<String?>(json['factura_compra_id']),
     );
   }
   @override
@@ -6074,6 +6361,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
       'fecha_compra': serializer.toJson<String?>(fechaCompra),
       'factura': serializer.toJson<String?>(factura),
       'estado': serializer.toJson<String>(estado),
+      'factura_compra_id': serializer.toJson<String?>(facturaCompraId),
     };
   }
 
@@ -6089,6 +6377,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
     Value<String?> fechaCompra = const Value.absent(),
     Value<String?> factura = const Value.absent(),
     String? estado,
+    Value<String?> facturaCompraId = const Value.absent(),
   }) => Pieza(
     id: id ?? this.id,
     tipoPiezaId: tipoPiezaId ?? this.tipoPiezaId,
@@ -6101,6 +6390,9 @@ class Pieza extends DataClass implements Insertable<Pieza> {
     fechaCompra: fechaCompra.present ? fechaCompra.value : this.fechaCompra,
     factura: factura.present ? factura.value : this.factura,
     estado: estado ?? this.estado,
+    facturaCompraId: facturaCompraId.present
+        ? facturaCompraId.value
+        : this.facturaCompraId,
   );
   Pieza copyWithCompanion(PiezasCompanion data) {
     return Pieza(
@@ -6123,6 +6415,9 @@ class Pieza extends DataClass implements Insertable<Pieza> {
           : this.fechaCompra,
       factura: data.factura.present ? data.factura.value : this.factura,
       estado: data.estado.present ? data.estado.value : this.estado,
+      facturaCompraId: data.facturaCompraId.present
+          ? data.facturaCompraId.value
+          : this.facturaCompraId,
     );
   }
 
@@ -6139,7 +6434,8 @@ class Pieza extends DataClass implements Insertable<Pieza> {
           ..write('costoCop: $costoCop, ')
           ..write('fechaCompra: $fechaCompra, ')
           ..write('factura: $factura, ')
-          ..write('estado: $estado')
+          ..write('estado: $estado, ')
+          ..write('facturaCompraId: $facturaCompraId')
           ..write(')'))
         .toString();
   }
@@ -6157,6 +6453,7 @@ class Pieza extends DataClass implements Insertable<Pieza> {
     fechaCompra,
     factura,
     estado,
+    facturaCompraId,
   );
   @override
   bool operator ==(Object other) =>
@@ -6172,7 +6469,8 @@ class Pieza extends DataClass implements Insertable<Pieza> {
           other.costoCop == this.costoCop &&
           other.fechaCompra == this.fechaCompra &&
           other.factura == this.factura &&
-          other.estado == this.estado);
+          other.estado == this.estado &&
+          other.facturaCompraId == this.facturaCompraId);
 }
 
 class PiezasCompanion extends UpdateCompanion<Pieza> {
@@ -6187,6 +6485,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
   final Value<String?> fechaCompra;
   final Value<String?> factura;
   final Value<String> estado;
+  final Value<String?> facturaCompraId;
   final Value<int> rowid;
   const PiezasCompanion({
     this.id = const Value.absent(),
@@ -6200,6 +6499,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
     this.fechaCompra = const Value.absent(),
     this.factura = const Value.absent(),
     this.estado = const Value.absent(),
+    this.facturaCompraId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PiezasCompanion.insert({
@@ -6214,6 +6514,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
     this.fechaCompra = const Value.absent(),
     this.factura = const Value.absent(),
     this.estado = const Value.absent(),
+    this.facturaCompraId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        tipoPiezaId = Value(tipoPiezaId);
@@ -6229,6 +6530,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
     Expression<String>? fechaCompra,
     Expression<String>? factura,
     Expression<String>? estado,
+    Expression<String>? facturaCompraId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -6243,6 +6545,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
       if (fechaCompra != null) 'fecha_compra': fechaCompra,
       if (factura != null) 'factura': factura,
       if (estado != null) 'estado': estado,
+      if (facturaCompraId != null) 'factura_compra_id': facturaCompraId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6259,6 +6562,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
     Value<String?>? fechaCompra,
     Value<String?>? factura,
     Value<String>? estado,
+    Value<String?>? facturaCompraId,
     Value<int>? rowid,
   }) {
     return PiezasCompanion(
@@ -6273,6 +6577,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
       fechaCompra: fechaCompra ?? this.fechaCompra,
       factura: factura ?? this.factura,
       estado: estado ?? this.estado,
+      facturaCompraId: facturaCompraId ?? this.facturaCompraId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6313,6 +6618,9 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
     if (estado.present) {
       map['estado'] = Variable<String>(estado.value);
     }
+    if (facturaCompraId.present) {
+      map['factura_compra_id'] = Variable<String>(facturaCompraId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6333,6 +6641,7 @@ class PiezasCompanion extends UpdateCompanion<Pieza> {
           ..write('fechaCompra: $fechaCompra, ')
           ..write('factura: $factura, ')
           ..write('estado: $estado, ')
+          ..write('facturaCompraId: $facturaCompraId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10992,6 +11301,28 @@ class Gastos extends Table with TableInfo<Gastos, Gasto> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _facturaCompraIdMeta = const VerificationMeta(
+    'facturaCompraId',
+  );
+  late final GeneratedColumn<String> facturaCompraId = GeneratedColumn<String>(
+    'factura_compra_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _proveedorIdMeta = const VerificationMeta(
+    'proveedorId',
+  );
+  late final GeneratedColumn<String> proveedorId = GeneratedColumn<String>(
+    'proveedor_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -11004,6 +11335,8 @@ class Gastos extends Table with TableInfo<Gastos, Gasto> {
     factura,
     anuladoPor,
     motivoAnulacion,
+    facturaCompraId,
+    proveedorId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -11088,6 +11421,24 @@ class Gastos extends Table with TableInfo<Gastos, Gasto> {
         ),
       );
     }
+    if (data.containsKey('factura_compra_id')) {
+      context.handle(
+        _facturaCompraIdMeta,
+        facturaCompraId.isAcceptableOrUnknown(
+          data['factura_compra_id']!,
+          _facturaCompraIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('proveedor_id')) {
+      context.handle(
+        _proveedorIdMeta,
+        proveedorId.isAcceptableOrUnknown(
+          data['proveedor_id']!,
+          _proveedorIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -11137,6 +11488,14 @@ class Gastos extends Table with TableInfo<Gastos, Gasto> {
         DriftSqlType.string,
         data['${effectivePrefix}motivo_anulacion'],
       ),
+      facturaCompraId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}factura_compra_id'],
+      ),
+      proveedorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}proveedor_id'],
+      ),
     );
   }
 
@@ -11160,6 +11519,8 @@ class Gasto extends DataClass implements Insertable<Gasto> {
   final String? factura;
   final String? anuladoPor;
   final String? motivoAnulacion;
+  final String? facturaCompraId;
+  final String? proveedorId;
   const Gasto({
     required this.id,
     this.vehiculoId,
@@ -11171,6 +11532,8 @@ class Gasto extends DataClass implements Insertable<Gasto> {
     this.factura,
     this.anuladoPor,
     this.motivoAnulacion,
+    this.facturaCompraId,
+    this.proveedorId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -11196,6 +11559,12 @@ class Gasto extends DataClass implements Insertable<Gasto> {
     }
     if (!nullToAbsent || motivoAnulacion != null) {
       map['motivo_anulacion'] = Variable<String>(motivoAnulacion);
+    }
+    if (!nullToAbsent || facturaCompraId != null) {
+      map['factura_compra_id'] = Variable<String>(facturaCompraId);
+    }
+    if (!nullToAbsent || proveedorId != null) {
+      map['proveedor_id'] = Variable<String>(proveedorId);
     }
     return map;
   }
@@ -11224,6 +11593,12 @@ class Gasto extends DataClass implements Insertable<Gasto> {
       motivoAnulacion: motivoAnulacion == null && nullToAbsent
           ? const Value.absent()
           : Value(motivoAnulacion),
+      facturaCompraId: facturaCompraId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(facturaCompraId),
+      proveedorId: proveedorId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(proveedorId),
     );
   }
 
@@ -11243,6 +11618,8 @@ class Gasto extends DataClass implements Insertable<Gasto> {
       factura: serializer.fromJson<String?>(json['factura']),
       anuladoPor: serializer.fromJson<String?>(json['anulado_por']),
       motivoAnulacion: serializer.fromJson<String?>(json['motivo_anulacion']),
+      facturaCompraId: serializer.fromJson<String?>(json['factura_compra_id']),
+      proveedorId: serializer.fromJson<String?>(json['proveedor_id']),
     );
   }
   @override
@@ -11259,6 +11636,8 @@ class Gasto extends DataClass implements Insertable<Gasto> {
       'factura': serializer.toJson<String?>(factura),
       'anulado_por': serializer.toJson<String?>(anuladoPor),
       'motivo_anulacion': serializer.toJson<String?>(motivoAnulacion),
+      'factura_compra_id': serializer.toJson<String?>(facturaCompraId),
+      'proveedor_id': serializer.toJson<String?>(proveedorId),
     };
   }
 
@@ -11273,6 +11652,8 @@ class Gasto extends DataClass implements Insertable<Gasto> {
     Value<String?> factura = const Value.absent(),
     Value<String?> anuladoPor = const Value.absent(),
     Value<String?> motivoAnulacion = const Value.absent(),
+    Value<String?> facturaCompraId = const Value.absent(),
+    Value<String?> proveedorId = const Value.absent(),
   }) => Gasto(
     id: id ?? this.id,
     vehiculoId: vehiculoId.present ? vehiculoId.value : this.vehiculoId,
@@ -11286,6 +11667,10 @@ class Gasto extends DataClass implements Insertable<Gasto> {
     motivoAnulacion: motivoAnulacion.present
         ? motivoAnulacion.value
         : this.motivoAnulacion,
+    facturaCompraId: facturaCompraId.present
+        ? facturaCompraId.value
+        : this.facturaCompraId,
+    proveedorId: proveedorId.present ? proveedorId.value : this.proveedorId,
   );
   Gasto copyWithCompanion(GastosCompanion data) {
     return Gasto(
@@ -11307,6 +11692,12 @@ class Gasto extends DataClass implements Insertable<Gasto> {
       motivoAnulacion: data.motivoAnulacion.present
           ? data.motivoAnulacion.value
           : this.motivoAnulacion,
+      facturaCompraId: data.facturaCompraId.present
+          ? data.facturaCompraId.value
+          : this.facturaCompraId,
+      proveedorId: data.proveedorId.present
+          ? data.proveedorId.value
+          : this.proveedorId,
     );
   }
 
@@ -11322,7 +11713,9 @@ class Gasto extends DataClass implements Insertable<Gasto> {
           ..write('proveedor: $proveedor, ')
           ..write('factura: $factura, ')
           ..write('anuladoPor: $anuladoPor, ')
-          ..write('motivoAnulacion: $motivoAnulacion')
+          ..write('motivoAnulacion: $motivoAnulacion, ')
+          ..write('facturaCompraId: $facturaCompraId, ')
+          ..write('proveedorId: $proveedorId')
           ..write(')'))
         .toString();
   }
@@ -11339,6 +11732,8 @@ class Gasto extends DataClass implements Insertable<Gasto> {
     factura,
     anuladoPor,
     motivoAnulacion,
+    facturaCompraId,
+    proveedorId,
   );
   @override
   bool operator ==(Object other) =>
@@ -11353,7 +11748,9 @@ class Gasto extends DataClass implements Insertable<Gasto> {
           other.proveedor == this.proveedor &&
           other.factura == this.factura &&
           other.anuladoPor == this.anuladoPor &&
-          other.motivoAnulacion == this.motivoAnulacion);
+          other.motivoAnulacion == this.motivoAnulacion &&
+          other.facturaCompraId == this.facturaCompraId &&
+          other.proveedorId == this.proveedorId);
 }
 
 class GastosCompanion extends UpdateCompanion<Gasto> {
@@ -11367,6 +11764,8 @@ class GastosCompanion extends UpdateCompanion<Gasto> {
   final Value<String?> factura;
   final Value<String?> anuladoPor;
   final Value<String?> motivoAnulacion;
+  final Value<String?> facturaCompraId;
+  final Value<String?> proveedorId;
   final Value<int> rowid;
   const GastosCompanion({
     this.id = const Value.absent(),
@@ -11379,6 +11778,8 @@ class GastosCompanion extends UpdateCompanion<Gasto> {
     this.factura = const Value.absent(),
     this.anuladoPor = const Value.absent(),
     this.motivoAnulacion = const Value.absent(),
+    this.facturaCompraId = const Value.absent(),
+    this.proveedorId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   GastosCompanion.insert({
@@ -11392,6 +11793,8 @@ class GastosCompanion extends UpdateCompanion<Gasto> {
     this.factura = const Value.absent(),
     this.anuladoPor = const Value.absent(),
     this.motivoAnulacion = const Value.absent(),
+    this.facturaCompraId = const Value.absent(),
+    this.proveedorId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        categoria = Value(categoria),
@@ -11408,6 +11811,8 @@ class GastosCompanion extends UpdateCompanion<Gasto> {
     Expression<String>? factura,
     Expression<String>? anuladoPor,
     Expression<String>? motivoAnulacion,
+    Expression<String>? facturaCompraId,
+    Expression<String>? proveedorId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -11421,6 +11826,8 @@ class GastosCompanion extends UpdateCompanion<Gasto> {
       if (factura != null) 'factura': factura,
       if (anuladoPor != null) 'anulado_por': anuladoPor,
       if (motivoAnulacion != null) 'motivo_anulacion': motivoAnulacion,
+      if (facturaCompraId != null) 'factura_compra_id': facturaCompraId,
+      if (proveedorId != null) 'proveedor_id': proveedorId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -11436,6 +11843,8 @@ class GastosCompanion extends UpdateCompanion<Gasto> {
     Value<String?>? factura,
     Value<String?>? anuladoPor,
     Value<String?>? motivoAnulacion,
+    Value<String?>? facturaCompraId,
+    Value<String?>? proveedorId,
     Value<int>? rowid,
   }) {
     return GastosCompanion(
@@ -11449,6 +11858,8 @@ class GastosCompanion extends UpdateCompanion<Gasto> {
       factura: factura ?? this.factura,
       anuladoPor: anuladoPor ?? this.anuladoPor,
       motivoAnulacion: motivoAnulacion ?? this.motivoAnulacion,
+      facturaCompraId: facturaCompraId ?? this.facturaCompraId,
+      proveedorId: proveedorId ?? this.proveedorId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -11486,6 +11897,12 @@ class GastosCompanion extends UpdateCompanion<Gasto> {
     if (motivoAnulacion.present) {
       map['motivo_anulacion'] = Variable<String>(motivoAnulacion.value);
     }
+    if (facturaCompraId.present) {
+      map['factura_compra_id'] = Variable<String>(facturaCompraId.value);
+    }
+    if (proveedorId.present) {
+      map['proveedor_id'] = Variable<String>(proveedorId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -11505,6 +11922,851 @@ class GastosCompanion extends UpdateCompanion<Gasto> {
           ..write('factura: $factura, ')
           ..write('anuladoPor: $anuladoPor, ')
           ..write('motivoAnulacion: $motivoAnulacion, ')
+          ..write('facturaCompraId: $facturaCompraId, ')
+          ..write('proveedorId: $proveedorId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class FacturasCompra extends Table
+    with TableInfo<FacturasCompra, FacturasCompraData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  FacturasCompra(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _proveedorIdMeta = const VerificationMeta(
+    'proveedorId',
+  );
+  late final GeneratedColumn<String> proveedorId = GeneratedColumn<String>(
+    'proveedor_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _numeroMeta = const VerificationMeta('numero');
+  late final GeneratedColumn<String> numero = GeneratedColumn<String>(
+    'numero',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _fechaMeta = const VerificationMeta('fecha');
+  late final GeneratedColumn<String> fecha = GeneratedColumn<String>(
+    'fecha',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _tipoSoporteMeta = const VerificationMeta(
+    'tipoSoporte',
+  );
+  late final GeneratedColumn<String> tipoSoporte = GeneratedColumn<String>(
+    'tipo_soporte',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _codigoUnicoMeta = const VerificationMeta(
+    'codigoUnico',
+  );
+  late final GeneratedColumn<String> codigoUnico = GeneratedColumn<String>(
+    'codigo_unico',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _subtotalCopMeta = const VerificationMeta(
+    'subtotalCop',
+  );
+  late final GeneratedColumn<double> subtotalCop = GeneratedColumn<double>(
+    'subtotal_cop',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _ivaCopMeta = const VerificationMeta('ivaCop');
+  late final GeneratedColumn<double> ivaCop = GeneratedColumn<double>(
+    'iva_cop',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _totalCopMeta = const VerificationMeta(
+    'totalCop',
+  );
+  late final GeneratedColumn<double> totalCop = GeneratedColumn<double>(
+    'total_cop',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _formaPagoMeta = const VerificationMeta(
+    'formaPago',
+  );
+  late final GeneratedColumn<String> formaPago = GeneratedColumn<String>(
+    'forma_pago',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _retencionCopMeta = const VerificationMeta(
+    'retencionCop',
+  );
+  late final GeneratedColumn<double> retencionCop = GeneratedColumn<double>(
+    'retencion_cop',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _anuladoPorMeta = const VerificationMeta(
+    'anuladoPor',
+  );
+  late final GeneratedColumn<String> anuladoPor = GeneratedColumn<String>(
+    'anulado_por',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _motivoAnulacionMeta = const VerificationMeta(
+    'motivoAnulacion',
+  );
+  late final GeneratedColumn<String> motivoAnulacion = GeneratedColumn<String>(
+    'motivo_anulacion',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _creadoPorMeta = const VerificationMeta(
+    'creadoPor',
+  );
+  late final GeneratedColumn<String> creadoPor = GeneratedColumn<String>(
+    'creado_por',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    proveedorId,
+    numero,
+    fecha,
+    tipoSoporte,
+    codigoUnico,
+    subtotalCop,
+    ivaCop,
+    totalCop,
+    formaPago,
+    retencionCop,
+    anuladoPor,
+    motivoAnulacion,
+    creadoPor,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'facturas_compra';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FacturasCompraData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('proveedor_id')) {
+      context.handle(
+        _proveedorIdMeta,
+        proveedorId.isAcceptableOrUnknown(
+          data['proveedor_id']!,
+          _proveedorIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('numero')) {
+      context.handle(
+        _numeroMeta,
+        numero.isAcceptableOrUnknown(data['numero']!, _numeroMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_numeroMeta);
+    }
+    if (data.containsKey('fecha')) {
+      context.handle(
+        _fechaMeta,
+        fecha.isAcceptableOrUnknown(data['fecha']!, _fechaMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fechaMeta);
+    }
+    if (data.containsKey('tipo_soporte')) {
+      context.handle(
+        _tipoSoporteMeta,
+        tipoSoporte.isAcceptableOrUnknown(
+          data['tipo_soporte']!,
+          _tipoSoporteMeta,
+        ),
+      );
+    }
+    if (data.containsKey('codigo_unico')) {
+      context.handle(
+        _codigoUnicoMeta,
+        codigoUnico.isAcceptableOrUnknown(
+          data['codigo_unico']!,
+          _codigoUnicoMeta,
+        ),
+      );
+    }
+    if (data.containsKey('subtotal_cop')) {
+      context.handle(
+        _subtotalCopMeta,
+        subtotalCop.isAcceptableOrUnknown(
+          data['subtotal_cop']!,
+          _subtotalCopMeta,
+        ),
+      );
+    }
+    if (data.containsKey('iva_cop')) {
+      context.handle(
+        _ivaCopMeta,
+        ivaCop.isAcceptableOrUnknown(data['iva_cop']!, _ivaCopMeta),
+      );
+    }
+    if (data.containsKey('total_cop')) {
+      context.handle(
+        _totalCopMeta,
+        totalCop.isAcceptableOrUnknown(data['total_cop']!, _totalCopMeta),
+      );
+    }
+    if (data.containsKey('forma_pago')) {
+      context.handle(
+        _formaPagoMeta,
+        formaPago.isAcceptableOrUnknown(data['forma_pago']!, _formaPagoMeta),
+      );
+    }
+    if (data.containsKey('retencion_cop')) {
+      context.handle(
+        _retencionCopMeta,
+        retencionCop.isAcceptableOrUnknown(
+          data['retencion_cop']!,
+          _retencionCopMeta,
+        ),
+      );
+    }
+    if (data.containsKey('anulado_por')) {
+      context.handle(
+        _anuladoPorMeta,
+        anuladoPor.isAcceptableOrUnknown(data['anulado_por']!, _anuladoPorMeta),
+      );
+    }
+    if (data.containsKey('motivo_anulacion')) {
+      context.handle(
+        _motivoAnulacionMeta,
+        motivoAnulacion.isAcceptableOrUnknown(
+          data['motivo_anulacion']!,
+          _motivoAnulacionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('creado_por')) {
+      context.handle(
+        _creadoPorMeta,
+        creadoPor.isAcceptableOrUnknown(data['creado_por']!, _creadoPorMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  FacturasCompraData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FacturasCompraData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      proveedorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}proveedor_id'],
+      ),
+      numero: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}numero'],
+      )!,
+      fecha: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fecha'],
+      )!,
+      tipoSoporte: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tipo_soporte'],
+      ),
+      codigoUnico: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}codigo_unico'],
+      ),
+      subtotalCop: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}subtotal_cop'],
+      ),
+      ivaCop: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}iva_cop'],
+      ),
+      totalCop: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}total_cop'],
+      ),
+      formaPago: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}forma_pago'],
+      ),
+      retencionCop: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}retencion_cop'],
+      ),
+      anuladoPor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}anulado_por'],
+      ),
+      motivoAnulacion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}motivo_anulacion'],
+      ),
+      creadoPor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}creado_por'],
+      ),
+    );
+  }
+
+  @override
+  FacturasCompra createAlias(String alias) {
+    return FacturasCompra(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class FacturasCompraData extends DataClass
+    implements Insertable<FacturasCompraData> {
+  final String id;
+  final String? proveedorId;
+  final String numero;
+  final String fecha;
+  final String? tipoSoporte;
+  final String? codigoUnico;
+  final double? subtotalCop;
+  final double? ivaCop;
+  final double? totalCop;
+  final String? formaPago;
+  final double? retencionCop;
+  final String? anuladoPor;
+  final String? motivoAnulacion;
+  final String? creadoPor;
+  const FacturasCompraData({
+    required this.id,
+    this.proveedorId,
+    required this.numero,
+    required this.fecha,
+    this.tipoSoporte,
+    this.codigoUnico,
+    this.subtotalCop,
+    this.ivaCop,
+    this.totalCop,
+    this.formaPago,
+    this.retencionCop,
+    this.anuladoPor,
+    this.motivoAnulacion,
+    this.creadoPor,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || proveedorId != null) {
+      map['proveedor_id'] = Variable<String>(proveedorId);
+    }
+    map['numero'] = Variable<String>(numero);
+    map['fecha'] = Variable<String>(fecha);
+    if (!nullToAbsent || tipoSoporte != null) {
+      map['tipo_soporte'] = Variable<String>(tipoSoporte);
+    }
+    if (!nullToAbsent || codigoUnico != null) {
+      map['codigo_unico'] = Variable<String>(codigoUnico);
+    }
+    if (!nullToAbsent || subtotalCop != null) {
+      map['subtotal_cop'] = Variable<double>(subtotalCop);
+    }
+    if (!nullToAbsent || ivaCop != null) {
+      map['iva_cop'] = Variable<double>(ivaCop);
+    }
+    if (!nullToAbsent || totalCop != null) {
+      map['total_cop'] = Variable<double>(totalCop);
+    }
+    if (!nullToAbsent || formaPago != null) {
+      map['forma_pago'] = Variable<String>(formaPago);
+    }
+    if (!nullToAbsent || retencionCop != null) {
+      map['retencion_cop'] = Variable<double>(retencionCop);
+    }
+    if (!nullToAbsent || anuladoPor != null) {
+      map['anulado_por'] = Variable<String>(anuladoPor);
+    }
+    if (!nullToAbsent || motivoAnulacion != null) {
+      map['motivo_anulacion'] = Variable<String>(motivoAnulacion);
+    }
+    if (!nullToAbsent || creadoPor != null) {
+      map['creado_por'] = Variable<String>(creadoPor);
+    }
+    return map;
+  }
+
+  FacturasCompraCompanion toCompanion(bool nullToAbsent) {
+    return FacturasCompraCompanion(
+      id: Value(id),
+      proveedorId: proveedorId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(proveedorId),
+      numero: Value(numero),
+      fecha: Value(fecha),
+      tipoSoporte: tipoSoporte == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tipoSoporte),
+      codigoUnico: codigoUnico == null && nullToAbsent
+          ? const Value.absent()
+          : Value(codigoUnico),
+      subtotalCop: subtotalCop == null && nullToAbsent
+          ? const Value.absent()
+          : Value(subtotalCop),
+      ivaCop: ivaCop == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ivaCop),
+      totalCop: totalCop == null && nullToAbsent
+          ? const Value.absent()
+          : Value(totalCop),
+      formaPago: formaPago == null && nullToAbsent
+          ? const Value.absent()
+          : Value(formaPago),
+      retencionCop: retencionCop == null && nullToAbsent
+          ? const Value.absent()
+          : Value(retencionCop),
+      anuladoPor: anuladoPor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(anuladoPor),
+      motivoAnulacion: motivoAnulacion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(motivoAnulacion),
+      creadoPor: creadoPor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creadoPor),
+    );
+  }
+
+  factory FacturasCompraData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FacturasCompraData(
+      id: serializer.fromJson<String>(json['id']),
+      proveedorId: serializer.fromJson<String?>(json['proveedor_id']),
+      numero: serializer.fromJson<String>(json['numero']),
+      fecha: serializer.fromJson<String>(json['fecha']),
+      tipoSoporte: serializer.fromJson<String?>(json['tipo_soporte']),
+      codigoUnico: serializer.fromJson<String?>(json['codigo_unico']),
+      subtotalCop: serializer.fromJson<double?>(json['subtotal_cop']),
+      ivaCop: serializer.fromJson<double?>(json['iva_cop']),
+      totalCop: serializer.fromJson<double?>(json['total_cop']),
+      formaPago: serializer.fromJson<String?>(json['forma_pago']),
+      retencionCop: serializer.fromJson<double?>(json['retencion_cop']),
+      anuladoPor: serializer.fromJson<String?>(json['anulado_por']),
+      motivoAnulacion: serializer.fromJson<String?>(json['motivo_anulacion']),
+      creadoPor: serializer.fromJson<String?>(json['creado_por']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'proveedor_id': serializer.toJson<String?>(proveedorId),
+      'numero': serializer.toJson<String>(numero),
+      'fecha': serializer.toJson<String>(fecha),
+      'tipo_soporte': serializer.toJson<String?>(tipoSoporte),
+      'codigo_unico': serializer.toJson<String?>(codigoUnico),
+      'subtotal_cop': serializer.toJson<double?>(subtotalCop),
+      'iva_cop': serializer.toJson<double?>(ivaCop),
+      'total_cop': serializer.toJson<double?>(totalCop),
+      'forma_pago': serializer.toJson<String?>(formaPago),
+      'retencion_cop': serializer.toJson<double?>(retencionCop),
+      'anulado_por': serializer.toJson<String?>(anuladoPor),
+      'motivo_anulacion': serializer.toJson<String?>(motivoAnulacion),
+      'creado_por': serializer.toJson<String?>(creadoPor),
+    };
+  }
+
+  FacturasCompraData copyWith({
+    String? id,
+    Value<String?> proveedorId = const Value.absent(),
+    String? numero,
+    String? fecha,
+    Value<String?> tipoSoporte = const Value.absent(),
+    Value<String?> codigoUnico = const Value.absent(),
+    Value<double?> subtotalCop = const Value.absent(),
+    Value<double?> ivaCop = const Value.absent(),
+    Value<double?> totalCop = const Value.absent(),
+    Value<String?> formaPago = const Value.absent(),
+    Value<double?> retencionCop = const Value.absent(),
+    Value<String?> anuladoPor = const Value.absent(),
+    Value<String?> motivoAnulacion = const Value.absent(),
+    Value<String?> creadoPor = const Value.absent(),
+  }) => FacturasCompraData(
+    id: id ?? this.id,
+    proveedorId: proveedorId.present ? proveedorId.value : this.proveedorId,
+    numero: numero ?? this.numero,
+    fecha: fecha ?? this.fecha,
+    tipoSoporte: tipoSoporte.present ? tipoSoporte.value : this.tipoSoporte,
+    codigoUnico: codigoUnico.present ? codigoUnico.value : this.codigoUnico,
+    subtotalCop: subtotalCop.present ? subtotalCop.value : this.subtotalCop,
+    ivaCop: ivaCop.present ? ivaCop.value : this.ivaCop,
+    totalCop: totalCop.present ? totalCop.value : this.totalCop,
+    formaPago: formaPago.present ? formaPago.value : this.formaPago,
+    retencionCop: retencionCop.present ? retencionCop.value : this.retencionCop,
+    anuladoPor: anuladoPor.present ? anuladoPor.value : this.anuladoPor,
+    motivoAnulacion: motivoAnulacion.present
+        ? motivoAnulacion.value
+        : this.motivoAnulacion,
+    creadoPor: creadoPor.present ? creadoPor.value : this.creadoPor,
+  );
+  FacturasCompraData copyWithCompanion(FacturasCompraCompanion data) {
+    return FacturasCompraData(
+      id: data.id.present ? data.id.value : this.id,
+      proveedorId: data.proveedorId.present
+          ? data.proveedorId.value
+          : this.proveedorId,
+      numero: data.numero.present ? data.numero.value : this.numero,
+      fecha: data.fecha.present ? data.fecha.value : this.fecha,
+      tipoSoporte: data.tipoSoporte.present
+          ? data.tipoSoporte.value
+          : this.tipoSoporte,
+      codigoUnico: data.codigoUnico.present
+          ? data.codigoUnico.value
+          : this.codigoUnico,
+      subtotalCop: data.subtotalCop.present
+          ? data.subtotalCop.value
+          : this.subtotalCop,
+      ivaCop: data.ivaCop.present ? data.ivaCop.value : this.ivaCop,
+      totalCop: data.totalCop.present ? data.totalCop.value : this.totalCop,
+      formaPago: data.formaPago.present ? data.formaPago.value : this.formaPago,
+      retencionCop: data.retencionCop.present
+          ? data.retencionCop.value
+          : this.retencionCop,
+      anuladoPor: data.anuladoPor.present
+          ? data.anuladoPor.value
+          : this.anuladoPor,
+      motivoAnulacion: data.motivoAnulacion.present
+          ? data.motivoAnulacion.value
+          : this.motivoAnulacion,
+      creadoPor: data.creadoPor.present ? data.creadoPor.value : this.creadoPor,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FacturasCompraData(')
+          ..write('id: $id, ')
+          ..write('proveedorId: $proveedorId, ')
+          ..write('numero: $numero, ')
+          ..write('fecha: $fecha, ')
+          ..write('tipoSoporte: $tipoSoporte, ')
+          ..write('codigoUnico: $codigoUnico, ')
+          ..write('subtotalCop: $subtotalCop, ')
+          ..write('ivaCop: $ivaCop, ')
+          ..write('totalCop: $totalCop, ')
+          ..write('formaPago: $formaPago, ')
+          ..write('retencionCop: $retencionCop, ')
+          ..write('anuladoPor: $anuladoPor, ')
+          ..write('motivoAnulacion: $motivoAnulacion, ')
+          ..write('creadoPor: $creadoPor')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    proveedorId,
+    numero,
+    fecha,
+    tipoSoporte,
+    codigoUnico,
+    subtotalCop,
+    ivaCop,
+    totalCop,
+    formaPago,
+    retencionCop,
+    anuladoPor,
+    motivoAnulacion,
+    creadoPor,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FacturasCompraData &&
+          other.id == this.id &&
+          other.proveedorId == this.proveedorId &&
+          other.numero == this.numero &&
+          other.fecha == this.fecha &&
+          other.tipoSoporte == this.tipoSoporte &&
+          other.codigoUnico == this.codigoUnico &&
+          other.subtotalCop == this.subtotalCop &&
+          other.ivaCop == this.ivaCop &&
+          other.totalCop == this.totalCop &&
+          other.formaPago == this.formaPago &&
+          other.retencionCop == this.retencionCop &&
+          other.anuladoPor == this.anuladoPor &&
+          other.motivoAnulacion == this.motivoAnulacion &&
+          other.creadoPor == this.creadoPor);
+}
+
+class FacturasCompraCompanion extends UpdateCompanion<FacturasCompraData> {
+  final Value<String> id;
+  final Value<String?> proveedorId;
+  final Value<String> numero;
+  final Value<String> fecha;
+  final Value<String?> tipoSoporte;
+  final Value<String?> codigoUnico;
+  final Value<double?> subtotalCop;
+  final Value<double?> ivaCop;
+  final Value<double?> totalCop;
+  final Value<String?> formaPago;
+  final Value<double?> retencionCop;
+  final Value<String?> anuladoPor;
+  final Value<String?> motivoAnulacion;
+  final Value<String?> creadoPor;
+  final Value<int> rowid;
+  const FacturasCompraCompanion({
+    this.id = const Value.absent(),
+    this.proveedorId = const Value.absent(),
+    this.numero = const Value.absent(),
+    this.fecha = const Value.absent(),
+    this.tipoSoporte = const Value.absent(),
+    this.codigoUnico = const Value.absent(),
+    this.subtotalCop = const Value.absent(),
+    this.ivaCop = const Value.absent(),
+    this.totalCop = const Value.absent(),
+    this.formaPago = const Value.absent(),
+    this.retencionCop = const Value.absent(),
+    this.anuladoPor = const Value.absent(),
+    this.motivoAnulacion = const Value.absent(),
+    this.creadoPor = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FacturasCompraCompanion.insert({
+    required String id,
+    this.proveedorId = const Value.absent(),
+    required String numero,
+    required String fecha,
+    this.tipoSoporte = const Value.absent(),
+    this.codigoUnico = const Value.absent(),
+    this.subtotalCop = const Value.absent(),
+    this.ivaCop = const Value.absent(),
+    this.totalCop = const Value.absent(),
+    this.formaPago = const Value.absent(),
+    this.retencionCop = const Value.absent(),
+    this.anuladoPor = const Value.absent(),
+    this.motivoAnulacion = const Value.absent(),
+    this.creadoPor = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       numero = Value(numero),
+       fecha = Value(fecha);
+  static Insertable<FacturasCompraData> custom({
+    Expression<String>? id,
+    Expression<String>? proveedorId,
+    Expression<String>? numero,
+    Expression<String>? fecha,
+    Expression<String>? tipoSoporte,
+    Expression<String>? codigoUnico,
+    Expression<double>? subtotalCop,
+    Expression<double>? ivaCop,
+    Expression<double>? totalCop,
+    Expression<String>? formaPago,
+    Expression<double>? retencionCop,
+    Expression<String>? anuladoPor,
+    Expression<String>? motivoAnulacion,
+    Expression<String>? creadoPor,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (proveedorId != null) 'proveedor_id': proveedorId,
+      if (numero != null) 'numero': numero,
+      if (fecha != null) 'fecha': fecha,
+      if (tipoSoporte != null) 'tipo_soporte': tipoSoporte,
+      if (codigoUnico != null) 'codigo_unico': codigoUnico,
+      if (subtotalCop != null) 'subtotal_cop': subtotalCop,
+      if (ivaCop != null) 'iva_cop': ivaCop,
+      if (totalCop != null) 'total_cop': totalCop,
+      if (formaPago != null) 'forma_pago': formaPago,
+      if (retencionCop != null) 'retencion_cop': retencionCop,
+      if (anuladoPor != null) 'anulado_por': anuladoPor,
+      if (motivoAnulacion != null) 'motivo_anulacion': motivoAnulacion,
+      if (creadoPor != null) 'creado_por': creadoPor,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FacturasCompraCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? proveedorId,
+    Value<String>? numero,
+    Value<String>? fecha,
+    Value<String?>? tipoSoporte,
+    Value<String?>? codigoUnico,
+    Value<double?>? subtotalCop,
+    Value<double?>? ivaCop,
+    Value<double?>? totalCop,
+    Value<String?>? formaPago,
+    Value<double?>? retencionCop,
+    Value<String?>? anuladoPor,
+    Value<String?>? motivoAnulacion,
+    Value<String?>? creadoPor,
+    Value<int>? rowid,
+  }) {
+    return FacturasCompraCompanion(
+      id: id ?? this.id,
+      proveedorId: proveedorId ?? this.proveedorId,
+      numero: numero ?? this.numero,
+      fecha: fecha ?? this.fecha,
+      tipoSoporte: tipoSoporte ?? this.tipoSoporte,
+      codigoUnico: codigoUnico ?? this.codigoUnico,
+      subtotalCop: subtotalCop ?? this.subtotalCop,
+      ivaCop: ivaCop ?? this.ivaCop,
+      totalCop: totalCop ?? this.totalCop,
+      formaPago: formaPago ?? this.formaPago,
+      retencionCop: retencionCop ?? this.retencionCop,
+      anuladoPor: anuladoPor ?? this.anuladoPor,
+      motivoAnulacion: motivoAnulacion ?? this.motivoAnulacion,
+      creadoPor: creadoPor ?? this.creadoPor,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (proveedorId.present) {
+      map['proveedor_id'] = Variable<String>(proveedorId.value);
+    }
+    if (numero.present) {
+      map['numero'] = Variable<String>(numero.value);
+    }
+    if (fecha.present) {
+      map['fecha'] = Variable<String>(fecha.value);
+    }
+    if (tipoSoporte.present) {
+      map['tipo_soporte'] = Variable<String>(tipoSoporte.value);
+    }
+    if (codigoUnico.present) {
+      map['codigo_unico'] = Variable<String>(codigoUnico.value);
+    }
+    if (subtotalCop.present) {
+      map['subtotal_cop'] = Variable<double>(subtotalCop.value);
+    }
+    if (ivaCop.present) {
+      map['iva_cop'] = Variable<double>(ivaCop.value);
+    }
+    if (totalCop.present) {
+      map['total_cop'] = Variable<double>(totalCop.value);
+    }
+    if (formaPago.present) {
+      map['forma_pago'] = Variable<String>(formaPago.value);
+    }
+    if (retencionCop.present) {
+      map['retencion_cop'] = Variable<double>(retencionCop.value);
+    }
+    if (anuladoPor.present) {
+      map['anulado_por'] = Variable<String>(anuladoPor.value);
+    }
+    if (motivoAnulacion.present) {
+      map['motivo_anulacion'] = Variable<String>(motivoAnulacion.value);
+    }
+    if (creadoPor.present) {
+      map['creado_por'] = Variable<String>(creadoPor.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FacturasCompraCompanion(')
+          ..write('id: $id, ')
+          ..write('proveedorId: $proveedorId, ')
+          ..write('numero: $numero, ')
+          ..write('fecha: $fecha, ')
+          ..write('tipoSoporte: $tipoSoporte, ')
+          ..write('codigoUnico: $codigoUnico, ')
+          ..write('subtotalCop: $subtotalCop, ')
+          ..write('ivaCop: $ivaCop, ')
+          ..write('totalCop: $totalCop, ')
+          ..write('formaPago: $formaPago, ')
+          ..write('retencionCop: $retencionCop, ')
+          ..write('anuladoPor: $anuladoPor, ')
+          ..write('motivoAnulacion: $motivoAnulacion, ')
+          ..write('creadoPor: $creadoPor, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -13738,6 +15000,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
   late final Documentos documentos = Documentos(this);
   late final Solicitudes solicitudes = Solicitudes(this);
   late final Gastos gastos = Gastos(this);
+  late final FacturasCompra facturasCompra = FacturasCompra(this);
   late final Inventarios inventarios = Inventarios(this);
   late final Conteo conteo = Conteo(this);
   late final Outbox outbox = Outbox(this);
@@ -14081,9 +15344,14 @@ abstract class _$BaseLocal extends GeneratedDatabase {
 
   Selectable<FichaDePiezaResult> fichaDePieza(String id) {
     return customSelect(
-      'SELECT p.*, tp.nombre AS tipo, pr.nombre AS proveedor, pr.nit AS proveedor_nit FROM piezas AS p INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id LEFT JOIN proveedores AS pr ON pr.id = p.proveedor_id WHERE p.id = ?1',
+      'SELECT p.*, tp.nombre AS tipo, pr.nombre AS proveedor, pr.nit AS proveedor_nit, fc.numero AS numero_factura FROM piezas AS p INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id LEFT JOIN proveedores AS pr ON pr.id = p.proveedor_id LEFT JOIN facturas_compra AS fc ON fc.id = p.factura_compra_id WHERE p.id = ?1',
       variables: [Variable<String>(id)],
-      readsFrom: {this.tiposPieza, this.proveedores, this.piezas},
+      readsFrom: {
+        this.tiposPieza,
+        this.proveedores,
+        this.facturasCompra,
+        this.piezas,
+      },
     ).map(
       (QueryRow row) => FichaDePiezaResult(
         id: row.read<String>('id'),
@@ -14097,9 +15365,11 @@ abstract class _$BaseLocal extends GeneratedDatabase {
         fechaCompra: row.readNullable<String>('fecha_compra'),
         factura: row.readNullable<String>('factura'),
         estado: row.read<String>('estado'),
+        facturaCompraId: row.readNullable<String>('factura_compra_id'),
         tipo: row.read<String>('tipo'),
         proveedor: row.readNullable<String>('proveedor'),
         proveedorNit: row.readNullable<String>('proveedor_nit'),
+        numeroFactura: row.readNullable<String>('numero_factura'),
       ),
     );
   }
@@ -14127,8 +15397,67 @@ abstract class _$BaseLocal extends GeneratedDatabase {
 
   Selectable<Proveedore> todosLosProveedores() {
     return customSelect(
-      'SELECT id, nombre, nit FROM proveedores ORDER BY nombre',
+      'SELECT * FROM proveedores ORDER BY nombre',
       variables: [],
+      readsFrom: {this.proveedores},
+    ).asyncMap(this.proveedores.mapFromRow);
+  }
+
+  Selectable<LasFacturasResult> lasFacturas() {
+    return customSelect(
+      'SELECT f.*, pr.nombre AS proveedor, pr.nit, (SELECT count(*) FROM piezas AS p WHERE p.factura_compra_id = f.id) AS repuestos, (SELECT coalesce(sum(p.costo_cop), 0) FROM piezas AS p WHERE p.factura_compra_id = f.id) AS valor_repuestos, (SELECT count(*) FROM gastos AS g WHERE g.factura_compra_id = f.id AND g.anulado_por IS NULL) AS gastos, (SELECT coalesce(sum(g.valor_cop), 0) FROM gastos AS g WHERE g.factura_compra_id = f.id AND g.anulado_por IS NULL) AS valor_gastos FROM facturas_compra AS f LEFT JOIN proveedores AS pr ON pr.id = f.proveedor_id ORDER BY f.anulado_por IS NOT NULL, f.fecha DESC, f.numero',
+      variables: [],
+      readsFrom: {
+        this.proveedores,
+        this.piezas,
+        this.facturasCompra,
+        this.gastos,
+      },
+    ).map(
+      (QueryRow row) => LasFacturasResult(
+        id: row.read<String>('id'),
+        proveedorId: row.readNullable<String>('proveedor_id'),
+        numero: row.read<String>('numero'),
+        fecha: row.read<String>('fecha'),
+        tipoSoporte: row.readNullable<String>('tipo_soporte'),
+        codigoUnico: row.readNullable<String>('codigo_unico'),
+        subtotalCop: row.readNullable<double>('subtotal_cop'),
+        ivaCop: row.readNullable<double>('iva_cop'),
+        totalCop: row.readNullable<double>('total_cop'),
+        formaPago: row.readNullable<String>('forma_pago'),
+        retencionCop: row.readNullable<double>('retencion_cop'),
+        anuladoPor: row.readNullable<String>('anulado_por'),
+        motivoAnulacion: row.readNullable<String>('motivo_anulacion'),
+        creadoPor: row.readNullable<String>('creado_por'),
+        proveedor: row.readNullable<String>('proveedor'),
+        nit: row.readNullable<String>('nit'),
+        repuestos: row.read<int>('repuestos'),
+        valorRepuestos: row.read<double>('valor_repuestos'),
+        gastos: row.read<int>('gastos'),
+        valorGastos: row.read<int>('valor_gastos'),
+      ),
+    );
+  }
+
+  Selectable<LoDeLaFacturaResult> loDeLaFactura(String? factura) {
+    return customSelect(
+      'SELECT \'repuesto\' AS que, p.id, trim(tp.nombre || \' \' || coalesce(p.marca, \'\') || \' \' || coalesce(p.referencia, \'\')) AS nombre, p.costo_cop AS valor FROM piezas AS p INNER JOIN tipos_pieza AS tp ON tp.id = p.tipo_pieza_id WHERE p.factura_compra_id = ?1 UNION ALL SELECT \'gasto\', g.id, coalesce(g.descripcion, g.categoria), g.valor_cop FROM gastos AS g WHERE g.factura_compra_id = ?1 AND g.anulado_por IS NULL',
+      variables: [Variable<String>(factura)],
+      readsFrom: {this.piezas, this.tiposPieza, this.gastos},
+    ).map(
+      (QueryRow row) => LoDeLaFacturaResult(
+        que: row.read<String>('que'),
+        id: row.read<String>('id'),
+        nombre: row.read<String>('nombre'),
+        valor: row.readNullable<double>('valor'),
+      ),
+    );
+  }
+
+  Selectable<Proveedore> elProveedor(String id) {
+    return customSelect(
+      'SELECT * FROM proveedores WHERE id = ?1',
+      variables: [Variable<String>(id)],
       readsFrom: {this.proveedores},
     ).asyncMap(this.proveedores.mapFromRow);
   }
@@ -14336,9 +15665,14 @@ abstract class _$BaseLocal extends GeneratedDatabase {
 
   Selectable<PagosResult> pagos() {
     return customSelect(
-      'SELECT g.id, g.vehiculo_id, g.categoria, g.descripcion, g.valor_cop, g.fecha, g.proveedor, g.factura, g.anulado_por, g.motivo_anulacion, v.placa FROM gastos AS g LEFT JOIN vehiculos AS v ON v.id = g.vehiculo_id ORDER BY g.fecha DESC, g.id DESC',
+      'SELECT g.id, g.vehiculo_id, g.categoria, g.descripcion, g.valor_cop, g.fecha, coalesce(pr.nombre, g.proveedor) AS proveedor, coalesce(fc.numero, g.factura) AS factura, g.anulado_por, g.motivo_anulacion, v.placa, g.factura_compra_id FROM gastos AS g LEFT JOIN vehiculos AS v ON v.id = g.vehiculo_id LEFT JOIN proveedores AS pr ON pr.id = g.proveedor_id LEFT JOIN facturas_compra AS fc ON fc.id = g.factura_compra_id ORDER BY g.fecha DESC, g.id DESC',
       variables: [],
-      readsFrom: {this.gastos, this.vehiculos},
+      readsFrom: {
+        this.gastos,
+        this.proveedores,
+        this.facturasCompra,
+        this.vehiculos,
+      },
     ).map(
       (QueryRow row) => PagosResult(
         id: row.read<String>('id'),
@@ -14352,6 +15686,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
         anuladoPor: row.readNullable<String>('anulado_por'),
         motivoAnulacion: row.readNullable<String>('motivo_anulacion'),
         placa: row.readNullable<String>('placa'),
+        facturaCompraId: row.readNullable<String>('factura_compra_id'),
       ),
     );
   }
@@ -14505,6 +15840,7 @@ abstract class _$BaseLocal extends GeneratedDatabase {
     documentos,
     solicitudes,
     gastos,
+    facturasCompra,
     inventarios,
     conteo,
     outbox,
@@ -16919,6 +18255,11 @@ typedef $ProveedoresCreateCompanionBuilder =
       required String id,
       required String nombre,
       Value<String?> nit,
+      Value<String?> tipoDocumento,
+      Value<int?> dv,
+      Value<String?> direccion,
+      Value<String?> municipio,
+      Value<String?> pais,
       Value<int> rowid,
     });
 typedef $ProveedoresUpdateCompanionBuilder =
@@ -16926,6 +18267,11 @@ typedef $ProveedoresUpdateCompanionBuilder =
       Value<String> id,
       Value<String> nombre,
       Value<String?> nit,
+      Value<String?> tipoDocumento,
+      Value<int?> dv,
+      Value<String?> direccion,
+      Value<String?> municipio,
+      Value<String?> pais,
       Value<int> rowid,
     });
 
@@ -16949,6 +18295,31 @@ class $ProveedoresFilterComposer extends Composer<_$BaseLocal, Proveedores> {
 
   ColumnFilters<String> get nit => $composableBuilder(
     column: $table.nit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tipoDocumento => $composableBuilder(
+    column: $table.tipoDocumento,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dv => $composableBuilder(
+    column: $table.dv,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get direccion => $composableBuilder(
+    column: $table.direccion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get municipio => $composableBuilder(
+    column: $table.municipio,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pais => $composableBuilder(
+    column: $table.pais,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -16975,6 +18346,31 @@ class $ProveedoresOrderingComposer extends Composer<_$BaseLocal, Proveedores> {
     column: $table.nit,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get tipoDocumento => $composableBuilder(
+    column: $table.tipoDocumento,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dv => $composableBuilder(
+    column: $table.dv,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get direccion => $composableBuilder(
+    column: $table.direccion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get municipio => $composableBuilder(
+    column: $table.municipio,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pais => $composableBuilder(
+    column: $table.pais,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $ProveedoresAnnotationComposer
@@ -16994,6 +18390,23 @@ class $ProveedoresAnnotationComposer
 
   GeneratedColumn<String> get nit =>
       $composableBuilder(column: $table.nit, builder: (column) => column);
+
+  GeneratedColumn<String> get tipoDocumento => $composableBuilder(
+    column: $table.tipoDocumento,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get dv =>
+      $composableBuilder(column: $table.dv, builder: (column) => column);
+
+  GeneratedColumn<String> get direccion =>
+      $composableBuilder(column: $table.direccion, builder: (column) => column);
+
+  GeneratedColumn<String> get municipio =>
+      $composableBuilder(column: $table.municipio, builder: (column) => column);
+
+  GeneratedColumn<String> get pais =>
+      $composableBuilder(column: $table.pais, builder: (column) => column);
 }
 
 class $ProveedoresTableManager
@@ -17027,11 +18440,21 @@ class $ProveedoresTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> nombre = const Value.absent(),
                 Value<String?> nit = const Value.absent(),
+                Value<String?> tipoDocumento = const Value.absent(),
+                Value<int?> dv = const Value.absent(),
+                Value<String?> direccion = const Value.absent(),
+                Value<String?> municipio = const Value.absent(),
+                Value<String?> pais = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProveedoresCompanion(
                 id: id,
                 nombre: nombre,
                 nit: nit,
+                tipoDocumento: tipoDocumento,
+                dv: dv,
+                direccion: direccion,
+                municipio: municipio,
+                pais: pais,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17039,11 +18462,21 @@ class $ProveedoresTableManager
                 required String id,
                 required String nombre,
                 Value<String?> nit = const Value.absent(),
+                Value<String?> tipoDocumento = const Value.absent(),
+                Value<int?> dv = const Value.absent(),
+                Value<String?> direccion = const Value.absent(),
+                Value<String?> municipio = const Value.absent(),
+                Value<String?> pais = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProveedoresCompanion.insert(
                 id: id,
                 nombre: nombre,
                 nit: nit,
+                tipoDocumento: tipoDocumento,
+                dv: dv,
+                direccion: direccion,
+                municipio: municipio,
+                pais: pais,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -17362,6 +18795,7 @@ typedef $PiezasCreateCompanionBuilder =
       Value<String?> fechaCompra,
       Value<String?> factura,
       Value<String> estado,
+      Value<String?> facturaCompraId,
       Value<int> rowid,
     });
 typedef $PiezasUpdateCompanionBuilder =
@@ -17377,6 +18811,7 @@ typedef $PiezasUpdateCompanionBuilder =
       Value<String?> fechaCompra,
       Value<String?> factura,
       Value<String> estado,
+      Value<String?> facturaCompraId,
       Value<int> rowid,
     });
 
@@ -17440,6 +18875,11 @@ class $PiezasFilterComposer extends Composer<_$BaseLocal, Piezas> {
 
   ColumnFilters<String> get estado => $composableBuilder(
     column: $table.estado,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get facturaCompraId => $composableBuilder(
+    column: $table.facturaCompraId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -17506,6 +18946,11 @@ class $PiezasOrderingComposer extends Composer<_$BaseLocal, Piezas> {
     column: $table.estado,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get facturaCompraId => $composableBuilder(
+    column: $table.facturaCompraId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $PiezasAnnotationComposer extends Composer<_$BaseLocal, Piezas> {
@@ -17556,6 +19001,11 @@ class $PiezasAnnotationComposer extends Composer<_$BaseLocal, Piezas> {
 
   GeneratedColumn<String> get estado =>
       $composableBuilder(column: $table.estado, builder: (column) => column);
+
+  GeneratedColumn<String> get facturaCompraId => $composableBuilder(
+    column: $table.facturaCompraId,
+    builder: (column) => column,
+  );
 }
 
 class $PiezasTableManager
@@ -17597,6 +19047,7 @@ class $PiezasTableManager
                 Value<String?> fechaCompra = const Value.absent(),
                 Value<String?> factura = const Value.absent(),
                 Value<String> estado = const Value.absent(),
+                Value<String?> facturaCompraId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PiezasCompanion(
                 id: id,
@@ -17610,6 +19061,7 @@ class $PiezasTableManager
                 fechaCompra: fechaCompra,
                 factura: factura,
                 estado: estado,
+                facturaCompraId: facturaCompraId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17625,6 +19077,7 @@ class $PiezasTableManager
                 Value<String?> fechaCompra = const Value.absent(),
                 Value<String?> factura = const Value.absent(),
                 Value<String> estado = const Value.absent(),
+                Value<String?> facturaCompraId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PiezasCompanion.insert(
                 id: id,
@@ -17638,6 +19091,7 @@ class $PiezasTableManager
                 fechaCompra: fechaCompra,
                 factura: factura,
                 estado: estado,
+                facturaCompraId: facturaCompraId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -19888,6 +21342,8 @@ typedef $GastosCreateCompanionBuilder =
       Value<String?> factura,
       Value<String?> anuladoPor,
       Value<String?> motivoAnulacion,
+      Value<String?> facturaCompraId,
+      Value<String?> proveedorId,
       Value<int> rowid,
     });
 typedef $GastosUpdateCompanionBuilder =
@@ -19902,6 +21358,8 @@ typedef $GastosUpdateCompanionBuilder =
       Value<String?> factura,
       Value<String?> anuladoPor,
       Value<String?> motivoAnulacion,
+      Value<String?> facturaCompraId,
+      Value<String?> proveedorId,
       Value<int> rowid,
     });
 
@@ -19960,6 +21418,16 @@ class $GastosFilterComposer extends Composer<_$BaseLocal, Gastos> {
 
   ColumnFilters<String> get motivoAnulacion => $composableBuilder(
     column: $table.motivoAnulacion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get facturaCompraId => $composableBuilder(
+    column: $table.facturaCompraId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get proveedorId => $composableBuilder(
+    column: $table.proveedorId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -20021,6 +21489,16 @@ class $GastosOrderingComposer extends Composer<_$BaseLocal, Gastos> {
     column: $table.motivoAnulacion,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get facturaCompraId => $composableBuilder(
+    column: $table.facturaCompraId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get proveedorId => $composableBuilder(
+    column: $table.proveedorId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $GastosAnnotationComposer extends Composer<_$BaseLocal, Gastos> {
@@ -20068,6 +21546,16 @@ class $GastosAnnotationComposer extends Composer<_$BaseLocal, Gastos> {
     column: $table.motivoAnulacion,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get facturaCompraId => $composableBuilder(
+    column: $table.facturaCompraId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get proveedorId => $composableBuilder(
+    column: $table.proveedorId,
+    builder: (column) => column,
+  );
 }
 
 class $GastosTableManager
@@ -20108,6 +21596,8 @@ class $GastosTableManager
                 Value<String?> factura = const Value.absent(),
                 Value<String?> anuladoPor = const Value.absent(),
                 Value<String?> motivoAnulacion = const Value.absent(),
+                Value<String?> facturaCompraId = const Value.absent(),
+                Value<String?> proveedorId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => GastosCompanion(
                 id: id,
@@ -20120,6 +21610,8 @@ class $GastosTableManager
                 factura: factura,
                 anuladoPor: anuladoPor,
                 motivoAnulacion: motivoAnulacion,
+                facturaCompraId: facturaCompraId,
+                proveedorId: proveedorId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -20134,6 +21626,8 @@ class $GastosTableManager
                 Value<String?> factura = const Value.absent(),
                 Value<String?> anuladoPor = const Value.absent(),
                 Value<String?> motivoAnulacion = const Value.absent(),
+                Value<String?> facturaCompraId = const Value.absent(),
+                Value<String?> proveedorId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => GastosCompanion.insert(
                 id: id,
@@ -20146,6 +21640,8 @@ class $GastosTableManager
                 factura: factura,
                 anuladoPor: anuladoPor,
                 motivoAnulacion: motivoAnulacion,
+                facturaCompraId: facturaCompraId,
+                proveedorId: proveedorId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -20173,6 +21669,400 @@ typedef $GastosProcessedTableManager =
       $GastosUpdateCompanionBuilder,
       (Gasto, BaseReferences<_$BaseLocal, Gastos, Gasto>),
       Gasto,
+      PrefetchHooks Function()
+    >;
+typedef $FacturasCompraCreateCompanionBuilder =
+    FacturasCompraCompanion Function({
+      required String id,
+      Value<String?> proveedorId,
+      required String numero,
+      required String fecha,
+      Value<String?> tipoSoporte,
+      Value<String?> codigoUnico,
+      Value<double?> subtotalCop,
+      Value<double?> ivaCop,
+      Value<double?> totalCop,
+      Value<String?> formaPago,
+      Value<double?> retencionCop,
+      Value<String?> anuladoPor,
+      Value<String?> motivoAnulacion,
+      Value<String?> creadoPor,
+      Value<int> rowid,
+    });
+typedef $FacturasCompraUpdateCompanionBuilder =
+    FacturasCompraCompanion Function({
+      Value<String> id,
+      Value<String?> proveedorId,
+      Value<String> numero,
+      Value<String> fecha,
+      Value<String?> tipoSoporte,
+      Value<String?> codigoUnico,
+      Value<double?> subtotalCop,
+      Value<double?> ivaCop,
+      Value<double?> totalCop,
+      Value<String?> formaPago,
+      Value<double?> retencionCop,
+      Value<String?> anuladoPor,
+      Value<String?> motivoAnulacion,
+      Value<String?> creadoPor,
+      Value<int> rowid,
+    });
+
+class $FacturasCompraFilterComposer
+    extends Composer<_$BaseLocal, FacturasCompra> {
+  $FacturasCompraFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get proveedorId => $composableBuilder(
+    column: $table.proveedorId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get numero => $composableBuilder(
+    column: $table.numero,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fecha => $composableBuilder(
+    column: $table.fecha,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tipoSoporte => $composableBuilder(
+    column: $table.tipoSoporte,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get codigoUnico => $composableBuilder(
+    column: $table.codigoUnico,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get subtotalCop => $composableBuilder(
+    column: $table.subtotalCop,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get ivaCop => $composableBuilder(
+    column: $table.ivaCop,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get totalCop => $composableBuilder(
+    column: $table.totalCop,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get formaPago => $composableBuilder(
+    column: $table.formaPago,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get retencionCop => $composableBuilder(
+    column: $table.retencionCop,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get anuladoPor => $composableBuilder(
+    column: $table.anuladoPor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get motivoAnulacion => $composableBuilder(
+    column: $table.motivoAnulacion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get creadoPor => $composableBuilder(
+    column: $table.creadoPor,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $FacturasCompraOrderingComposer
+    extends Composer<_$BaseLocal, FacturasCompra> {
+  $FacturasCompraOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get proveedorId => $composableBuilder(
+    column: $table.proveedorId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get numero => $composableBuilder(
+    column: $table.numero,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fecha => $composableBuilder(
+    column: $table.fecha,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tipoSoporte => $composableBuilder(
+    column: $table.tipoSoporte,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get codigoUnico => $composableBuilder(
+    column: $table.codigoUnico,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get subtotalCop => $composableBuilder(
+    column: $table.subtotalCop,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get ivaCop => $composableBuilder(
+    column: $table.ivaCop,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get totalCop => $composableBuilder(
+    column: $table.totalCop,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get formaPago => $composableBuilder(
+    column: $table.formaPago,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get retencionCop => $composableBuilder(
+    column: $table.retencionCop,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get anuladoPor => $composableBuilder(
+    column: $table.anuladoPor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get motivoAnulacion => $composableBuilder(
+    column: $table.motivoAnulacion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get creadoPor => $composableBuilder(
+    column: $table.creadoPor,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $FacturasCompraAnnotationComposer
+    extends Composer<_$BaseLocal, FacturasCompra> {
+  $FacturasCompraAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get proveedorId => $composableBuilder(
+    column: $table.proveedorId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get numero =>
+      $composableBuilder(column: $table.numero, builder: (column) => column);
+
+  GeneratedColumn<String> get fecha =>
+      $composableBuilder(column: $table.fecha, builder: (column) => column);
+
+  GeneratedColumn<String> get tipoSoporte => $composableBuilder(
+    column: $table.tipoSoporte,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get codigoUnico => $composableBuilder(
+    column: $table.codigoUnico,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get subtotalCop => $composableBuilder(
+    column: $table.subtotalCop,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get ivaCop =>
+      $composableBuilder(column: $table.ivaCop, builder: (column) => column);
+
+  GeneratedColumn<double> get totalCop =>
+      $composableBuilder(column: $table.totalCop, builder: (column) => column);
+
+  GeneratedColumn<String> get formaPago =>
+      $composableBuilder(column: $table.formaPago, builder: (column) => column);
+
+  GeneratedColumn<double> get retencionCop => $composableBuilder(
+    column: $table.retencionCop,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get anuladoPor => $composableBuilder(
+    column: $table.anuladoPor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get motivoAnulacion => $composableBuilder(
+    column: $table.motivoAnulacion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get creadoPor =>
+      $composableBuilder(column: $table.creadoPor, builder: (column) => column);
+}
+
+class $FacturasCompraTableManager
+    extends
+        RootTableManager<
+          _$BaseLocal,
+          FacturasCompra,
+          FacturasCompraData,
+          $FacturasCompraFilterComposer,
+          $FacturasCompraOrderingComposer,
+          $FacturasCompraAnnotationComposer,
+          $FacturasCompraCreateCompanionBuilder,
+          $FacturasCompraUpdateCompanionBuilder,
+          (
+            FacturasCompraData,
+            BaseReferences<_$BaseLocal, FacturasCompra, FacturasCompraData>,
+          ),
+          FacturasCompraData,
+          PrefetchHooks Function()
+        > {
+  $FacturasCompraTableManager(_$BaseLocal db, FacturasCompra table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $FacturasCompraFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $FacturasCompraOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $FacturasCompraAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> proveedorId = const Value.absent(),
+                Value<String> numero = const Value.absent(),
+                Value<String> fecha = const Value.absent(),
+                Value<String?> tipoSoporte = const Value.absent(),
+                Value<String?> codigoUnico = const Value.absent(),
+                Value<double?> subtotalCop = const Value.absent(),
+                Value<double?> ivaCop = const Value.absent(),
+                Value<double?> totalCop = const Value.absent(),
+                Value<String?> formaPago = const Value.absent(),
+                Value<double?> retencionCop = const Value.absent(),
+                Value<String?> anuladoPor = const Value.absent(),
+                Value<String?> motivoAnulacion = const Value.absent(),
+                Value<String?> creadoPor = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FacturasCompraCompanion(
+                id: id,
+                proveedorId: proveedorId,
+                numero: numero,
+                fecha: fecha,
+                tipoSoporte: tipoSoporte,
+                codigoUnico: codigoUnico,
+                subtotalCop: subtotalCop,
+                ivaCop: ivaCop,
+                totalCop: totalCop,
+                formaPago: formaPago,
+                retencionCop: retencionCop,
+                anuladoPor: anuladoPor,
+                motivoAnulacion: motivoAnulacion,
+                creadoPor: creadoPor,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String?> proveedorId = const Value.absent(),
+                required String numero,
+                required String fecha,
+                Value<String?> tipoSoporte = const Value.absent(),
+                Value<String?> codigoUnico = const Value.absent(),
+                Value<double?> subtotalCop = const Value.absent(),
+                Value<double?> ivaCop = const Value.absent(),
+                Value<double?> totalCop = const Value.absent(),
+                Value<String?> formaPago = const Value.absent(),
+                Value<double?> retencionCop = const Value.absent(),
+                Value<String?> anuladoPor = const Value.absent(),
+                Value<String?> motivoAnulacion = const Value.absent(),
+                Value<String?> creadoPor = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FacturasCompraCompanion.insert(
+                id: id,
+                proveedorId: proveedorId,
+                numero: numero,
+                fecha: fecha,
+                tipoSoporte: tipoSoporte,
+                codigoUnico: codigoUnico,
+                subtotalCop: subtotalCop,
+                ivaCop: ivaCop,
+                totalCop: totalCop,
+                formaPago: formaPago,
+                retencionCop: retencionCop,
+                anuladoPor: anuladoPor,
+                motivoAnulacion: motivoAnulacion,
+                creadoPor: creadoPor,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<FacturasCompra, FacturasCompraData>(table),
+                  BaseReferences<
+                    _$BaseLocal,
+                    FacturasCompra,
+                    FacturasCompraData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $FacturasCompraProcessedTableManager =
+    ProcessedTableManager<
+      _$BaseLocal,
+      FacturasCompra,
+      FacturasCompraData,
+      $FacturasCompraFilterComposer,
+      $FacturasCompraOrderingComposer,
+      $FacturasCompraAnnotationComposer,
+      $FacturasCompraCreateCompanionBuilder,
+      $FacturasCompraUpdateCompanionBuilder,
+      (
+        FacturasCompraData,
+        BaseReferences<_$BaseLocal, FacturasCompra, FacturasCompraData>,
+      ),
+      FacturasCompraData,
       PrefetchHooks Function()
     >;
 typedef $InventariosCreateCompanionBuilder =
@@ -21423,6 +23313,8 @@ class $BaseLocalManager {
   $SolicitudesTableManager get solicitudes =>
       $SolicitudesTableManager(_db, _db.solicitudes);
   $GastosTableManager get gastos => $GastosTableManager(_db, _db.gastos);
+  $FacturasCompraTableManager get facturasCompra =>
+      $FacturasCompraTableManager(_db, _db.facturasCompra);
   $InventariosTableManager get inventarios =>
       $InventariosTableManager(_db, _db.inventarios);
   $ConteoTableManager get conteo => $ConteoTableManager(_db, _db.conteo);
@@ -21724,9 +23616,11 @@ class FichaDePiezaResult {
   final String? fechaCompra;
   final String? factura;
   final String estado;
+  final String? facturaCompraId;
   final String tipo;
   final String? proveedor;
   final String? proveedorNit;
+  final String? numeroFactura;
   FichaDePiezaResult({
     required this.id,
     required this.tipoPiezaId,
@@ -21739,9 +23633,11 @@ class FichaDePiezaResult {
     this.fechaCompra,
     this.factura,
     required this.estado,
+    this.facturaCompraId,
     required this.tipo,
     this.proveedor,
     this.proveedorNit,
+    this.numeroFactura,
   });
 }
 
@@ -21767,6 +23663,64 @@ class InstalacionesDeResult {
     required this.placa,
     required this.posicion,
     required this.kmActual,
+  });
+}
+
+class LasFacturasResult {
+  final String id;
+  final String? proveedorId;
+  final String numero;
+  final String fecha;
+  final String? tipoSoporte;
+  final String? codigoUnico;
+  final double? subtotalCop;
+  final double? ivaCop;
+  final double? totalCop;
+  final String? formaPago;
+  final double? retencionCop;
+  final String? anuladoPor;
+  final String? motivoAnulacion;
+  final String? creadoPor;
+  final String? proveedor;
+  final String? nit;
+  final int repuestos;
+  final double valorRepuestos;
+  final int gastos;
+  final int valorGastos;
+  LasFacturasResult({
+    required this.id,
+    this.proveedorId,
+    required this.numero,
+    required this.fecha,
+    this.tipoSoporte,
+    this.codigoUnico,
+    this.subtotalCop,
+    this.ivaCop,
+    this.totalCop,
+    this.formaPago,
+    this.retencionCop,
+    this.anuladoPor,
+    this.motivoAnulacion,
+    this.creadoPor,
+    this.proveedor,
+    this.nit,
+    required this.repuestos,
+    required this.valorRepuestos,
+    required this.gastos,
+    required this.valorGastos,
+  });
+}
+
+class LoDeLaFacturaResult {
+  final String que;
+  final String id;
+  final String nombre;
+  final double? valor;
+  LoDeLaFacturaResult({
+    required this.que,
+    required this.id,
+    required this.nombre,
+    this.valor,
   });
 }
 
@@ -21966,6 +23920,7 @@ class PagosResult {
   final String? anuladoPor;
   final String? motivoAnulacion;
   final String? placa;
+  final String? facturaCompraId;
   PagosResult({
     required this.id,
     this.vehiculoId,
@@ -21978,6 +23933,7 @@ class PagosResult {
     this.anuladoPor,
     this.motivoAnulacion,
     this.placa,
+    this.facturaCompraId,
   });
 }
 

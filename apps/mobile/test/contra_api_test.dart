@@ -1,5 +1,6 @@
 // La app sin pantallas contra la API real: sesión, carga inicial, envío y permisos.
 // Uso: make app-api (necesita make db y make api). Sin API_URL se omite.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -7,6 +8,7 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tractotag/core/db/base_local.dart';
+import 'package:tractotag/core/domain/inventario.dart';
 import 'package:tractotag/core/domain/vencimientos.dart';
 import 'package:tractotag/core/network/cliente_api.dart';
 import 'package:tractotag/core/sync/motor_sync.dart';
@@ -597,6 +599,85 @@ void main() {
       await adm.sincronizar();
       expect((await adm.base.select(adm.base.empresas).getSingle()).aprobarDesde, 100000);
       await adm.api.aprobarDesde(null);
+    });
+
+    test('inventario: lo que falta sale de bodega en los demás celulares, y al anularlo vuelve (RF-63)', () async {
+      final adm = await celular('admin@demo.tractotag.test');
+      final jefe = await celular('jefe@demo.tractotag.test');
+      final tec = await celular('tecnico@demo.tractotag.test');
+      await adm.sincronizar();
+      final tipo = (await adm.base.select(adm.base.tiposPieza).get()).first;
+      final marca = 'Conteo ${nuevoId().substring(24)}';
+      final piezas = [nuevoId(), nuevoId()];
+      Future<void> guardar(List<CambioLocal> cambios, {List<CambioLocal> soloAqui = const []}) async {
+        await adm.base.guardar(cambios, titulo: 't', detalle: '', soloAqui: soloAqui);
+        await adm.sincronizar();
+        expect([for (final x in await adm.base.cola().get()) x.motivo], isEmpty);
+      }
+
+      await guardar([
+        for (final p in piezas)
+          CambioLocal('piezas', 'insert', p, {
+            'tipo_pieza_id': tipo.id,
+            'codigo': 'CT-${p.substring(24)}',
+            'marca': marca,
+            'costo_cop': 50000,
+          }),
+      ]);
+      Future<Set<String>> enBodega(Celular c) async => {
+        for (final p in await c.base.enBodega().get())
+          if (piezas.contains(p.id)) p.id,
+      };
+      expect(await enBodega(adm), piezas.toSet());
+      final r = renglones(await adm.base.enBodega().get()).singleWhere((r) => r.marca == marca);
+      final linea = LineaContada.de(
+        r,
+        ConteoData(linea: r.clave, contada: 1, motivo: motivosFaltante.first, faltan: jsonEncode([piezas.last])),
+      );
+      final id = nuevoId();
+      await guardar(
+        [
+          CambioLocal('inventarios', 'insert', id, {
+            'contado_en': DateTime.now().toUtc().toIso8601String(),
+            'lineas': [linea.json],
+          }),
+        ],
+        soloAqui: [
+          CambioLocal('piezas', 'update', piezas.last, const {'estado': 'desechada'}),
+        ],
+      );
+      await jefe.sincronizar();
+      expect(await enBodega(jefe), {piezas.first});
+      final suyo = (await jefe.base.losInventarios().get()).singleWhere((i) => i.id == id);
+      expect(suyo.quien, adm.sesion.actual!.nombre);
+      expect(LineaContada.leer(suyo.lineas).single.valor, 50000);
+      await tec.sincronizar();
+      expect(await tec.base.losInventarios().get(), isEmpty, reason: 'el técnico no recibe los inventarios');
+      expect(await jefe.api.reporte('inventario/$id', {'formato': 'pdf'}), startsWith('http'));
+
+      await guardar([
+        CambioLocal('inventarios', 'anular', id, {'motivo_anulacion': 'Mal contado'}),
+      ]);
+      await jefe.sincronizar();
+      expect(await enBodega(adm), piezas.toSet());
+      expect(await enBodega(jefe), piezas.toSet());
+    });
+
+    test('el superusuario cambia el permiso de agregar vehículos y llega al celular (RF-64)', () async {
+      final adm = await celular('admin@demo.tractotag.test');
+      Future<bool> permite() async {
+        await adm.sincronizar();
+        return (await adm.base.select(adm.base.empresas).getSingle()).adminAgregaVehiculos;
+      }
+
+      expect(await permite(), isTrue);
+      final yo = adm.sesion.actual!.usuarioId;
+      expect((await adm.base.select(adm.base.usuarios).get()).singleWhere((u) => u.id == yo).superusuario, isTrue);
+      addTearDown(() => adm.api.permitirVehiculos(true));
+      await adm.api.permitirVehiculos(false);
+      expect(await permite(), isFalse);
+      final jefe = await celular('jefe@demo.tractotag.test');
+      await expectLater(jefe.api.permitirVehiculos(true), throwsA(isA<ErrorApi>().having((e) => e.estado, 'estado', 403)));
     });
 
     test('el conductor no recibe costos, proveedores ni contactos', () async {

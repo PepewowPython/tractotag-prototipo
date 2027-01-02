@@ -111,9 +111,14 @@ Map<String, Object?> datosDemo(Uint8List comprimido, DateTime hoy) {
               'parado_motivo': 'Espera repuesto del embrague',
             },
           },
+        // CAM-29: el taller de los gastos es un proveedor, con su NIT, para que sus facturas lo tengan.
+        if (tabla == 'proveedores')
+          {'id': _tallerDemo, 'nombre': 'Taller El Ejemplo', 'nit': '900765432-6', 'tipo_documento': 'nit', 'dv': 6},
       ],
   };
 }
+
+final _tallerDemo = _id('proveedor/taller');
 
 /// Papeles, compras y gastos ficticios (CAM-19), con fechas que siempre dan de qué hablar.
 Map<String, Object?> administracionDemo(Map<String, dynamic> datos, DateTime hoy) {
@@ -180,7 +185,27 @@ Map<String, Object?> administracionDemo(Map<String, dynamic> datos, DateTime hoy
           'proveedor': proveedor,
           'factura': factura,
           'fecha': fecha,
+          if (proveedor == 'Taller El Ejemplo') 'proveedor_id': _tallerDemo,
+          if (proveedor == 'Taller El Ejemplo' && factura != null) 'factura_compra_id': _id('factura/$factura'),
         },
+    ],
+    // CAM-29: una factura completa y otra por completar, las del taller.
+    'facturas_compra': [
+      for (final (_, _, valor, _, proveedor, factura, fecha) in gastos)
+        if (proveedor == 'Taller El Ejemplo' && factura != null)
+          {
+            'id': _id('factura/$factura'),
+            'proveedor_id': _tallerDemo,
+            'numero': factura,
+            'fecha': fecha,
+            if (factura == 'FE-1042') ...{
+              'tipo_soporte': 'factura_electronica',
+              'subtotal_cop': (valor / 1.19).round(),
+              'iva_cop': valor - (valor / 1.19).round(),
+              'total_cop': valor,
+              'forma_pago': 'transferencia',
+            },
+          },
     ],
   };
 }

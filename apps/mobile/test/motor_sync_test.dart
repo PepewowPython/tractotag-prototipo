@@ -156,6 +156,19 @@ void main() {
     expect(await lecturas(), ['b']);
   });
 
+  test('si falla un cambio posterior, el registro que sí entró no se marca', () async {
+    await guardar([km('a')]);
+    await guardar([
+      const CambioLocal('lecturas_km', 'anular', 'a', {'motivo_anulacion': ''}),
+    ]);
+    api.alEnviar = (_) async => ApiFalsa.aceptar([
+      {'indice': 1, 'id': 'a', 'motivo': 'anular requiere motivo_anulacion'},
+    ]);
+    await motor.sincronizar();
+    final queda = await base.cola().getSingle();
+    expect((queda.operacion, queda.motivo), ('anular', 'anular requiere motivo_anulacion'));
+  });
+
   test('si rechaza una corrección, vuelve a descargar todo', () async {
     api.alTraer = (_) async => ApiFalsa.pagina({
       'vehiculos': [vehiculo(100)],

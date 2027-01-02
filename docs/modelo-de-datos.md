@@ -25,6 +25,8 @@ erDiagram
   proveedores |o--o{ piezas : vende
   proveedores |o--o{ precios_repuesto : cobra
   tipos_pieza ||--o{ precios_repuesto : es
+  usuarios |o--o{ inventarios : cuenta
+  inventarios |o--o{ reportes : resume
   piezas ||--o{ instalaciones : "se monta en"
   posiciones ||--o{ instalaciones : recibe
   plantillas_tarea ||--o{ tareas_programadas : genera
@@ -40,7 +42,7 @@ erDiagram
 
 | Grupo | Tabla | Qué guarda |
 | --- | --- | --- |
-| Organización | `empresas`, `usuarios`, `dispositivos` | Cada empresa, su gente con rol y sus celulares |
+| Organización | `empresas`, `usuarios`, `dispositivos` | Cada empresa, su gente con rol y sus celulares. `superusuario` marca a un administrador por empresa y lo escribe solo la base (RN-25) |
 | Flota | `configuraciones` | Plantillas de ejes, una por archivo de `plantillas/`. Global, sin empresa. Una posición con `solo` existe únicamente en los vehículos con ese equipo |
 | | `vehiculos`, `posiciones` | Tractocamiones, camiones, buses y remolques con su conductor, motor, suspensión, frenos y combustible, y cada lugar donde va una pieza |
 | | `acoples` | Qué remolque lleva cada tracto y desde cuándo |
@@ -52,6 +54,7 @@ erDiagram
 | | `intervenciones` | Lo que se hizo y cuántos segundos tomó registrarlo. Es un hecho: no se edita, se anula |
 | | `novedades`, `fotos` | Reportes y evidencias (la foto guarda solo la ruta) |
 | Administración | `documentos`, `solicitudes`, `gastos` | Lo que vence de un vehículo o una persona, las compras por aprobar y lo que se paga además de los repuestos |
+| | `inventarios` | Cada conteo de la bodega, con sus líneas en `jsonb`. No se edita, se anula; `aplicar_inventario` saca de bodega lo que falta (RN-24) |
 | Cobro | `periodos_vehiculo` | Cuándo estuvo activo cada vehículo. La escribe solo la base; `vehiculos_por_dia` cuenta los de cada día |
 | | `precios` | Precio mensual y desde qué mes vale. Global, sin empresa. `cobro_del_mes` calcula el pago del día 1 |
 | | `suscripciones`, `anos_pagados` | Hasta cuándo es la prueba gratis y qué años pagó por adelantado (RF-44) |
@@ -60,7 +63,7 @@ erDiagram
 | | `lotes_sync` | Lotes ya recibidos, para no aplicarlos dos veces |
 | | `ediciones_campo` | Cuándo se hizo el último cambio de cada campo editable, para resolver conflictos (RNF-02) |
 | | `refresh_tokens` | Sesiones abiertas, para poder cerrarlas |
-| | `reportes` | Reportes pedidos y su estado: de un vehículo, de costos o de compras para el contador (`tipo`) |
+| | `reportes` | Reportes pedidos y su estado: de un vehículo, de costos, de compras para el contador o de un inventario (`tipo`) |
 
 La vista `estado_posiciones` calcula el color de cada posición (RN-06). La vista `desgaste_piezas` dice cuánto duró cada repuesto retirado; `desgaste_agregado()` saca de ahí los promedios que se podrían compartir y la API no puede llamarla (ADR 020).
 

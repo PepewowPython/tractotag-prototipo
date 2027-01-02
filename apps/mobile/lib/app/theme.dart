@@ -90,16 +90,17 @@ ThemeData temaTractotag() {
     borderSide: BorderSide(color: color, width: ancho),
   );
 
+  // Sin letterSpacing, Material pone la separación de Roboto, que en Inter queda suelta.
   final textos = const TextTheme(
     headlineLarge: TextStyle(fontFamily: titulos, fontSize: 34, height: 1.1, letterSpacing: -.5, fontWeight: FontWeight.w700),
     headlineMedium: TextStyle(fontFamily: titulos, fontSize: 26, height: 1.15, letterSpacing: -.3, fontWeight: FontWeight.w700),
-    titleLarge: TextStyle(fontFamily: titulos, fontSize: 20, height: 1.2, fontWeight: FontWeight.w700),
-    titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-    titleSmall: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-    bodyLarge: TextStyle(fontSize: 16),
-    bodyMedium: TextStyle(fontSize: 14, height: 1.4),
-    bodySmall: TextStyle(fontSize: 14, height: 1.35),
-    labelSmall: TextStyle(fontSize: 12),
+    titleLarge: TextStyle(fontFamily: titulos, fontSize: 20, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w700),
+    titleMedium: TextStyle(fontSize: 16, letterSpacing: 0, fontWeight: FontWeight.w600),
+    titleSmall: TextStyle(fontSize: 16, letterSpacing: 0, fontWeight: FontWeight.w600),
+    bodyLarge: TextStyle(fontSize: 16, letterSpacing: 0),
+    bodyMedium: TextStyle(fontSize: 14, height: 1.4, letterSpacing: 0),
+    bodySmall: TextStyle(fontSize: 14, height: 1.35, letterSpacing: 0),
+    labelSmall: TextStyle(fontSize: 12, letterSpacing: 0),
   ).apply(bodyColor: Colores.tinta, displayColor: Colores.tinta);
   return ThemeData(
     useMaterial3: true,
@@ -162,6 +163,13 @@ ThemeData temaTractotag() {
       ),
     ),
     dividerTheme: DividerThemeData(color: Colores.borde, space: 1, thickness: 1),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: Colores.tinta,
+      contentTextStyle: textos.bodyMedium!.copyWith(color: Colores.sobreTinta),
+      actionTextColor: Colores.sobreTinta,
+      // Pegado abajo: flotando taparía el último botón de la pantalla.
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Medidas.radioTarjeta))),
+    ),
     bottomSheetTheme: BottomSheetThemeData(backgroundColor: Colores.superficie),
   );
 }

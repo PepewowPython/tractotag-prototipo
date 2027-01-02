@@ -212,6 +212,13 @@ const factura = `FE-${Date.now()}`;
 await enviar(s.jefe, ['proveedores', 'insert', vendedor, { nombre: `Vende ${factura}`, nit: '900123456-8' }]);
 const comprado = await llamar('POST', '/v1/piezas', s.jefe.token, { tipo_pieza_id: clase.id, codigo: factura, proveedor_id: vendedor, costo_cop: 123456, fecha_compra: '2019-03-10', factura });
 ok(comprado.status === 201 && comprado.json.factura === factura, 'el repuesto se registra en línea con su factura');
+// CAM-29: una factura con IVA aparte, y un repuesto ligado a ella por la API.
+const facturaId = randomUUID();
+await enviar(s.jefe, ['facturas_compra', 'insert', facturaId, { proveedor_id: vendedor, numero: `${factura}-F`, fecha: '2019-03-20',
+  tipo_soporte: 'factura_electronica', subtotal_cop: 100000, iva_cop: 19000, total_cop: 119000, forma_pago: 'transferencia' }]);
+const ligado = await llamar('POST', '/v1/piezas', s.jefe.token, { tipo_pieza_id: clase.id, codigo: `${factura}-L`, costo_cop: 100000,
+  fecha_compra: '2019-03-20', factura_compra_id: facturaId });
+ok(ligado.status === 201 && ligado.json.factura_compra_id === facturaId, 'el repuesto se liga a su factura en línea');
 await llamar('POST', '/v1/piezas', s.jefe.token, { tipo_pieza_id: clase.id, codigo: `${factura}-B`, fecha_compra: '2019-03-31' });
 await llamar('POST', '/v1/piezas', s.jefe.token, { tipo_pieza_id: clase.id, codigo: `${factura}-C`, costo_cop: 999, fecha_compra: '2019-04-01' });
 for (const formato of ['pdf', 'xlsx']) {
@@ -234,6 +241,12 @@ for (const formato of ['pdf', 'xlsx']) {
     ok(mia?.[1] === '2019-03-10' && mia[4] === '900123456-8' && mia[10] === 123456, 'con la fecha, la factura, el NIT y el valor');
     ok(filas.some((f) => f[8] === `${factura}-B`) && !filas.some((f) => f[8] === `${factura}-C`), 'incluye el último día y no el siguiente');
     ok(/sin factura/.test(filas[2][1]) && /no un documento de la DIAN/.test(filas[2][1]), 'dice qué falta y que no es oficial');
+    const conFactura = filas.find((f) => f[8] === `${factura}-L`);
+    ok(conFactura?.[2] === `${factura}-F` && conFactura[11] === 'Factura electrónica' && conFactura[12] === 'Transferencia',
+      'el repuesto toma el número, el soporte y el pago de su factura');
+    const hoja = libro.getWorksheet('Facturas').getSheetValues().filter(Boolean);
+    const suya = hoja.find((f) => f[2] === `${factura}-F`);
+    ok(suya?.[4] === '900123456-8' && suya[8] === 19000 && suya[9] === 119000 && suya[12] === 100000, 'la hoja de facturas trae NIT, IVA, total y lo cargado');
   }
 }
 
@@ -287,6 +300,56 @@ ok((await llamar('POST', `/v1/usuarios/${paraSuprimir.json.id}/suprimir`, admin.
 ok((await fetch(descarga.url)).status === 404, 'la descarga vieja, que tenía su nombre, desaparece');
 ok(!(await exportar()).texto.includes('Persona Que Se Fue'), 'y no vuelve a salir');
 ok((await llamar('POST', `/v1/usuarios/${paraSuprimir.json.id}/suprimir`, admin.token)).status === 409, 'no hay nada que borrar dos veces');
+
+console.log('Inventario (RF-63) y superusuario (RF-64)');
+{
+  const clase = (await bajar(s.admin)).tipos_pieza[0].id;
+  const [pieza1, pieza2, inventario] = [randomUUID(), randomUUID(), randomUUID()];
+  await enviar(s.jefe, ...[pieza1, pieza2].map((id, i) => ['piezas', 'insert', id, { tipo_pieza_id: clase, codigo: `INV-${sufijo}-${i}`, costo_cop: 50000 }]));
+  const linea = { tipo_pieza_id: clase, clase: `Clase ${sufijo}`, codigo: `INV-${sufijo}-0`, esperada: 2, contada: 1, valor: 50000, sin_precio: 0, motivo: 'Se dañó', faltan: [pieza1] };
+  const contar = (quien, l, id = randomUUID()) => enviar(quien, ['inventarios', 'insert', id, { contado_en: AHORA, lineas: [l] }]);
+  ok((await contar(s.tecnico, linea)).rechazados.length === 1 && (await contar(s.jefe, { ...linea, motivo: null })).rechazados.length === 1, 'ni el técnico ni un faltante sin motivo');
+  ok((await contar(s.jefe, linea, inventario)).rechazados.length === 0, 'el jefe hace el inventario');
+  const estado = async () => (await bajar(s.admin)).piezas.find((p) => p.id === pieza1).estado;
+  ok(await estado() === 'desechada', 'lo que falta sale de bodega');
+  const pedir = async (formato) => {
+    const p = await llamar('POST', `/v1/reportes/inventario/${inventario}`, s.jefe.token, { formato });
+    for (let i = 0; p.status === 202 && i < 40; i++) {
+      const t = (await llamar('GET', `/v1/reportes/trabajos/${p.json.trabajo_id}`, s.jefe.token)).json;
+      if (t.estado === 'listo') return Buffer.from(await (await fetch(t.url)).arrayBuffer());
+      if (t.estado === 'fallido') return null;
+      await espera(250);
+    }
+    return null;
+  };
+  const [pdf, excel] = [await pedir('pdf'), await pedir('xlsx')];
+  const texto = excel ? Object.values(abrirXlsx(excel)).join('') : '';
+  ok(pdf?.subarray(0, 4).toString() === '%PDF' && [`Clase ${sufijo}`, `Se dañó: INV-${sufijo}-0`, 'no un documento de la DIAN'].every((x) => texto.includes(x)), 'se descarga en PDF y Excel, con el motivo');
+  ok((await llamar('POST', `/v1/reportes/inventario/${inventario}`, s.tecnico.token, { formato: 'pdf' })).status === 403
+     && (await llamar('POST', `/v1/reportes/inventario/${inventario}`, s.otra.token, { formato: 'pdf' })).status === 404, 'no lo descargan el técnico ni otra empresa');
+  ok((await enviar(s.jefe, ['inventarios', 'anular', inventario, { motivo_anulacion: 'mal contado' }])).rechazados.length === 0 && await estado() === 'en_bodega', 'al anularlo vuelve a bodega');
+
+  const correo2 = `admin2-${sufijo}@demo.test`;
+  const otro = await llamar('POST', '/v1/usuarios', s.admin.token, { nombre: 'Segundo administrador', correo: correo2, rol: 'administrador', clave: 'clave-de-prueba' });
+  const dos = await entrar(correo2, 'clave-de-prueba');
+  const vehiculo = (quien, n) => llamar('POST', '/v1/vehiculos', quien.token, { tipo: 'remolque', placa: `S${String(sufijo).slice(0, 5)}${n}` });
+  const permiso = (quien, v) => llamar('PATCH', '/v1/empresa', quien.token, { admin_agrega_vehiculos: v });
+  ok(otro.json.superusuario === false && (await permiso(dos, false)).status === 403 && (await permiso(s.jefe, false)).status === 403, 'solo el superusuario cambia el permiso');
+  ok((await permiso(s.admin, 'no')).status === 400 && (await permiso(s.admin, false)).json.admin_agrega_vehiculos === false, 'el superusuario lo apaga');
+  const negado = await vehiculo(dos, 'A');
+  ok(negado.status === 403 && /superusuario/.test(JSON.stringify(negado.json)), 'el otro administrador ya no agrega, y se le dice por qué');
+  const propio = await vehiculo(s.admin, 'B');
+  ok(propio.status === 201, 'el superusuario sí');
+  await llamar('PATCH', `/v1/vehiculos/${propio.json.id}`, dos.token, { activo: false });
+  ok((await llamar('PATCH', `/v1/vehiculos/${propio.json.id}`, dos.token, { activo: true })).status === 403, 'tampoco reactiva uno dado de baja');
+  ok((await llamar('PATCH', `/v1/usuarios/${s.admin.id}`, dos.token, { clave: 'otra-clave-123' })).status === 403
+     && (await llamar('PATCH', `/v1/usuarios/${s.admin.id}`, dos.token, { activo: false })).status === 403, 'ni le cambia la cuenta al superusuario');
+  await permiso(s.admin, true);
+  const devuelto = await vehiculo(dos, 'C');
+  ok(devuelto.status === 201, 'al encenderlo vuelve a agregar');
+  await llamar('PATCH', `/v1/vehiculos/${devuelto.json.id}`, s.admin.token, { activo: false });
+  await llamar('PATCH', `/v1/usuarios/${otro.json.id}`, s.admin.token, { activo: false });
+}
 
 console.log('Herramientas del administrador (CAM-19)');
 ok((await llamar('PATCH', '/v1/empresa', s.jefe.token, { aprobar_desde: 100000 })).status === 403, 'el jefe no cambia el valor de aprobación');

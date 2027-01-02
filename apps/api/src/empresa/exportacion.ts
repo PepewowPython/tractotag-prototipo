@@ -36,9 +36,14 @@ const HOJAS: [string, string][] = [
       u.nombre AS "Reportó", n.estado::text AS "Estado"
     FROM tt.novedades n JOIN tt.vehiculos v ON v.id = n.vehiculo_id JOIN tt.usuarios u ON u.id = n.reportado_por
     JOIN tt.empresas e ON e.id = n.empresa_id LEFT JOIN tt.posiciones p ON p.id = n.posicion_id ORDER BY n.reportado_en`],
-  ['Repuestos', `SELECT tp.nombre AS "Clase", z.codigo AS "Código", z.marca AS "Marca", z.referencia AS "Referencia", pr.nombre AS "Proveedor", pr.nit AS "NIT del proveedor", z.factura AS "Factura", z.lote AS "Lote",
+  ['Repuestos', `SELECT tp.nombre AS "Clase", z.codigo AS "Código", z.marca AS "Marca", z.referencia AS "Referencia", pr.nombre AS "Proveedor", pr.nit AS "NIT del proveedor", coalesce(f.numero, z.factura) AS "Factura", z.lote AS "Lote",
       z.costo_cop::float8 AS "Costo", z.fecha_compra::text AS "Comprado", z.estado::text AS "Estado"
-    FROM tt.piezas z JOIN tt.tipos_pieza tp ON tp.id = z.tipo_pieza_id LEFT JOIN tt.proveedores pr ON pr.id = z.proveedor_id ORDER BY tp.nombre, z.creado_en`],
+    FROM tt.piezas z JOIN tt.tipos_pieza tp ON tp.id = z.tipo_pieza_id LEFT JOIN tt.proveedores pr ON pr.id = z.proveedor_id
+    LEFT JOIN tt.facturas_compra f ON f.id = z.factura_compra_id ORDER BY tp.nombre, z.creado_en`],
+  ['Facturas de compra', `SELECT f.fecha::text AS "Fecha", f.numero AS "Número", pr.nombre AS "Proveedor", pr.nit AS "NIT", f.tipo_soporte AS "Soporte",
+      f.codigo_unico AS "CUFE o CUDS", f.subtotal_cop::float8 AS "Subtotal", f.iva_cop::float8 AS "IVA", f.total_cop::float8 AS "Total",
+      f.forma_pago AS "Pago", f.retencion_cop::float8 AS "Retención", f.motivo_anulacion AS "Anulado por"
+    FROM tt.facturas_compra f LEFT JOIN tt.proveedores pr ON pr.id = f.proveedor_id ORDER BY f.fecha, f.creado_en`],
   ['Lista de precios', `SELECT tp.nombre AS "Clase", x.marca AS "Marca", x.referencia AS "Referencia", pr.nombre AS "Proveedor", x.precio_cop::float8 AS "Precio",
       x.fecha::text AS "Fecha", x.activo AS "Activo"
     FROM tt.precios_repuesto x JOIN tt.tipos_pieza tp ON tp.id = x.tipo_pieza_id LEFT JOIN tt.proveedores pr ON pr.id = x.proveedor_id
@@ -59,8 +64,14 @@ const HOJAS: [string, string][] = [
     FROM tt.solicitudes s JOIN tt.empresas e ON e.id = s.empresa_id JOIN tt.usuarios p ON p.id = s.pedido_por
     LEFT JOIN tt.usuarios r ON r.id = s.respondida_por LEFT JOIN tt.vehiculos v ON v.id = s.vehiculo_id ORDER BY s.creado_en`],
   ['Gastos', `SELECT g.fecha::text AS "Fecha", v.placa AS "Placa", g.categoria AS "Categoría", g.descripcion AS "Descripción", g.valor_cop AS "Valor",
-      g.proveedor AS "A quién", g.factura AS "Factura", g.motivo_anulacion AS "Anulado por"
-    FROM tt.gastos g LEFT JOIN tt.vehiculos v ON v.id = g.vehiculo_id ORDER BY g.fecha`],
+      coalesce(pr.nombre, g.proveedor) AS "A quién", pr.nit AS "NIT", coalesce(f.numero, g.factura) AS "Factura", g.motivo_anulacion AS "Anulado por"
+    FROM tt.gastos g LEFT JOIN tt.vehiculos v ON v.id = g.vehiculo_id LEFT JOIN tt.proveedores pr ON pr.id = g.proveedor_id
+    LEFT JOIN tt.facturas_compra f ON f.id = g.factura_compra_id ORDER BY g.fecha`],
+  ['Inventarios', `SELECT ${hora('i.contado_en')} AS "Fecha", u.nombre AS "Contó", l->>'clase' AS "Clase", l->>'marca' AS "Marca", l->>'referencia' AS "Referencia",
+      l->>'codigo' AS "Código", (l->>'esperada')::int AS "Esperada", (l->>'contada')::int AS "Contada", (l->>'valor')::float8 AS "Valor contado",
+      l->>'motivo' AS "Motivo", i.nota AS "Nota", i.motivo_anulacion AS "Anulado por"
+    FROM tt.inventarios i JOIN tt.empresas e ON e.id = i.empresa_id LEFT JOIN tt.usuarios u ON u.id = i.creado_por, jsonb_array_elements(i.lineas) l
+    ORDER BY i.contado_en, l->>'clase'`],
   ['Fotos', `SELECT ${hora('f.tomada_en')} AS "Fecha", v.placa AS "Placa", CASE WHEN f.novedad_id IS NULL THEN 'Trabajo' ELSE 'Novedad' END AS "De", f.subida AS "En el servidor"
     FROM tt.fotos f JOIN tt.empresas e ON e.id = f.empresa_id LEFT JOIN tt.intervenciones i ON i.id = f.intervencion_id
     LEFT JOIN tt.novedades n ON n.id = f.novedad_id JOIN tt.vehiculos v ON v.id = coalesce(i.vehiculo_id, n.vehiculo_id) ORDER BY f.tomada_en`],
